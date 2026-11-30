@@ -1143,15 +1143,24 @@ div[data-testid="stFormSubmitButton"] button {
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     justify-content: flex-start !important;
-    gap: 20px !important;
+    gap: 12px !important;
 }
 div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) > [data-testid="stColumn"],
 div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) > [data-testid="column"] {
     flex: 0 0 auto !important;
-    width: auto !important;
-    min-width: max-content !important;
+    width: fit-content !important;
+    min-width: 0 !important;
 }
-    margin: 0 !important;
+[class*="st-key-nav_idle_"],
+[class*="st-key-nav_active_"],
+[class*="st-key-nav_idle_"] [data-testid="stButton"],
+[class*="st-key-nav_active_"] [data-testid="stButton"],
+[class*="st-key-nav_idle_"] button,
+[class*="st-key-nav_active_"] button {
+    width: fit-content !important;
+    min-width: 0 !important;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
 }
 
 /* ==========================================
@@ -1406,7 +1415,7 @@ for idx, opt in enumerate(nav_options):
     is_active = (st.session_state.active_nav_tab == opt)
     btn_key = f"nav_active_{idx}" if is_active else f"nav_idle_{idx}"
     with nav_cols[idx]:
-        if st.button(opt, key=btn_key, use_container_width=True):
+        if st.button(opt, key=btn_key, use_container_width=False):
             st.session_state.active_nav_tab = opt
             try:
                 st.query_params["tab"] = str(idx)
