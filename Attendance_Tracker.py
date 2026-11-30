@@ -1282,6 +1282,7 @@ div[data-testid="stFormSubmitButton"] button {
     }
     div[data-testid="stFormSubmitButton"] button,
     [class*="st-key-save_btn_"] button,
+    .st-key-save_pending_bulk_btn button,
     div[data-testid="stDownloadButton"] button {
         width: 100% !important;
         top: 0px !important;
@@ -1351,7 +1352,7 @@ if st.session_state.flash_msg:
     st.session_state.flash_msg = ""
 
 # ==========================================
-# NAVIGATION MENU (UNDERLINE TABS)
+# NAVIGATION MENU (UNDERLINE TABS - ROSTER REMOVED)
 # ==========================================
 header_col1, header_col2, header_col3 = st.columns([8, 1, 1], vertical_alignment="center")
 with header_col1:
@@ -1371,7 +1372,7 @@ with header_col3:
         st.rerun()
 
 if is_admin_unlocked:
-    nav_options = ["📝 Add Attendance", "👥 Daily Roster", "🌴 Holiday Calendar", "📊 Dashboard & History", "💰 Salary & Payroll", "⚙️ Manage Employees", "🔑 Change Password"]
+    nav_options = ["📝 Add Attendance", "🌴 Holiday Calendar", "📊 Dashboard & History", "💰 Salary & Payroll", "⚙️ Manage Employees", "🔑 Change Password"]
 else:
     nav_options = ["📝 Add Attendance", "🌴 Holiday Calendar", "📊 Dashboard & History", "💰 Salary & Payroll", "🔑 Change Password"]
 
@@ -1386,7 +1387,7 @@ nav_weights = [len(opt) + 2 for opt in nav_options]
 if len(nav_options) <= 5:
     nav_weights.append(45)
 else:
-    nav_weights.append(8)
+    nav_weights.append(22)
 
 nav_cols = st.columns(nav_weights, gap="small")
 for idx, opt in enumerate(nav_options):
@@ -1405,7 +1406,7 @@ st.markdown("<hr style='margin: -16px 0 18px 0; border: none; border-top: 1px so
 selected_tab = st.session_state.active_nav_tab
 
 # ==========================================
-# TAB 1: ADD ATTENDANCE
+# TAB 1: ADD ATTENDANCE (SMART PENDING & ADMIN BULK SAVE)
 # ==========================================
 if selected_tab == "📝 Add Attendance":
     entry_mode = st.radio("Choose Entry Method:", ["✏️ Manual Entry", "📂 Bulk Upload (Excel/CSV)"], horizontal=True) if is_admin_unlocked else "✏️ Manual Entry"
@@ -1439,6 +1440,25 @@ if selected_tab == "📝 Add Attendance":
                 if outs and max(outs).time() >= time(18, 0):
                     return True
             return False
+
+        def _get_last_out_str(sub_df, d_obj):
+            d_rows = sub_df[sub_df["RealDate"].dt.date == d_obj]
+            out_list = []
+            for _, r in d_rows.iterrows():
+                if str(r.get("Status", "Regular")) not in ["PL", "LWP", "Absent"]:
+                    out_list.extend([parse_time(t) for t in str(r.get("Out Time", "")).split(',') if t.strip()])
+            if out_list:
+                last_t = max(out_list).time()
+                if last_t > time(0, 0):
+                    return last_t.strftime("%H:%M")
+            return "08:00"
+
+        def _parse_sheet_ym(sheet_str):
+            try:
+                dt_obj = datetime.strptime(str(sheet_str).strip(), "%b'%Y")
+                return dt_obj.year, dt_obj.month
+            except Exception:
+                return today_ist.year, today_ist.month
 
         emp_sig = (target_emp, st.session_state.form_reset_counter)
         if st.session_state.get("synced_emp_sig") != emp_sig or "manual_entry_date" not in st.session_state:
@@ -1590,63 +1610,244 @@ if selected_tab == "📝 Add Attendance":
                     st.session_state.form_reset_counter += 1
                     st.rerun()
 
-        # --- USER-WISE PENDING ATTENDANCE TABLE ---
-        emps_for_pending = st.session_state.emp_list if is_admin_unlocked else ([target_emp] if target_emp else [])
-        pending_rows = []
+        st.divider()
 
-        for emp_check in emps_for_pending:
-            emp_dates_set = set()
-            df_e_sub = pd.DataFrame()
-            if not df_month_check.empty:
-                df_e_sub = df_month_check[
-                    df_month_check["Employee Name"].astype(str).str.strip().str.lower() == emp_check.strip().lower()
-                ].copy()
-                if not df_e_sub.empty:
-                    df_e_sub["RealDate"] = pd.to_datetime(df_e_sub["Date"], format="%d/%m/%Y", errors="coerce")
-                    df_e_sub = df_e_sub.dropna(subset=["RealDate"])
-                    emp_dates_set = set(df_e_sub["RealDate"].dt.date.tolist())
+        # ==========================================
+        # PENDING ATTENDANCE SECTION
+        # ==========================================
+        if is_admin_unlocked:
+            st.subheader("⏳ Pending Attendance & Bulk Entry (Admin)")
 
-            if emp_dates_set:
-                scan_d = min(emp_dates_set)
+            all_sheets_pend = get_all_sheet_names()
+            if today_sheet not in all_sheets_pend:
+                all_sheets_pend.append(today_sheet)
+            pend_month_opts = sorted(list(dict.fromkeys(all_sheets_pend)), key=_parse_sheet_ym, reverse=True)
+
+            pf1, pf2, pf3 = st.columns([2, 4, 4], vertical_alignment="bottom")
+            with pf1:
+                sel_pend_sheet = st.selectbox("📅 Select Month", options=pend_month_opts, key="admin_pend_month")
+            with pf2:
+                sel_pend_emps = st.multiselect(
+                    "👤 Filter Employee(s)",
+                    options=st.session_state.emp_list,
+                    placeholder="All Employees",
+                    key="admin_pend_emps"
+                )
+            with pf3:
+                select_all_pend = st.checkbox(
+                    "✅ Select All Pending Rows",
+                    value=False,
+                    key=f"sel_all_pend_{sel_pend_sheet}_{st.session_state.form_reset_counter}"
+                )
+
+            p_year, p_month = _parse_sheet_ym(sel_pend_sheet)
+            m_start = date(p_year, p_month, 1)
+            m_end = date(p_year, p_month, calendar.monthrange(p_year, p_month)[1])
+
+            if (p_year, p_month) > (today_ist.year, today_ist.month):
+                scan_end = None
+            elif (p_year, p_month) == (today_ist.year, today_ist.month):
+                scan_end = today_ist
+            else:
+                scan_end = m_end
+
+            if sel_pend_sheet not in st.session_state.cached_data:
+                st.session_state.cached_data[sel_pend_sheet] = load_data(sel_pend_sheet)
+            df_pend_src = st.session_state.cached_data[sel_pend_sheet]
+
+            emps_to_scan = sel_pend_emps if sel_pend_emps else st.session_state.emp_list
+            admin_pending_rows = []
+
+            if scan_end is not None:
+                for emp_check in emps_to_scan:
+                    emp_dates_set = set()
+                    df_e_sub = pd.DataFrame()
+                    if not df_pend_src.empty:
+                        df_e_sub = df_pend_src[
+                            df_pend_src["Employee Name"].astype(str).str.strip().str.lower() == emp_check.strip().lower()
+                        ].copy()
+                        if not df_e_sub.empty:
+                            df_e_sub["RealDate"] = pd.to_datetime(df_e_sub["Date"], format="%d/%m/%Y", errors="coerce")
+                            df_e_sub = df_e_sub.dropna(subset=["RealDate"])
+                            emp_dates_set = set(df_e_sub["RealDate"].dt.date.tolist())
+
+                    scan_d = m_start
+                    while scan_d <= scan_end:
+                        is_sun = (scan_d.weekday() == 6)
+                        is_hol = (scan_d.strftime("%d/%m/%Y") in holidays_dict_curr)
+                        if not is_sun and not is_hol:
+                            if scan_d not in emp_dates_set:
+                                admin_pending_rows.append({
+                                    "Mark": select_all_pend,
+                                    "Employee Name": emp_check,
+                                    "Date": scan_d.strftime("%d/%m/%Y"),
+                                    "Day": scan_d.strftime("%a"),
+                                    "Pending Type": "Pending (Today)" if scan_d == today_ist else "Missing",
+                                    "Status": "Regular",
+                                    "In Time": "08:00",
+                                    "Out Time": "18:00"
+                                })
+                            elif scan_d == today_ist and not _is_emp_shift_done(df_e_sub, scan_d):
+                                last_out_s = _get_last_out_str(df_e_sub, scan_d)
+                                def_out_s = "18:00" if last_out_s < "18:00" else last_out_s
+                                admin_pending_rows.append({
+                                    "Mark": select_all_pend,
+                                    "Employee Name": emp_check,
+                                    "Date": scan_d.strftime("%d/%m/%Y"),
+                                    "Day": scan_d.strftime("%a"),
+                                    "Pending Type": "Incomplete Shift",
+                                    "Status": "Regular",
+                                    "In Time": last_out_s,
+                                    "Out Time": def_out_s
+                                })
+                        scan_d += timedelta(days=1)
+
+            if admin_pending_rows:
+                df_pend_admin = pd.DataFrame(admin_pending_rows)
+                edited_pend = st.data_editor(
+                    df_pend_admin,
+                    column_config={
+                        "Mark": st.column_config.CheckboxColumn("Mark", default=False),
+                        "Employee Name": st.column_config.TextColumn("Employee Name", disabled=True),
+                        "Date": st.column_config.TextColumn("Pending Date", disabled=True),
+                        "Day": st.column_config.TextColumn("Day", disabled=True),
+                        "Pending Type": st.column_config.TextColumn("Pending Type", disabled=True),
+                        "Status": st.column_config.SelectboxColumn("Status", options=["Regular", "Holiday", "PL", "LWP", "Absent"], required=True),
+                        "In Time": st.column_config.TextColumn("In Time", required=True),
+                        "Out Time": st.column_config.TextColumn("Out Time", required=True),
+                    },
+                    use_container_width=True,
+                    hide_index=True,
+                    key=f"admin_pend_ed_{sel_pend_sheet}_{select_all_pend}_{len(sel_pend_emps)}_{st.session_state.form_reset_counter}"
+                )
+
+                if st.button("💾 Save Selected Pending Entries", type="primary", use_container_width=False, key="save_pending_bulk_btn"):
+                    rows_to_save = edited_pend[edited_pend["Mark"] == True]
+                    if rows_to_save.empty:
+                        st.warning("⚠️ Please tick at least one row in the 'Mark' column to save.")
+                    else:
+                        df_target = df_pend_src.copy()
+                        new_rows_bulk = []
+                        saved_cnt = 0
+                        skipped_cnt = 0
+
+                        for _, r in rows_to_save.iterrows():
+                            emp_n = str(r["Employee Name"]).strip()
+                            date_s = str(r["Date"]).strip()
+                            day_s = str(r["Day"]).strip()
+                            stat = str(r["Status"]).strip() if pd.notna(r["Status"]) else "Regular"
+                            if stat not in ["Regular", "Holiday", "PL", "LWP", "Absent"]:
+                                stat = "Regular"
+                            is_pub_hol = date_s in holidays_dict_curr
+
+                            if stat in ["PL", "LWP", "Absent"]:
+                                in_t, out_t = "00:00", "00:00"
+                            else:
+                                in_t = str(r["In Time"]).strip() if pd.notna(r["In Time"]) and str(r["In Time"]).strip() else "08:00"
+                                out_t = str(r["Out Time"]).strip() if pd.notna(r["Out Time"]) and str(r["Out Time"]).strip() else "18:00"
+                                if parse_time(out_t) < parse_time(in_t):
+                                    skipped_cnt += 1
+                                    continue
+
+                            existing_m = df_target[
+                                (df_target["Employee Name"].astype(str).str.strip().str.lower() == emp_n.lower()) &
+                                (df_target["Date"] == date_s)
+                            ]
+
+                            if not existing_m.empty:
+                                idx_ex = existing_m.index[0]
+                                if stat not in ["PL", "LWP", "Absent"]:
+                                    curr_in = str(df_target.at[idx_ex, "In Time"])
+                                    curr_out = str(df_target.at[idx_ex, "Out Time"])
+                                    if check_time_overlap(curr_in, curr_out, in_t, out_t):
+                                        skipped_cnt += 1
+                                        continue
+                                    if curr_in and curr_in != "00:00":
+                                        in_t = curr_in + ", " + in_t
+                                    if curr_out and curr_out != "00:00":
+                                        out_t = curr_out + ", " + out_t
+
+                                tot, late, out_e, ot = calculate_times(in_t, out_t, day_s, stat, is_pub_hol)
+                                df_target.at[idx_ex, "In Time"] = in_t
+                                df_target.at[idx_ex, "Out Time"] = out_t
+                                df_target.at[idx_ex, "Total Hours"] = tot
+                                df_target.at[idx_ex, "Late Hours"] = late
+                                df_target.at[idx_ex, "Out Hours"] = out_e
+                                df_target.at[idx_ex, "OT Hours"] = ot
+                                df_target.at[idx_ex, "Status"] = stat
+                                saved_cnt += 1
+                            else:
+                                tot, late, out_e, ot = calculate_times(in_t, out_t, day_s, stat, is_pub_hol)
+                                new_rows_bulk.append({
+                                    "Employee Name": emp_n, "Date": date_s, "Day": day_s,
+                                    "In Time": in_t, "Out Time": out_t, "Late Hours": late, "Out Hours": out_e,
+                                    "Total Hours": tot, "OT Hours": ot, "Status": stat
+                                })
+                                saved_cnt += 1
+
+                        if new_rows_bulk:
+                            df_target = pd.concat([df_target, pd.DataFrame(new_rows_bulk)], ignore_index=True)
+
+                        if saved_cnt > 0:
+                            save_data(df_target, sel_pend_sheet)
+                            st.session_state.filter_month_dash = sel_pend_sheet
+                            st.session_state.form_reset_counter += 1
+                            msg = f"✅ {saved_cnt} pending attendance entry(s) saved for {sel_pend_sheet}!"
+                            if skipped_cnt > 0:
+                                msg += f" ({skipped_cnt} skipped due to invalid/overlapping time)"
+                            st.session_state.flash_msg = msg
+                            st.rerun()
+                        else:
+                            st.error("⚠️ Could not save selected entries (check for overlapping or invalid In/Out times).")
+            else:
+                st.success(f"✅ No pending attendance for {sel_pend_sheet}!")
+
+        else:
+            # --- EMPLOYEE VIEW: CURRENT/ACTIVE MONTH ONLY (NO OLD MONTH AFTER MONTH CHANGE) ---
+            active_emp_date = max(today_ist, entry_date)
+            emp_pend_sheet = get_sheet_name(active_emp_date)
+            emp_pending_rows = []
+
+            if (active_emp_date.year, active_emp_date.month) == (today_ist.year, today_ist.month) and target_emp:
+                emp_dates_set = set()
+                df_e_sub = pd.DataFrame()
+                if not df_month_check.empty:
+                    df_e_sub = df_month_check[
+                        df_month_check["Employee Name"].astype(str).str.strip().str.lower() == target_emp.strip().lower()
+                    ].copy()
+                    if not df_e_sub.empty:
+                        df_e_sub["RealDate"] = pd.to_datetime(df_e_sub["Date"], format="%d/%m/%Y", errors="coerce")
+                        df_e_sub = df_e_sub.dropna(subset=["RealDate"])
+                        emp_dates_set = set(df_e_sub["RealDate"].dt.date.tolist())
+
+                scan_d = min(emp_dates_set) if emp_dates_set else date(today_ist.year, today_ist.month, 1)
                 while scan_d <= today_ist:
                     is_sun = (scan_d.weekday() == 6)
                     is_hol = (scan_d.strftime("%d/%m/%Y") in holidays_dict_curr)
                     if not is_sun and not is_hol:
                         if scan_d not in emp_dates_set:
-                            pending_rows.append({
-                                "Employee Name": emp_check,
+                            emp_pending_rows.append({
+                                "Employee Name": target_emp,
                                 "Pending Date": scan_d.strftime("%d/%m/%Y"),
                                 "Day": scan_d.strftime("%a"),
                                 "Status": "Pending (Today)" if scan_d == today_ist else "Missing"
                             })
                         elif scan_d == today_ist and not _is_emp_shift_done(df_e_sub, scan_d):
-                            pending_rows.append({
-                                "Employee Name": emp_check,
+                            emp_pending_rows.append({
+                                "Employee Name": target_emp,
                                 "Pending Date": scan_d.strftime("%d/%m/%Y"),
                                 "Day": scan_d.strftime("%a"),
                                 "Status": "Incomplete Shift"
                             })
                     scan_d += timedelta(days=1)
-            else:
-                is_sun = (today_ist.weekday() == 6)
-                is_hol = (today_ist.strftime("%d/%m/%Y") in holidays_dict_curr)
-                if not is_sun and not is_hol:
-                    pending_rows.append({
-                        "Employee Name": emp_check,
-                        "Pending Date": today_ist.strftime("%d/%m/%Y"),
-                        "Day": today_ist.strftime("%a"),
-                        "Status": "Pending (Today)"
-                    })
 
-        st.write("")
-        st.subheader(f"⏳ Pending Attendance ({today_sheet})")
-        pend_col, _ = st.columns([6, 4])
-        with pend_col:
-            if pending_rows:
-                df_pending = pd.DataFrame(pending_rows)
-                st.dataframe(df_pending, use_container_width=True, hide_index=True)
-            else:
-                st.success("✅ All working days up to today are marked!")
+            st.subheader(f"⏳ Pending Attendance ({emp_pend_sheet})")
+            pend_col, _ = st.columns([6, 4])
+            with pend_col:
+                if emp_pending_rows:
+                    st.dataframe(pd.DataFrame(emp_pending_rows), use_container_width=True, hide_index=True)
+                else:
+                    st.success(f"✅ No pending attendance for {emp_pend_sheet}!")
 
     elif entry_mode == "📂 Bulk Upload (Excel/CSV)" and is_admin_unlocked:
         st.subheader("📂 Upload Monthly Excel/CSV")
@@ -1775,86 +1976,7 @@ if selected_tab == "📝 Add Attendance":
                     st.error(f"Error reading file: {e}")
 
 # ==========================================
-# TAB 2: DAILY ROSTER (ADMIN ONLY)
-# ==========================================
-elif selected_tab == "👥 Daily Roster" and is_admin_unlocked:
-    st.subheader("👥 Daily Roster (Mark all employees for a day)")
-
-    rc1, rc_blank = st.columns([3, 7])
-    with rc1:
-        roster_date = st.date_input("Select Date for Roster", value=get_ist_today(), format="DD/MM/YYYY", key="roster_date")
-
-    all_emp_list = st.session_state.emp_list
-    if not all_emp_list:
-        st.info("No employees found in the database. Please add them in 'Manage Employees' first.")
-    else:
-        r_sheet = get_sheet_name(roster_date)
-        if r_sheet not in st.session_state.cached_data:
-            st.session_state.cached_data[r_sheet] = load_data(r_sheet)
-        df_r_month = st.session_state.cached_data[r_sheet].copy()
-        r_date_str = roster_date.strftime("%d/%m/%Y")
-        r_day_str = roster_date.strftime("%a")
-
-        existing_emps_on_date = df_r_month[df_r_month["Date"] == r_date_str]["Employee Name"].tolist() if not df_r_month.empty else []
-        pending_emps = [e for e in all_emp_list if e not in existing_emps_on_date]
-
-        if not pending_emps:
-            st.markdown(f'<div class="auto-hide-success">✅ All employees are already marked for {r_date_str}.</div>', unsafe_allow_html=True)
-        else:
-            roster_df = pd.DataFrame({
-                "Employee Name": pending_emps,
-                "Status": ["Regular"] * len(pending_emps),
-                "In Time": ["08:00"] * len(pending_emps),
-                "Out Time": ["18:00"] * len(pending_emps)
-            })
-
-            rost_col, rost_blank = st.columns([6, 4])
-            with rost_col:
-                edited_roster = st.data_editor(
-                    roster_df,
-                    column_config={
-                        "Status": st.column_config.SelectboxColumn("Status", options=["Regular", "Holiday", "PL", "LWP", "Absent"], required=True)
-                    },
-                    use_container_width=True,
-                    hide_index=True,
-                    num_rows="dynamic"
-                )
-
-                if st.button("💾 Save Full Roster", type="primary"):
-                    new_records = []
-                    holidays_dict = get_flat_holiday_dates()
-                    is_pub_hol = r_date_str in holidays_dict
-
-                    for _, row in edited_roster.iterrows():
-                        emp_n = row["Employee Name"]
-                        stat = row["Status"]
-
-                        if stat in ["PL", "LWP", "Absent"]:
-                            in_t, out_t = "00:00", "00:00"
-                        else:
-                            try:
-                                in_t = row["In Time"].strftime("%H:%M") if isinstance(row["In Time"], time) else str(row["In Time"])
-                                out_t = row["Out Time"].strftime("%H:%M") if isinstance(row["Out Time"], time) else str(row["Out Time"])
-                            except Exception:
-                                in_t, out_t = "08:00", "18:00"
-
-                        tot, late, out_e_hrs, ot = calculate_times(in_t, out_t, r_day_str, stat, is_pub_hol)
-                        new_records.append({
-                            "Employee Name": emp_n, "Date": r_date_str, "Day": r_day_str,
-                            "In Time": in_t, "Out Time": out_t, "Late Hours": late, "Out Hours": out_e_hrs,
-                            "Total Hours": tot, "OT Hours": ot, "Status": stat
-                        })
-
-                    if new_records:
-                        df_new_roster = pd.DataFrame(new_records)
-                        df_r_month = pd.concat([df_r_month, df_new_roster], ignore_index=True)
-                        save_data(df_r_month, r_sheet)
-                        st.session_state.form_reset_counter += 1
-                        st.session_state.flash_msg = f"✅ Daily Roster for {r_date_str} saved successfully!"
-                        st.rerun()
-
-# ==========================================
-# TAB 3: HOLIDAY CALENDAR
+# TAB 2: HOLIDAY CALENDAR
 # ==========================================
 elif selected_tab == "🌴 Holiday Calendar":
     st.subheader("🌴 Holiday Calendar")
@@ -1964,7 +2086,7 @@ elif selected_tab == "🌴 Holiday Calendar":
             st.write("No holidays declared yet.")
 
 # ==========================================
-# TAB 4: DASHBOARD & HISTORY (PARALLEL FETCH)
+# TAB 3: DASHBOARD & HISTORY (PARALLEL FETCH)
 # ==========================================
 elif selected_tab == "📊 Dashboard & History":
     formatted_name = st.session_state.current_user
@@ -2439,7 +2561,7 @@ elif selected_tab == "📊 Dashboard & History":
                                     st.rerun()
 
 # ==========================================
-# TAB 5: SALARY & PAYROLL (INTEGRATED HRIS)
+# TAB 4: SALARY & PAYROLL (INTEGRATED HRIS)
 # ==========================================
 elif selected_tab == "💰 Salary & Payroll":
     all_profiles = load_profiles()
@@ -2818,7 +2940,7 @@ elif selected_tab == "💰 Salary & Payroll":
 
             if st.session_state.get('sal_calc_result') and st.session_state.sal_calc_result['name'] == sal_emp_name:
                 res_s = st.session_state.sal_calc_result
-                _, dl_c1, dl_c2, _ = st.columns([1, 1, 1, 1])
+                _, dl_c1, dl_c2, _ = st.columns([2, 1.2, 1.2, 2])
                 with dl_c1:
                     if HAS_XLSXWRITER:
                         excel_slip = generate_excel_slip(res_s['slip_data'], res_s['name'], res_s['month'], res_s['year'])
@@ -2827,7 +2949,7 @@ elif selected_tab == "💰 Salary & Payroll":
                             data=excel_slip,
                             file_name=f"{res_s['name']}_Salary_Slip_{res_s['month']}_{res_s['year']}.xlsx",
                             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                            use_container_width=True
+                            use_container_width=False
                         )
                     else:
                         st.warning("⚠️ Add `xlsxwriter` to requirements.txt for Excel Slip.")
@@ -2840,7 +2962,7 @@ elif selected_tab == "💰 Salary & Payroll":
                             data=pdf_slip,
                             file_name=f"{res_s['name']}_Salary_Slip_{res_s['month']}_{res_s['year']}.pdf",
                             mime="application/pdf",
-                            use_container_width=True
+                            use_container_width=False
                         )
                     else:
                         st.warning("⚠️ Add `fpdf` to requirements.txt for PDF Slip.")
@@ -2938,7 +3060,7 @@ elif selected_tab == "💰 Salary & Payroll":
                                     data=xls_h,
                                     file_name=f"{sal_emp_name}_Salary_Slip_{sm}_{sy}.xlsx",
                                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                    use_container_width=True,
+                                    use_container_width=False,
                                     key=f"sal_dl_xls_{sal_emp_name}"
                                 )
                             else:
@@ -2951,14 +3073,14 @@ elif selected_tab == "💰 Salary & Payroll":
                                     data=pdf_h,
                                     file_name=f"{sal_emp_name}_Salary_Slip_{sm}_{sy}.pdf",
                                     mime="application/pdf",
-                                    use_container_width=True,
+                                    use_container_width=False,
                                     key=f"sal_dl_pdf_{sal_emp_name}"
                                 )
                             else:
                                 st.caption("⚠️ Add `fpdf`")
 
 # ==========================================
-# TAB 6: MANAGE EMPLOYEES (ADMIN ONLY)
+# TAB 5: MANAGE EMPLOYEES (ADMIN ONLY)
 # ==========================================
 elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
     st.subheader("⚙️ Master Employee Control (Passwords & Details)")
@@ -3079,7 +3201,6 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
                     return pd.DataFrame([v for v in raw if isinstance(v, dict)])
                 return pd.DataFrame()
 
-            # Fetch fresh copies on submit to avoid stale writes
             fresh_profs_fix = {}
             try:
                 r_pf = http.get(f"{FIREBASE_URL}/profiles.json", timeout=10)
@@ -3204,7 +3325,7 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
             st.rerun()
 
 # ==========================================
-# TAB 7: CHANGE PASSWORD (FOR EVERYONE)
+# TAB 6: CHANGE PASSWORD (FOR EVERYONE)
 # ==========================================
 elif selected_tab == "🔑 Change Password":
     st.subheader(f"🔑 Update Password for: **{st.session_state.current_user}**")
