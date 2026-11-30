@@ -1138,7 +1138,19 @@ div[data-testid="stFormSubmitButton"] button {
 [class*="st-key-nav_idle_"] button p,
 [class*="st-key-nav_active_"] button p {
     font-size: 0.95rem !important;
-    white-space: nowrap !important;
+    div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    gap: 20px !important;
+}
+div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) > [data-testid="stColumn"],
+div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) > [data-testid="column"] {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+}
     margin: 0 !important;
 }
 
