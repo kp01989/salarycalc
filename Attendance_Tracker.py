@@ -1143,7 +1143,7 @@ div[data-testid="stFormSubmitButton"] button {
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     justify-content: flex-start !important;
-    gap: 9px !important;
+    gap: 5px !important;
 }
 div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) > [data-testid="stColumn"],
 div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) > [data-testid="column"] {
