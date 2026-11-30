@@ -92,7 +92,7 @@ def get_all_sheet_names():
         pass
 
     fallback_sheets = []
-    d = get_ist_today()
+    d = get_ist_today().replace(day=1)
     for _ in range(12):
         fallback_sheets.append(d.strftime("%b'%Y"))
         if d.month == 1:
