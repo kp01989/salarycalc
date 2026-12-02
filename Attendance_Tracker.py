@@ -61,6 +61,10 @@ def get_ist_today():
 def get_sheet_name(selected_date):
     return selected_date.strftime("%b'%Y")
 
+def normalize_month_str(m_val):
+    s = str(m_val).strip()[:3].title()
+    return s if s in MONTH_DICT else str(m_val).strip()
+
 def get_emp_key(name):
     if not name:
         return "Unknown"
@@ -555,6 +559,9 @@ def clean_legacy_salary_columns(df):
     rename_map = {'Late Mins': 'Late Hrs', 'Early Mins': 'Out Hrs', 'OT Mins': 'OT Hrs'}
     df = df.rename(columns={k: v for k, v in rename_map.items() if k in df.columns})
 
+    if 'Month' in df.columns:
+        df['Month'] = df['Month'].apply(normalize_month_str)
+
     for col in ['Late Hrs', 'Out Hrs', 'OT Hrs']:
         if col in df.columns:
             df[col] = df[col].apply(lambda x: format_mins_to_hrs(x) if str(x).replace('.0', '').isdigit() else str(x))
@@ -578,9 +585,9 @@ def recalculate_future_pl(df, start_index):
     for i in range(start_index + 1, len(df)):
         prev_balance = int(float(df.at[df.index[i - 1], 'PL Balance']))
         used_pl_current = int(float(df.at[df.index[i], 'PL Used']))
-        prev_m = MONTH_DICT.get(str(df.at[df.index[i - 1], 'Month']).strip(), 1)
+        prev_m = MONTH_DICT.get(normalize_month_str(df.at[df.index[i - 1], 'Month']), 1)
         prev_y = int(float(df.at[df.index[i - 1], 'Year']))
-        curr_m = MONTH_DICT.get(str(df.at[df.index[i], 'Month']).strip(), 1)
+        curr_m = MONTH_DICT.get(normalize_month_str(df.at[df.index[i], 'Month']), 1)
         curr_y = int(float(df.at[df.index[i], 'Year']))
         month_gap = max(1, (curr_y - prev_y) * 12 + (curr_m - prev_m))
         new_opening = prev_balance + month_gap
@@ -772,7 +779,7 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
     bank_name = profile.get("bank_name", "-")
     bank_ac = profile.get("bank_ac", "-")
 
-    month_num = MONTH_DICT.get(month_str, 1)
+    month_num = MONTH_DICT.get(normalize_month_str(month_str), 1)
     month_days_val = calendar.monthrange(int(year_val), month_num)[1]
     sundays = sum(1 for week in calendar.monthcalendar(int(year_val), month_num) if week[6] != 0)
 
@@ -2584,7 +2591,7 @@ elif selected_tab == "📊 Dashboard & History":
                                     st.rerun()
 
 # ==========================================
-# TAB 4: SALARY & PAYROLL (MONTH-WISE OPENING PL + FIXED LWP)
+# TAB 4: SALARY & PAYROLL (DYNAMIC MONTH OPENING PL + FIXED LWP)
 # ==========================================
 elif selected_tab == "💰 Salary & Payroll":
     all_profiles = load_profiles()
@@ -2610,26 +2617,27 @@ elif selected_tab == "💰 Salary & Payroll":
         df_sal_raw = load_salary_history(sal_emp_name)
         has_sal_history = not df_sal_raw.empty
 
+        now_ist_sal = get_ist_now()
+        current_m_name = now_ist_sal.strftime("%b")
+        current_yr = now_ist_sal.year
+
         is_new_sal_emp = True
         df_sal_sorted = pd.DataFrame()
         if has_sal_history:
             df_clean = clean_legacy_salary_columns(df_sal_raw)
             if not df_clean.empty:
                 is_new_sal_emp = False
-                df_clean['Year'] = pd.to_numeric(df_clean['Year'], errors='coerce').fillna(get_ist_now().year).astype(int)
-                df_clean['Month_Num'] = df_clean['Month'].astype(str).str.strip().map(MONTH_DICT)
+                df_clean['Year'] = pd.to_numeric(df_clean['Year'], errors='coerce').fillna(current_yr).astype(int)
+                df_clean['Month'] = df_clean['Month'].apply(normalize_month_str)
+                df_clean['Month_Num'] = df_clean['Month'].map(MONTH_DICT).fillna(0).astype(int)
                 df_sal_sorted = df_clean.sort_values(by=['Year', 'Month_Num']).reset_index(drop=True)
-
-        now_ist_sal = get_ist_now()
-        current_m_name = now_ist_sal.strftime("%b")
-        current_yr = now_ist_sal.year
 
         default_m = current_m_name
         default_yr = current_yr
 
         if not is_new_sal_emp and not df_sal_sorted.empty:
             last_r = df_sal_sorted.iloc[-1]
-            last_m = str(last_r.get("Month", "")).strip()
+            last_m = normalize_month_str(last_r.get("Month", ""))
             if last_m in MONTH_ORDER:
                 l_idx = MONTH_ORDER.index(last_m)
                 if l_idx < 11:
@@ -2661,13 +2669,14 @@ elif selected_tab == "💰 Salary & Payroll":
         }
         opening_pl = 0
         is_editing_past = False
+        r_ex = None
 
         if not is_new_sal_emp and not df_sal_sorted.empty:
             df_sal_sorted['_yr_int'] = pd.to_numeric(df_sal_sorted['Year'], errors='coerce').fillna(current_yr).astype(int)
-            df_sal_sorted['_m_int'] = df_sal_sorted['Month'].astype(str).str.strip().map(MONTH_DICT).fillna(0).astype(int)
+            df_sal_sorted['_m_int'] = df_sal_sorted['Month'].apply(normalize_month_str).map(MONTH_DICT).fillna(0).astype(int)
             df_sal_sorted['_ym'] = df_sal_sorted['_yr_int'] * 12 + df_sal_sorted['_m_int']
 
-            sel_ym = int(selected_year) * 12 + MONTH_DICT.get(selected_month, 1)
+            sel_ym = int(selected_year) * 12 + MONTH_DICT.get(normalize_month_str(selected_month), 1)
             existing_row = df_sal_sorted[df_sal_sorted['_ym'] == sel_ym]
 
             if not existing_row.empty:
@@ -2702,10 +2711,26 @@ elif selected_tab == "💰 Salary & Payroll":
                 form_data["TDS"] = float(ref_r.get("TDS", 0.0))
                 form_data["ESIC"] = float(ref_r.get("ESIC", 0.0))
 
-        att_data = fetch_attendance_totals_for_salary(sal_emp_name, selected_month, selected_year)
+        att_data = fetch_attendance_totals_for_salary(sal_emp_name, selected_month, int(selected_year))
+        att_has_data = any([
+            att_data["reg_h"], att_data["reg_m"], att_data["ot_h"], att_data["ot_m"],
+            att_data["late_h"], att_data["late_m"], att_data["out_h"], att_data["out_m"], att_data["pl_days"]
+        ])
+
+        if is_editing_past and r_ex is not None and not att_has_data:
+            def_reg_h, def_reg_m = parse_hm_tuple(r_ex.get("Present Hrs", "0:00"))
+            def_late_h, def_late_m = parse_hm_tuple(r_ex.get("Late Hrs", "0:00"))
+            def_out_h, def_out_m = parse_hm_tuple(r_ex.get("Out Hrs", "0:00"))
+            def_ot_h, def_ot_m = parse_hm_tuple(r_ex.get("OT Hrs", "0:00"))
+        else:
+            def_reg_h, def_reg_m = att_data["reg_h"], att_data["reg_m"]
+            def_late_h, def_late_m = att_data["late_h"], att_data["late_m"]
+            def_out_h, def_out_m = att_data["out_h"], att_data["out_m"]
+            def_ot_h, def_ot_m = att_data["ot_h"], att_data["ot_m"]
+
         default_pl_used = form_data["PL_Used"] if is_editing_past else att_data["pl_days"]
 
-        with st.form(key=f"salary_calc_form_{kb}_{selected_month}_{selected_year}"):
+        with st.form(key=f"salary_calc_form_{kb}_{selected_month}_{int(selected_year)}_{int(opening_pl)}"):
             col1, col_line, col2 = st.columns([1, 0.04, 1])
 
             with col1:
@@ -2716,9 +2741,9 @@ elif selected_tab == "💰 Salary & Payroll":
 
                     p_h_col, p_m_col = st.columns(2)
                     with p_h_col:
-                        present_hrs_input = st.number_input("Present Hrs", value=int(att_data["reg_h"]), step=1)
+                        present_hrs_input = st.number_input("Present Hrs", value=int(def_reg_h), step=1)
                     with p_m_col:
-                        present_mins_input = st.number_input("Present Mins", value=int(att_data["reg_m"]), min_value=0, max_value=59, step=1)
+                        present_mins_input = st.number_input("Present Mins", value=int(def_reg_m), min_value=0, max_value=59, step=1)
 
                     if is_new_sal_emp:
                         opening_pl = st.number_input("Opening PL Balance", value=0, step=1)
@@ -2727,7 +2752,7 @@ elif selected_tab == "💰 Salary & Payroll":
                             "Opening PL Balance (Auto)",
                             value=str(int(opening_pl)),
                             disabled=True,
-                            key=f"open_pl_auto_{kb}_{selected_month}_{selected_year}"
+                            key=f"open_pl_auto_{kb}_{selected_month}_{int(selected_year)}_{int(opening_pl)}"
                         )
 
                     used_pl = st.number_input("PL Used", value=int(default_pl_used), step=1)
@@ -2737,21 +2762,21 @@ elif selected_tab == "💰 Salary & Payroll":
 
                     l_h_col, l_m_col = st.columns(2)
                     with l_h_col:
-                        late_hrs_input = st.number_input("Late Hrs", value=int(att_data["late_h"]), step=1)
+                        late_hrs_input = st.number_input("Late Hrs", value=int(def_late_h), step=1)
                     with l_m_col:
-                        late_mins_input = st.number_input("Late Mins", value=int(att_data["late_m"]), min_value=0, max_value=59, step=1)
+                        late_mins_input = st.number_input("Late Mins", value=int(def_late_m), min_value=0, max_value=59, step=1)
 
                     e_h_col, e_m_col = st.columns(2)
                     with e_h_col:
-                        out_hrs_input = st.number_input("Out Hrs", value=int(att_data["out_h"]), step=1)
+                        out_hrs_input = st.number_input("Out Hrs", value=int(def_out_h), step=1)
                     with e_m_col:
-                        out_mins_input = st.number_input("Out Mins", value=int(att_data["out_m"]), min_value=0, max_value=59, step=1)
+                        out_mins_input = st.number_input("Out Mins", value=int(def_out_m), min_value=0, max_value=59, step=1)
 
                     o_h_col, o_m_col = st.columns(2)
                     with o_h_col:
-                        ot_hrs_input = st.number_input("OT Hrs", value=int(att_data["ot_h"]), step=1)
+                        ot_hrs_input = st.number_input("OT Hrs", value=int(def_ot_h), step=1)
                     with o_m_col:
-                        ot_mins_input = st.number_input("OT Mins", value=int(att_data["ot_m"]), min_value=0, max_value=59, step=1)
+                        ot_mins_input = st.number_input("OT Mins", value=int(def_ot_m), min_value=0, max_value=59, step=1)
 
             with col_line:
                 st.markdown("""<style>
@@ -2856,13 +2881,14 @@ elif selected_tab == "💰 Salary & Payroll":
             if not df_existing.empty:
                 df_existing = clean_legacy_salary_columns(df_existing)
                 df_existing['_yr_chk'] = pd.to_numeric(df_existing['Year'], errors='coerce').fillna(0).astype(int)
-                df_existing = df_existing[~((df_existing['Month'].astype(str).str.strip() == selected_month) & (df_existing['_yr_chk'] == int(selected_year)))].drop(columns=['_yr_chk'])
+                df_existing = df_existing[~((df_existing['Month'].apply(normalize_month_str) == selected_month) & (df_existing['_yr_chk'] == int(selected_year)))].drop(columns=['_yr_chk'])
                 df_combined = pd.concat([df_existing, new_rec], ignore_index=True)
                 df_combined['Year'] = pd.to_numeric(df_combined['Year'], errors='coerce').fillna(current_yr).astype(int)
-                df_combined['Month_Num'] = df_combined['Month'].astype(str).str.strip().map(MONTH_DICT)
+                df_combined['Month'] = df_combined['Month'].apply(normalize_month_str)
+                df_combined['Month_Num'] = df_combined['Month'].map(MONTH_DICT).fillna(0).astype(int)
                 df_combined = df_combined.sort_values(by=['Year', 'Month_Num']).reset_index(drop=True)
 
-                updated_idx = df_combined.index[(df_combined['Month'].astype(str).str.strip() == selected_month) & (df_combined['Year'] == int(selected_year))].tolist()[0]
+                updated_idx = df_combined.index[(df_combined['Month'] == selected_month) & (df_combined['Year'] == int(selected_year))].tolist()[0]
                 if updated_idx < len(df_combined) - 1:
                     df_combined = recalculate_future_pl(df_combined, updated_idx)
 
@@ -2872,7 +2898,7 @@ elif selected_tab == "💰 Salary & Payroll":
                 save_salary_history(sal_emp_name, new_rec)
 
             st.session_state.sal_form_key += 1
-            st.session_state.flash_msg = f"✅ Salary Saved! {sal_emp_name} ({selected_month}'{selected_year}) | PL Bal: {final_pl_balance} | OT: ₹ {int(ot_salary):,} | LWP: ₹ {int(lwp_val):,} | In Hand: ₹ {int(in_hand_salary):,}"
+            st.session_state.flash_msg = f"✅ Salary Saved! {sal_emp_name} ({selected_month}'{int(selected_year)}) | PL Bal: {final_pl_balance} | OT: ₹ {int(ot_salary):,} | LWP: ₹ {int(lwp_val):,} | In Hand: ₹ {int(in_hand_salary):,}"
             st.rerun()
 
         if st.session_state.get('sal_calc_result') and st.session_state.sal_calc_result['name'] == sal_emp_name:
@@ -2909,7 +2935,8 @@ elif selected_tab == "💰 Salary & Payroll":
             st.subheader(f"📂 Salary History: {sal_emp_name}")
             h_df = clean_legacy_salary_columns(df_sal_raw)
             if 'Month' in h_df.columns:
-                h_df['Sort_M'] = h_df['Month'].astype(str).str.strip().map(MONTH_DICT)
+                h_df['Month'] = h_df['Month'].apply(normalize_month_str)
+                h_df['Sort_M'] = h_df['Month'].map(MONTH_DICT).fillna(0).astype(int)
                 if 'Year' in h_df.columns:
                     h_df['Year'] = pd.to_numeric(h_df['Year'], errors='coerce').fillna(current_yr).astype(int)
                     h_df = h_df.sort_values(['Year', 'Sort_M']).drop(columns=['Sort_M']).reset_index(drop=True)
@@ -2943,14 +2970,14 @@ elif selected_tab == "💰 Salary & Payroll":
                 hs1, hs2, hs3, hs_blank = st.columns([2, 0.8, 0.8, 4.4], vertical_alignment="bottom")
                 with hs1:
                     hist_opts = list(dict.fromkeys([
-                        f"{str(r.get('Month', '')).strip()} - {int(r.get('Year', current_yr))}"
+                        f"{normalize_month_str(r.get('Month', ''))} - {int(r.get('Year', current_yr))}"
                         for _, r in h_df.iterrows()
                     ]))
                     sel_hist_opt = st.selectbox("Select Month & Year:", hist_opts, key=f"sal_hist_sel_{sal_emp_name}")
 
                 if sel_hist_opt:
                     sm, sy = sel_hist_opt.split(" - ")
-                    h_row = h_df[(h_df['Month'].astype(str).str.strip() == sm) & (h_df['Year'] == int(sy))].iloc[-1]
+                    h_row = h_df[(h_df['Month'].apply(normalize_month_str) == sm) & (h_df['Year'] == int(sy))].iloc[-1]
 
                     actual_sal_h = float(h_row.get("CTC", 0)) - float(h_row.get("Bonus", 0)) - float(h_row.get("Gratuity", 0))
                     net_sal_h = float(h_row.get("Net Salary", 0))
@@ -3352,7 +3379,7 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
 
                             df_merged = clean_legacy_salary_columns(df_merged)
                             if "Month" in df_merged.columns and "Year" in df_merged.columns:
-                                df_merged["Month"] = df_merged["Month"].astype(str).str.strip()
+                                df_merged["Month"] = df_merged["Month"].apply(normalize_month_str)
                                 df_merged["Year"] = pd.to_numeric(df_merged["Year"], errors="coerce").fillna(get_ist_now().year).astype(int)
                                 df_merged = df_merged.drop_duplicates(subset=["Month", "Year"], keep="last")
                                 df_merged["_m_sort"] = df_merged["Month"].map(MONTH_DICT).fillna(0)
