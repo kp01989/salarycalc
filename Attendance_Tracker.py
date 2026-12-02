@@ -1027,7 +1027,7 @@ if 'filter_month_dash' not in st.session_state:
     st.session_state.filter_month_dash = current_month_str
 
 # ==========================================
-# UI STYLING (DESKTOP UNCHANGED + MOBILE-FIRST + SMOOTH SCROLL)
+# UI STYLING (DESKTOP COMPACT TABS + MOBILE-FIRST + SMOOTH SCROLL)
 # ==========================================
 st.markdown("""<style>
 /* --- SINGLE SMOOTH SCROLL CONTAINER FIX (NO STUCK SCROLL / NO PULL-TO-REFRESH HIJACK) --- */
@@ -1098,13 +1098,13 @@ div[data-testid="stFormSubmitButton"] button {
     height: 40px !important;
     min-height: 40px !important;
 }
-/* --- CLEAN UNDERLINE NAVIGATION TABS (GREEN ACTIVE) --- */
+/* --- CLEAN COMPACT UNDERLINE NAVIGATION TABS (GREEN ACTIVE) --- */
 [class*="st-key-nav_idle_"] button,
 [class*="st-key-nav_active_"] button {
     background-color: transparent !important;
     border: none !important;
     border-radius: 0px !important;
-    padding: 6px 4px 10px 4px !important;
+    padding: 6px 2px 10px 2px !important;
     box-shadow: none !important;
     min-height: 0px !important;
     height: auto !important;
@@ -1138,12 +1138,15 @@ div[data-testid="stFormSubmitButton"] button {
 [class*="st-key-nav_idle_"] button p,
 [class*="st-key-nav_active_"] button p {
     font-size: 0.95rem !important;
-    div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) {
+    white-space: nowrap !important;
+    margin: 0 !important;
+}
+div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) {
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     justify-content: flex-start !important;
-    gap: 10px !important;
+    gap: 14px !important;
 }
 div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) > [data-testid="stColumn"],
 div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) > [data-testid="column"] {
@@ -1373,7 +1376,7 @@ if st.session_state.flash_msg:
     st.session_state.flash_msg = ""
 
 # ==========================================
-# NAVIGATION MENU (UNDERLINE TABS - ROSTER REMOVED)
+# NAVIGATION MENU (COMPACT UNDERLINE TABS + PROFILE TAB)
 # ==========================================
 header_col1, header_col2, header_col3 = st.columns([8, 1, 1], vertical_alignment="center")
 with header_col1:
@@ -1393,9 +1396,9 @@ with header_col3:
         st.rerun()
 
 if is_admin_unlocked:
-    nav_options = ["📝 Add Attendance", "🌴 Holiday Calendar", "📊 Dashboard & History", "💰 Salary & Payroll", "⚙️ Manage Employees", "🔑 Change Password"]
+    nav_options = ["📝 Add Attendance", "🌴 Holiday Calendar", "📊 Dashboard & History", "💰 Salary & Payroll", "👤 Profile", "⚙️ Manage Employees", "🔑 Change Password"]
 else:
-    nav_options = ["📝 Add Attendance", "🌴 Holiday Calendar", "📊 Dashboard & History", "💰 Salary & Payroll", "🔑 Change Password"]
+    nav_options = ["📝 Add Attendance", "🌴 Holiday Calendar", "📊 Dashboard & History", "💰 Salary & Payroll", "👤 Profile", "🔑 Change Password"]
 
 if 'active_nav_tab' not in st.session_state or st.session_state.active_nav_tab not in nav_options:
     t_idx = get_query_param("tab")
@@ -1404,13 +1407,7 @@ if 'active_nav_tab' not in st.session_state or st.session_state.active_nav_tab n
     else:
         st.session_state.active_nav_tab = nav_options[0]
 
-nav_weights = [len(opt) + 2 for opt in nav_options]
-if len(nav_options) <= 5:
-    nav_weights.append(45)
-else:
-    nav_weights.append(22)
-
-nav_cols = st.columns(nav_weights, gap="small")
+nav_cols = st.columns(len(nav_options), gap="small")
 for idx, opt in enumerate(nav_options):
     is_active = (st.session_state.active_nav_tab == opt)
     btn_key = f"nav_active_{idx}" if is_active else f"nav_idle_{idx}"
@@ -2593,68 +2590,444 @@ elif selected_tab == "💰 Salary & Payroll":
     for pl_c in ["Opening PL", "PL Used", "PL Balance"]:
         sal_table_config[pl_c] = st.column_config.NumberColumn(format="%d")
 
-    sal_mode = "🧾 Salary Calculator & History"
     if is_admin_unlocked:
-        sal_mode = st.radio(
-            "Salary Section",
-            ["🧾 Salary Calculator & History", "👥 All Employee Profiles (Master)"],
-            horizontal=True,
-            label_visibility="collapsed",
-            key="sal_sub_mode"
-        )
-        st.divider()
+        sal_emp_opts = st.session_state.emp_list
+        c_se1, c_se2 = st.columns([3, 7], vertical_alignment="bottom")
+        with c_se1:
+            sal_emp_name = st.selectbox("👤 Select Employee for Salary", options=sal_emp_opts, key="sal_emp_select") if sal_emp_opts else ""
+    else:
+        sal_emp_name = st.session_state.current_user
 
-    # --- SUB-MODE A: ADMIN MASTER PROFILES ---
-    if sal_mode == "👥 All Employee Profiles (Master)" and is_admin_unlocked:
-        st.subheader("👥 All Employee Master Profiles (Cloud Data)")
-        if all_profiles:
-            df_profs = pd.DataFrame.from_dict(all_profiles, orient='index').reset_index()
-            df_profs = df_profs.rename(columns={
-                'index': 'Employee Name', 'emp_code': 'Emp Code', 'base_salary': 'Fixed CTC',
-                'department': 'Department', 'designation': 'Designation', 'doj': 'DOJ',
-                'dob': 'DOB', 'pan_no': 'PAN No', 'pf_no': 'PF No', 'uan': 'UAN',
-                'esi_no': 'ESI No', 'bank_name': 'Bank Name', 'bank_ac': 'Bank A/c No'
-            })
-            st.dataframe(df_profs, use_container_width=True)
-            csv_profs = df_profs.to_csv(index=False).encode('utf-8')
-            st.download_button(
-                label="📥 Download Profile Data (CSV)",
-                data=csv_profs,
-                file_name="employee_master_data.csv",
-                mime="text/csv",
+    if not sal_emp_name:
+        st.info("No employees found. Please add employees in 'Manage Employees' first.")
+    else:
+        matched_prof_key, emp_profile_data = find_profile_data(all_profiles, sal_emp_name)
+        df_sal_raw = load_salary_history(sal_emp_name)
+        has_sal_history = not df_sal_raw.empty
+
+        is_new_sal_emp = True
+        df_sal_sorted = pd.DataFrame()
+        if has_sal_history:
+            df_clean = clean_legacy_salary_columns(df_sal_raw)
+            if not df_clean.empty:
+                is_new_sal_emp = False
+                df_clean['Month_Num'] = df_clean['Month'].astype(str).str.strip().map(MONTH_DICT)
+                df_sal_sorted = df_clean.sort_values(by=['Year', 'Month_Num']).reset_index(drop=True)
+
+        now_ist_sal = get_ist_now()
+        current_m_name = now_ist_sal.strftime("%b")
+        current_yr = now_ist_sal.year
+
+        default_m = current_m_name
+        default_yr = current_yr
+
+        if not is_new_sal_emp and not df_sal_sorted.empty:
+            last_r = df_sal_sorted.iloc[-1]
+            last_m = str(last_r.get("Month", "")).strip()
+            if last_m in MONTH_ORDER:
+                l_idx = MONTH_ORDER.index(last_m)
+                if l_idx < 11:
+                    default_m = MONTH_ORDER[l_idx + 1]
+                    default_yr = int(last_r.get("Year", current_yr))
+                else:
+                    default_m = 'Jan'
+                    default_yr = int(last_r.get("Year", current_yr)) + 1
+
+        def_m_idx = MONTH_ORDER.index(default_m) if default_m in MONTH_ORDER else 0
+        kb = f"{st.session_state.sal_form_key}_{sal_emp_name.strip()}"
+
+        with st.container(border=True):
+            col_m, col_y, col_unlock, col_emp = st.columns([1.2, 1.2, 1.3, 2.3], vertical_alignment="bottom")
+            with col_unlock:
+                unlock_my = st.checkbox("🔓 Edit Any Month", value=False, key=f"sal_unlock_{kb}") if not is_new_sal_emp else True
+            with col_m:
+                selected_month = st.selectbox("📅 Month", MONTH_ORDER, index=def_m_idx, disabled=(not is_new_sal_emp and not unlock_my), key=f"sal_m_{kb}")
+            with col_y:
+                selected_year = st.number_input("🗓️ Year", min_value=2024, max_value=2030, value=default_yr, disabled=(not is_new_sal_emp and not unlock_my), key=f"sal_y_{kb}")
+            with col_emp:
+                st.text_input("Employee Name", value=sal_emp_name, disabled=True)
+
+        prof_ctc = float(emp_profile_data.get("base_salary", 0.0))
+        form_data = {
+            "CTC": prof_ctc, "Working_Hrs": 0.0, "Food": 0.0, "Gratuity": 0.0,
+            "PT": 200.0, "Bonus": 0.0, "Advance": 0.0, "Difference": 0.0,
+            "TDS": 0.0, "ESIC": 0.0, "PL_Used": 0
+        }
+        opening_pl = 0
+        is_editing_past = False
+
+        if not is_new_sal_emp and not df_sal_sorted.empty:
+            existing_row = df_sal_sorted[
+                (df_sal_sorted['Month'].astype(str).str.strip() == selected_month) &
+                (df_sal_sorted['Year'] == selected_year)
+            ]
+            if not existing_row.empty:
+                is_editing_past = True
+                r_ex = existing_row.iloc[0]
+                form_data["CTC"] = float(r_ex.get("CTC", 0.0))
+                form_data["Working_Hrs"] = float(r_ex.get("Working Hrs", 0.0))
+                form_data["Food"] = float(r_ex.get("Food", 0.0))
+                form_data["Gratuity"] = float(r_ex.get("Gratuity", 0.0))
+                form_data["PT"] = float(r_ex.get("PT", 200.0))
+                form_data["Bonus"] = float(r_ex.get("Bonus", 0.0))
+                form_data["Advance"] = float(r_ex.get("Advance", 0.0))
+                form_data["Difference"] = float(r_ex.get("Difference", 0.0))
+                form_data["TDS"] = float(r_ex.get("TDS", 0.0))
+                form_data["ESIC"] = float(r_ex.get("ESIC", 0.0))
+                form_data["PL_Used"] = int(float(r_ex.get("PL Used", 0)))
+                opening_pl = int(float(r_ex.get("Opening PL", 0)))
+            else:
+                last_r = df_sal_sorted.iloc[-1]
+                form_data["CTC"] = prof_ctc if prof_ctc > 0 else float(last_r.get("CTC", 0.0))
+                form_data["Working_Hrs"] = float(last_r.get("Working Hrs", 0.0))
+                form_data["PT"] = float(last_r.get("PT", 200.0))
+                form_data["TDS"] = float(last_r.get("TDS", 0.0))
+                form_data["ESIC"] = float(last_r.get("ESIC", 0.0))
+                opening_pl = int(float(last_r.get("PL Balance", 0))) + 1
+
+        att_data = fetch_attendance_totals_for_salary(sal_emp_name, selected_month, selected_year)
+        default_pl_used = form_data["PL_Used"] if is_editing_past else att_data["pl_days"]
+
+        with st.form(key=f"salary_calc_form_{kb}_{selected_month}_{selected_year}"):
+            col1, col_line, col2 = st.columns([1, 0.04, 1])
+
+            with col1:
+                st.subheader("💰 Basic Details (Auto-Synced from Attendance)")
+                c1_1, c1_2 = st.columns(2)
+                with c1_1:
+                    ctc_salary = st.number_input("CTC Salary (₹)", value=float(form_data["CTC"]), format="%.0f")
+
+                    p_h_col, p_m_col = st.columns(2)
+                    with p_h_col:
+                        present_hrs_input = st.number_input("Present Hrs", value=int(att_data["reg_h"]), step=1)
+                    with p_m_col:
+                        present_mins_input = st.number_input("Present Mins", value=int(att_data["reg_m"]), min_value=0, max_value=59, step=1)
+
+                    if is_new_sal_emp:
+                        opening_pl = st.number_input("Opening PL Balance", value=0, step=1)
+                    else:
+                        st.text_input("Opening PL Balance (Auto)", value=str(int(opening_pl)), disabled=True)
+
+                    used_pl = st.number_input("PL Used", value=int(default_pl_used), step=1)
+
+                with c1_2:
+                    work_hrs = st.number_input("Working Hrs", value=float(form_data["Working_Hrs"]), format="%.0f")
+
+                    l_h_col, l_m_col = st.columns(2)
+                    with l_h_col:
+                        late_hrs_input = st.number_input("Late Hrs", value=int(att_data["late_h"]), step=1)
+                    with l_m_col:
+                        late_mins_input = st.number_input("Late Mins", value=int(att_data["late_m"]), min_value=0, max_value=59, step=1)
+
+                    e_h_col, e_m_col = st.columns(2)
+                    with e_h_col:
+                        out_hrs_input = st.number_input("Out Hrs", value=int(att_data["out_h"]), step=1)
+                    with e_m_col:
+                        out_mins_input = st.number_input("Out Mins", value=int(att_data["out_m"]), min_value=0, max_value=59, step=1)
+
+                    o_h_col, o_m_col = st.columns(2)
+                    with o_h_col:
+                        ot_hrs_input = st.number_input("OT Hrs", value=int(att_data["ot_h"]), step=1)
+                    with o_m_col:
+                        ot_mins_input = st.number_input("OT Mins", value=int(att_data["ot_m"]), min_value=0, max_value=59, step=1)
+
+            with col_line:
+                st.markdown("""<style>
+.sal-vline {
+    width: 2px;
+    background-color: rgba(255, 255, 255, 0.2);
+    height: 390px;
+    margin: 30px auto 0 auto;
+    border-radius: 2px;
+}
+@media (max-width: 768px) { .sal-vline { display: none; } }
+</style>
+<div class="sal-vline"></div>""", unsafe_allow_html=True)
+
+            with col2:
+                st.subheader("📉 Deductions & Additions")
+                c2_1, c2_2 = st.columns(2)
+                with c2_1:
+                    food = st.number_input("Food (₹)", value=float(form_data["Food"]), format="%.0f")
+                    pt_tax = st.number_input("PT Tax (₹)", value=float(form_data["PT"]), format="%.0f")
+                    tds = st.number_input("TDS (₹)", value=float(form_data["TDS"]), format="%.2f")
+                    bonus = st.number_input("Bonus (₹)", value=float(form_data["Bonus"]), format="%.0f")
+                with c2_2:
+                    gratuity = st.number_input("Gratuity (₹)", value=float(form_data["Gratuity"]), format="%.0f")
+                    advance = st.number_input("Loan/Advance (₹)", value=float(form_data["Advance"]), format="%.0f")
+                    esic = st.number_input("ESIC (₹)", value=float(form_data["ESIC"]), format="%.0f")
+                    difference = st.number_input("Difference (₹)", value=float(form_data["Difference"]), format="%.0f")
+
+            st.markdown('<style>@media (min-width: 769px){[data-testid="stForm"]:has(.sal-btn-center) [data-testid="stElementContainer"]:has([data-testid="stFormSubmitButton"]),[data-testid="stForm"]:has(.sal-btn-center) .element-container:has([data-testid="stFormSubmitButton"]),[data-testid="stForm"]:has(.sal-btn-center) [data-testid="stFormSubmitButton"]{width:100%!important;max-width:100%!important;display:flex!important;justify-content:center!important;}[data-testid="stForm"]:has(.sal-btn-center) [data-testid="stFormSubmitButton"] button{width:auto!important;flex:0 0 auto!important;padding:0 22px!important;}}</style><span class="sal-btn-center"></span>', unsafe_allow_html=True)
+            sal_save_clicked = st.form_submit_button("💾 Calculate & Save Salary to Cloud", type="primary", use_container_width=False)
+
+        if sal_save_clicked:
+            final_pl_balance = int(opening_pl) - int(used_pl)
+            pl_hours_to_add = int(used_pl) * 10
+
+            total_late_mins = (late_hrs_input * 60) + late_mins_input
+            total_out_mins = (out_hrs_input * 60) + out_mins_input
+            total_ot_mins = (ot_hrs_input * 60) + ot_mins_input
+            total_pay_mins = (present_hrs_input * 60) + present_mins_input
+            total_min = max(0, total_pay_mins + int(pl_hours_to_add * 60))
+
+            calc_final_hrs = f"{total_min // 60}:{total_min % 60:02d}"
+            late_hrs_str = f"{total_late_mins // 60}:{total_late_mins % 60:02d}"
+            early_hrs_str = f"{total_out_mins // 60}:{total_out_mins % 60:02d}"
+            ot_hrs_str = f"{total_ot_mins // 60}:{total_ot_mins % 60:02d}"
+
+            total_late_out_mins = total_late_mins + total_out_mins
+            deductible_mins = max(0, total_late_out_mins - 120)
+
+            total_pay_hrs_mins = max(0, (total_min + total_ot_mins) - deductible_mins)
+            total_pay_hrs_str = f"{total_pay_hrs_mins // 60}:{total_pay_hrs_mins % 60:02d}"
+
+            actual_salary_val = ctc_salary - gratuity - bonus
+            hr_rate = actual_salary_val / work_hrs if work_hrs > 0 else 0
+            min_rate = hr_rate / 60.0 if work_hrs > 0 else 0
+
+            lwp_val = round(((deductible_mins // 60) * hr_rate) + ((deductible_mins % 60) * min_rate))
+            ot_salary = round((total_ot_mins / 60.0) * hr_rate)
+
+            gross_salary_calc = actual_salary_val + ot_salary
+            total_deductions_calc = lwp_val + pt_tax + tds + esic + advance + food
+
+            in_hand_salary = round(gross_salary_calc - total_deductions_calc)
+            pay_salary_val = in_hand_salary - ot_salary
+            bank_salary_val = in_hand_salary + difference
+
+            st.session_state.sal_calc_result = {
+                "name": sal_emp_name, "month": selected_month, "year": selected_year,
+                "in_hand": in_hand_salary, "ot_sal": ot_salary, "pl": final_pl_balance,
+                "slip_data": {
+                    "work_hrs_str": f"{int(work_hrs)}:00",
+                    "ctc": ctc_salary, "bonus": bonus, "gratuity": gratuity,
+                    "actual_salary": actual_salary_val,
+                    "present_hrs": f"{int(present_hrs_input)}:{int(present_mins_input):02d}",
+                    "pl_used": used_pl, "pl_balance": final_pl_balance,
+                    "ot_hrs": ot_hrs_str, "late_hrs": late_hrs_str, "out_hrs": early_hrs_str,
+                    "pay_hrs": total_pay_hrs_str,
+                    "pt": pt_tax, "tds": tds, "esic": esic, "advance": advance, "food": food,
+                    "lwp_val": lwp_val, "difference": difference,
+                    "pay_salary_val": pay_salary_val, "ot_sal": ot_salary,
+                    "in_hand_salary": in_hand_salary, "bank_salary_val": bank_salary_val
+                }
+            }
+
+            new_rec_dict = {
+                "Date": get_ist_now().strftime("%d-%m-%Y"), "Name": sal_emp_name, "Month": selected_month, "Year": selected_year,
+                "CTC": ctc_salary, "Working Hrs": work_hrs, "Present Hrs": f"{int(present_hrs_input)}:{int(present_mins_input):02d}",
+                "Late Hrs": late_hrs_str, "Out Hrs": early_hrs_str, "OT Hrs": ot_hrs_str,
+                "Final Present Hrs": calc_final_hrs, "Total Pay Hrs": total_pay_hrs_str,
+                "Opening PL": opening_pl, "PL Used": used_pl, "PL Balance": final_pl_balance,
+                "OT Salary": ot_salary, "Net Salary": bank_salary_val, "In Hand Salary": in_hand_salary,
+                "Food": food, "Gratuity": gratuity, "PT": pt_tax, "TDS": tds, "ESIC": esic,
+                "Advance": advance, "Bonus": bonus, "Difference": difference, "LWP": lwp_val
+            }
+            new_rec = reorder_salary_columns(pd.DataFrame([new_rec_dict]))
+
+            df_existing = load_salary_history(sal_emp_name)
+            if not df_existing.empty:
+                df_existing = clean_legacy_salary_columns(df_existing)
+                df_existing = df_existing[~((df_existing['Month'].astype(str).str.strip() == selected_month) & (df_existing['Year'] == selected_year))]
+                df_combined = pd.concat([df_existing, new_rec], ignore_index=True)
+                df_combined['Month_Num'] = df_combined['Month'].astype(str).str.strip().map(MONTH_DICT)
+                df_combined = df_combined.sort_values(by=['Year', 'Month_Num']).reset_index(drop=True)
+
+                updated_idx = df_combined.index[(df_combined['Month'] == selected_month) & (df_combined['Year'] == selected_year)].tolist()[0]
+                if updated_idx < len(df_combined) - 1:
+                    df_combined = recalculate_future_pl(df_combined, updated_idx)
+
+                df_combined = reorder_salary_columns(df_combined.drop(columns=['Month_Num']))
+                save_salary_history(sal_emp_name, df_combined)
+            else:
+                save_salary_history(sal_emp_name, new_rec)
+
+            st.session_state.sal_form_key += 1
+            st.session_state.flash_msg = f"✅ Salary Saved! {sal_emp_name} ({selected_month}'{selected_year}) | PL Bal: {final_pl_balance} | OT: ₹ {int(ot_salary):,} | LWP: ₹ {int(lwp_val):,} | In Hand: ₹ {int(in_hand_salary):,}"
+            st.rerun()
+
+        if st.session_state.get('sal_calc_result') and st.session_state.sal_calc_result['name'] == sal_emp_name:
+            res_s = st.session_state.sal_calc_result
+            _, dl_c1, dl_c2, _ = st.columns([2, 1.2, 1.2, 2])
+            with dl_c1:
+                if HAS_XLSXWRITER:
+                    excel_slip = generate_excel_slip(res_s['slip_data'], res_s['name'], res_s['month'], res_s['year'])
+                    st.download_button(
+                        label="📄 Download Excel Slip",
+                        data=excel_slip,
+                        file_name=f"{res_s['name']}_Salary_Slip_{res_s['month']}_{res_s['year']}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        use_container_width=False
+                    )
+                else:
+                    st.warning("⚠️ Add `xlsxwriter` to requirements.txt for Excel Slip.")
+            with dl_c2:
+                if HAS_FPDF:
+                    _, prof_pdf = find_profile_data(all_profiles, res_s['name'])
+                    pdf_slip = generate_pdf_slip(res_s['slip_data'], res_s['name'], res_s['month'], res_s['year'], prof_pdf)
+                    st.download_button(
+                        label="📕 Download PDF Slip",
+                        data=pdf_slip,
+                        file_name=f"{res_s['name']}_Salary_Slip_{res_s['month']}_{res_s['year']}.pdf",
+                        mime="application/pdf",
+                        use_container_width=False
+                    )
+                else:
+                    st.warning("⚠️ Add `fpdf` to requirements.txt for PDF Slip.")
+
+        if has_sal_history:
+            st.divider()
+            st.subheader(f"📂 Salary History: {sal_emp_name}")
+            h_df = clean_legacy_salary_columns(df_sal_raw)
+            if 'Month' in h_df.columns:
+                h_df['Sort_M'] = h_df['Month'].astype(str).str.strip().map(MONTH_DICT)
+                if 'Year' in h_df.columns:
+                    h_df = h_df.sort_values(['Year', 'Sort_M']).drop(columns=['Sort_M']).reset_index(drop=True)
+                else:
+                    h_df = h_df.sort_values('Sort_M').drop(columns=['Sort_M']).reset_index(drop=True)
+            h_df = reorder_salary_columns(h_df)
+
+            def highlight_sal_cols(col):
+                if col.name == 'Net Salary':
+                    return ['background-color: #4a1c1c; color: #ff9999; font-weight: bold'] * len(col)
+                elif col.name == 'In Hand Salary':
+                    return ['background-color: #1c4a22; color: #99ff99; font-weight: bold'] * len(col)
+                return [''] * len(col)
+
+            edited_sal_df = st.data_editor(
+                h_df.style.apply(highlight_sal_cols, axis=0),
+                use_container_width=True,
+                num_rows="dynamic",
+                key=f"sal_editor_{sal_emp_name.lower().replace(' ', '_')}",
+                column_config=sal_table_config
             )
-        else:
-            st.info("⚠️ No employee profiles found in Cloud Database.")
 
-        st.divider()
+            if not h_df.equals(edited_sal_df):
+                save_salary_history(sal_emp_name, edited_sal_df)
+                st.toast("✅ Salary Cloud Record updated!")
+                st.rerun()
+
+            st.write("")
+            with st.container(border=True):
+                st.markdown("#### 📥 Download Slip from History")
+                hs1, hs2, hs3, hs_blank = st.columns([2, 0.8, 0.8, 4.4], vertical_alignment="bottom")
+                with hs1:
+                    hist_opts = list(dict.fromkeys([
+                        f"{str(r.get('Month', '')).strip()} - {int(r.get('Year', current_yr))}"
+                        for _, r in h_df.iterrows()
+                    ]))
+                    sel_hist_opt = st.selectbox("Select Month & Year:", hist_opts, key=f"sal_hist_sel_{sal_emp_name}")
+
+                if sel_hist_opt:
+                    sm, sy = sel_hist_opt.split(" - ")
+                    h_row = h_df[(h_df['Month'].astype(str).str.strip() == sm) & (h_df['Year'] == int(sy))].iloc[-1]
+
+                    actual_sal_h = float(h_row.get("CTC", 0)) - float(h_row.get("Bonus", 0)) - float(h_row.get("Gratuity", 0))
+                    net_sal_h = float(h_row.get("Net Salary", 0))
+                    in_hand_h = float(h_row.get("In Hand Salary", 0))
+                    diff_h = float(h_row.get("Difference", 0))
+                    ot_sal_h = float(h_row.get("OT Salary", 0))
+
+                    if in_hand_h == 0:
+                        pay_sal_h = round(net_sal_h - diff_h - ot_sal_h)
+                        in_hand_h = pay_sal_h + ot_sal_h
+                    else:
+                        pay_sal_h = in_hand_h - ot_sal_h
+
+                    hist_slip_data = {
+                        "work_hrs_str": f"{int(float(h_row.get('Working Hrs', 0)))}:00",
+                        "ctc": float(h_row.get("CTC", 0)),
+                        "bonus": float(h_row.get("Bonus", 0)),
+                        "gratuity": float(h_row.get("Gratuity", 0)),
+                        "actual_salary": actual_sal_h,
+                        "present_hrs": str(h_row.get("Present Hrs", "0:00")).strip(),
+                        "pl_used": int(float(h_row.get("PL Used", 0))),
+                        "pl_balance": int(float(h_row.get("PL Balance", 0))),
+                        "ot_hrs": str(h_row.get("OT Hrs", "0:00")).strip(),
+                        "late_hrs": str(h_row.get("Late Hrs", "0:00")).strip(),
+                        "out_hrs": str(h_row.get("Out Hrs", "0:00")).strip(),
+                        "pay_hrs": str(h_row.get("Total Pay Hrs", h_row.get("Final Present Hrs", "0:00"))).strip(),
+                        "pt": float(h_row.get("PT", 0)),
+                        "tds": float(h_row.get("TDS", 0)),
+                        "esic": float(h_row.get("ESIC", 0)),
+                        "advance": float(h_row.get("Advance", 0)),
+                        "food": float(h_row.get("Food", 0)),
+                        "lwp_val": float(h_row.get("LWP", 0.0)),
+                        "difference": diff_h,
+                        "pay_salary_val": pay_sal_h,
+                        "ot_sal": ot_sal_h,
+                        "in_hand_salary": in_hand_h,
+                        "bank_salary_val": round(net_sal_h)
+                    }
+
+                    with hs2:
+                        if HAS_XLSXWRITER:
+                            xls_h = generate_excel_slip(hist_slip_data, str(h_row.get("Name", sal_emp_name)), sm, sy)
+                            st.download_button(
+                                label="📄 Excel Slip",
+                                data=xls_h,
+                                file_name=f"{sal_emp_name}_Salary_Slip_{sm}_{sy}.xlsx",
+                                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                use_container_width=False,
+                                key=f"sal_dl_xls_{sal_emp_name}"
+                            )
+                        else:
+                            st.caption("⚠️ Add `xlsxwriter`")
+                    with hs3:
+                        if HAS_FPDF:
+                            pdf_h = generate_pdf_slip(hist_slip_data, str(h_row.get("Name", sal_emp_name)), sm, sy, emp_profile_data)
+                            st.download_button(
+                                label="📕 PDF Slip",
+                                data=pdf_h,
+                                file_name=f"{sal_emp_name}_Salary_Slip_{sm}_{sy}.pdf",
+                                mime="application/pdf",
+                                use_container_width=False,
+                                key=f"sal_dl_pdf_{sal_emp_name}"
+                            )
+                        else:
+                            st.caption("⚠️ Add `fpdf`")
+
+# ==========================================
+# TAB 5: PROFILE (EMPLOYEE SELF & ADMIN MASTER)
+# ==========================================
+elif selected_tab == "👤 Profile":
+    all_profiles = load_profiles()
+
+    if is_admin_unlocked:
         st.subheader("📝 Add / Edit Employee Profile")
         merged_names = st.session_state.emp_list
         with st.container(border=True):
             c_pe, _ = st.columns([3, 7])
             with c_pe:
-                target_prof_emp = st.selectbox("Select Employee to Edit Profile:", options=["-- Select Employee --"] + merged_names, key="sal_admin_prof_sel")
+                target_prof_emp = st.selectbox(
+                    "Select Employee to Edit Profile:",
+                    options=["-- Select Employee --"] + merged_names,
+                    key="prof_tab_admin_sel"
+                )
 
             if target_prof_emp != "-- Select Employee --":
                 t_key, t_data = find_profile_data(all_profiles, target_prof_emp)
-                with st.form("sal_admin_profile_form"):
-                    col_s1, col_s2, col_s3 = st.columns(3)
+                with st.form(f"prof_tab_admin_form_{target_prof_emp}"):
+                    col_s1, col_s2, col_s3, col_s4 = st.columns(4)
                     with col_s1:
                         p_code = st.text_input("Emp Code", value=t_data.get("emp_code", ""))
+                        p_doj = st.text_input("Date of Joining", value=t_data.get("doj", ""))
+                        p_pf = st.text_input("PF No", value=t_data.get("pf_no", ""))
+                    with col_s2:
+                        p_salary = st.number_input("Fixed CTC (₹)", value=float(t_data.get("base_salary", 0.0)), step=500.0)
+                        p_dob = st.text_input("Date of Birth", value=t_data.get("dob", ""))
+                        p_esi = st.text_input("ESI No", value=t_data.get("esi_no", ""))
+                    with col_s3:
                         p_dept = st.text_input("Department", value=t_data.get("department", ""))
                         p_pan = st.text_input("PAN No", value=t_data.get("pan_no", ""))
                         p_bank = st.text_input("Bank Name", value=t_data.get("bank_name", ""))
-                    with col_s2:
-                        p_salary = st.number_input("Fixed CTC (₹)", value=float(t_data.get("base_salary", 0.0)), step=500.0)
+                    with col_s4:
                         p_desig = st.text_input("Designation", value=t_data.get("designation", ""))
                         p_uan = st.text_input("UAN", value=t_data.get("uan", ""))
                         p_ac = st.text_input("Bank A/c No", value=t_data.get("bank_ac", ""))
-                    with col_s3:
-                        p_doj = st.text_input("Date of Joining", value=t_data.get("doj", ""))
-                        p_dob = st.text_input("Date of Birth", value=t_data.get("dob", ""))
-                        p_pf = st.text_input("PF No", value=t_data.get("pf_no", ""))
-                        p_esi = st.text_input("ESI No", value=t_data.get("esi_no", ""))
 
-                    if st.form_submit_button("💾 Save Profile to Cloud", type="primary"):
+                    if st.form_submit_button("💾 Save Profile to Cloud", type="primary", use_container_width=False):
                         updated_profiles = dict(all_profiles)
                         if t_key != target_prof_emp and t_key in updated_profiles:
                             del updated_profiles[t_key]
@@ -2667,441 +3040,66 @@ elif selected_tab == "💰 Salary & Payroll":
                         st.session_state.flash_msg = f"✅ Cloud Profile for {target_prof_emp} saved successfully!"
                         st.rerun()
 
-    # --- SUB-MODE B: SALARY CALCULATOR, SLIPS & HISTORY ---
+        st.divider()
+        st.subheader("👥 All Employee Master Profiles (Cloud Data)")
+        if all_profiles:
+            df_profs = pd.DataFrame.from_dict(all_profiles, orient='index').reset_index()
+            df_profs = df_profs.rename(columns={
+                'index': 'Employee Name', 'emp_code': 'Emp Code', 'base_salary': 'Fixed CTC',
+                'department': 'Department', 'designation': 'Designation', 'doj': 'DOJ',
+                'dob': 'DOB', 'pan_no': 'PAN No', 'pf_no': 'PF No', 'uan': 'UAN',
+                'esi_no': 'ESI No', 'bank_name': 'Bank Name', 'bank_ac': 'Bank A/c No'
+            })
+            st.dataframe(df_profs, use_container_width=True, hide_index=True)
+            csv_profs = df_profs.to_csv(index=False).encode('utf-8')
+            st.download_button(
+                label="📥 Download Profile Data (CSV)",
+                data=csv_profs,
+                file_name="employee_master_data.csv",
+                mime="text/csv",
+                key="prof_tab_csv_dl"
+            )
+        else:
+            st.info("⚠️ No employee profiles found in Cloud Database.")
     else:
-        if is_admin_unlocked:
-            sal_emp_opts = st.session_state.emp_list
-            c_se1, c_se2 = st.columns([3, 7], vertical_alignment="bottom")
-            with c_se1:
-                sal_emp_name = st.selectbox("👤 Select Employee for Salary", options=sal_emp_opts, key="sal_emp_select") if sal_emp_opts else ""
-        else:
-            sal_emp_name = st.session_state.current_user
+        prof_emp_name = st.session_state.current_user
+        matched_prof_key, emp_profile_data = find_profile_data(all_profiles, prof_emp_name)
+        st.subheader(f"👤 Profile Details — {prof_emp_name}")
 
-        if not sal_emp_name:
-            st.info("No employees found. Please add employees in 'Manage Employees' first.")
-        else:
-            matched_prof_key, emp_profile_data = find_profile_data(all_profiles, sal_emp_name)
-            df_sal_raw = load_salary_history(sal_emp_name)
-            has_sal_history = not df_sal_raw.empty
+        with st.form(f"prof_tab_emp_form_{prof_emp_name}"):
+            p1, p2, p3, p4 = st.columns(4)
+            with p1:
+                p_code = st.text_input("Emp Code", value=emp_profile_data.get("emp_code", ""))
+                p_doj = st.text_input("Date of Joining", value=emp_profile_data.get("doj", ""))
+                p_pf = st.text_input("PF No", value=emp_profile_data.get("pf_no", ""))
+            with p2:
+                p_salary = st.number_input("Fixed CTC (₹)", value=float(emp_profile_data.get("base_salary", 0.0)), step=500.0)
+                p_dob = st.text_input("Date of Birth", value=emp_profile_data.get("dob", ""))
+                p_esi = st.text_input("ESI No", value=emp_profile_data.get("esi_no", ""))
+            with p3:
+                p_dept = st.text_input("Department", value=emp_profile_data.get("department", ""))
+                p_pan = st.text_input("PAN No", value=emp_profile_data.get("pan_no", ""))
+                p_bank = st.text_input("Bank Name", value=emp_profile_data.get("bank_name", ""))
+            with p4:
+                p_desig = st.text_input("Designation", value=emp_profile_data.get("designation", ""))
+                p_uan = st.text_input("UAN", value=emp_profile_data.get("uan", ""))
+                p_ac = st.text_input("Bank A/c No", value=emp_profile_data.get("bank_ac", ""))
 
-            with st.expander(f"📝 Profile Details — {sal_emp_name}", expanded=False):
-                with st.form(f"sal_emp_profile_form_{sal_emp_name}"):
-                    p1, p2, p3, p4 = st.columns(4)
-                    with p1:
-                        p_code = st.text_input("Emp Code", value=emp_profile_data.get("emp_code", ""))
-                        p_doj = st.text_input("Date of Joining", value=emp_profile_data.get("doj", ""))
-                        p_pf = st.text_input("PF No", value=emp_profile_data.get("pf_no", ""))
-                    with p2:
-                        p_salary = st.number_input("Fixed CTC (₹)", value=float(emp_profile_data.get("base_salary", 0.0)), step=500.0)
-                        p_dob = st.text_input("Date of Birth", value=emp_profile_data.get("dob", ""))
-                        p_esi = st.text_input("ESI No", value=emp_profile_data.get("esi_no", ""))
-                    with p3:
-                        p_dept = st.text_input("Department", value=emp_profile_data.get("department", ""))
-                        p_pan = st.text_input("PAN No", value=emp_profile_data.get("pan_no", ""))
-                        p_bank = st.text_input("Bank Name", value=emp_profile_data.get("bank_name", ""))
-                    with p4:
-                        p_desig = st.text_input("Designation", value=emp_profile_data.get("designation", ""))
-                        p_uan = st.text_input("UAN", value=emp_profile_data.get("uan", ""))
-                        p_ac = st.text_input("Bank A/c No", value=emp_profile_data.get("bank_ac", ""))
-
-                    if st.form_submit_button("💾 Save Profile Details", type="primary"):
-                        updated_profiles = dict(all_profiles)
-                        if matched_prof_key != sal_emp_name and matched_prof_key in updated_profiles:
-                            del updated_profiles[matched_prof_key]
-                        updated_profiles[sal_emp_name] = {
-                            "emp_code": p_code, "base_salary": p_salary, "department": p_dept, "designation": p_desig,
-                            "doj": p_doj, "dob": p_dob, "pan_no": p_pan, "pf_no": p_pf,
-                            "uan": p_uan, "esi_no": p_esi, "bank_name": p_bank, "bank_ac": p_ac
-                        }
-                        save_profiles(updated_profiles)
-                        st.session_state.flash_msg = f"✅ Profile updated for {sal_emp_name}!"
-                        st.rerun()
-
-            is_new_sal_emp = True
-            df_sal_sorted = pd.DataFrame()
-            if has_sal_history:
-                df_clean = clean_legacy_salary_columns(df_sal_raw)
-                if not df_clean.empty:
-                    is_new_sal_emp = False
-                    df_clean['Month_Num'] = df_clean['Month'].astype(str).str.strip().map(MONTH_DICT)
-                    df_sal_sorted = df_clean.sort_values(by=['Year', 'Month_Num']).reset_index(drop=True)
-
-            now_ist_sal = get_ist_now()
-            current_m_name = now_ist_sal.strftime("%b")
-            current_yr = now_ist_sal.year
-
-            default_m = current_m_name
-            default_yr = current_yr
-
-            if not is_new_sal_emp and not df_sal_sorted.empty:
-                last_r = df_sal_sorted.iloc[-1]
-                last_m = str(last_r.get("Month", "")).strip()
-                if last_m in MONTH_ORDER:
-                    l_idx = MONTH_ORDER.index(last_m)
-                    if l_idx < 11:
-                        default_m = MONTH_ORDER[l_idx + 1]
-                        default_yr = int(last_r.get("Year", current_yr))
-                    else:
-                        default_m = 'Jan'
-                        default_yr = int(last_r.get("Year", current_yr)) + 1
-
-            def_m_idx = MONTH_ORDER.index(default_m) if default_m in MONTH_ORDER else 0
-            kb = f"{st.session_state.sal_form_key}_{sal_emp_name.strip()}"
-
-            with st.container(border=True):
-                col_m, col_y, col_unlock, col_emp = st.columns([1.2, 1.2, 1.3, 2.3], vertical_alignment="bottom")
-                with col_unlock:
-                    unlock_my = st.checkbox("🔓 Edit Any Month", value=False, key=f"sal_unlock_{kb}") if not is_new_sal_emp else True
-                with col_m:
-                    selected_month = st.selectbox("📅 Month", MONTH_ORDER, index=def_m_idx, disabled=(not is_new_sal_emp and not unlock_my), key=f"sal_m_{kb}")
-                with col_y:
-                    selected_year = st.number_input("🗓️ Year", min_value=2024, max_value=2030, value=default_yr, disabled=(not is_new_sal_emp and not unlock_my), key=f"sal_y_{kb}")
-                with col_emp:
-                    st.text_input("Employee Name", value=sal_emp_name, disabled=True)
-
-            prof_ctc = float(emp_profile_data.get("base_salary", 0.0))
-            form_data = {
-                "CTC": prof_ctc, "Working_Hrs": 0.0, "Food": 0.0, "Gratuity": 0.0,
-                "PT": 200.0, "Bonus": 0.0, "Advance": 0.0, "Difference": 0.0,
-                "TDS": 0.0, "ESIC": 0.0, "PL_Used": 0
-            }
-            opening_pl = 0
-            is_editing_past = False
-
-            if not is_new_sal_emp and not df_sal_sorted.empty:
-                existing_row = df_sal_sorted[
-                    (df_sal_sorted['Month'].astype(str).str.strip() == selected_month) &
-                    (df_sal_sorted['Year'] == selected_year)
-                ]
-                if not existing_row.empty:
-                    is_editing_past = True
-                    r_ex = existing_row.iloc[0]
-                    form_data["CTC"] = float(r_ex.get("CTC", 0.0))
-                    form_data["Working_Hrs"] = float(r_ex.get("Working Hrs", 0.0))
-                    form_data["Food"] = float(r_ex.get("Food", 0.0))
-                    form_data["Gratuity"] = float(r_ex.get("Gratuity", 0.0))
-                    form_data["PT"] = float(r_ex.get("PT", 200.0))
-                    form_data["Bonus"] = float(r_ex.get("Bonus", 0.0))
-                    form_data["Advance"] = float(r_ex.get("Advance", 0.0))
-                    form_data["Difference"] = float(r_ex.get("Difference", 0.0))
-                    form_data["TDS"] = float(r_ex.get("TDS", 0.0))
-                    form_data["ESIC"] = float(r_ex.get("ESIC", 0.0))
-                    form_data["PL_Used"] = int(float(r_ex.get("PL Used", 0)))
-                    opening_pl = int(float(r_ex.get("Opening PL", 0)))
-                else:
-                    last_r = df_sal_sorted.iloc[-1]
-                    form_data["CTC"] = prof_ctc if prof_ctc > 0 else float(last_r.get("CTC", 0.0))
-                    form_data["Working_Hrs"] = float(last_r.get("Working Hrs", 0.0))
-                    form_data["PT"] = float(last_r.get("PT", 200.0))
-                    form_data["TDS"] = float(last_r.get("TDS", 0.0))
-                    form_data["ESIC"] = float(last_r.get("ESIC", 0.0))
-                    opening_pl = int(float(last_r.get("PL Balance", 0))) + 1
-
-            att_data = fetch_attendance_totals_for_salary(sal_emp_name, selected_month, selected_year)
-            default_pl_used = form_data["PL_Used"] if is_editing_past else att_data["pl_days"]
-
-            with st.form(key=f"salary_calc_form_{kb}_{selected_month}_{selected_year}"):
-                col1, col_line, col2 = st.columns([1, 0.04, 1])
-
-                with col1:
-                    st.subheader("💰 Basic Details (Auto-Synced from Attendance)")
-                    c1_1, c1_2 = st.columns(2)
-                    with c1_1:
-                        ctc_salary = st.number_input("CTC Salary (₹)", value=float(form_data["CTC"]), format="%.0f")
-
-                        p_h_col, p_m_col = st.columns(2)
-                        with p_h_col:
-                            present_hrs_input = st.number_input("Present Hrs", value=int(att_data["reg_h"]), step=1)
-                        with p_m_col:
-                            present_mins_input = st.number_input("Present Mins", value=int(att_data["reg_m"]), min_value=0, max_value=59, step=1)
-
-                        if is_new_sal_emp:
-                            opening_pl = st.number_input("Opening PL Balance", value=0, step=1)
-                        else:
-                            st.text_input("Opening PL Balance (Auto)", value=str(int(opening_pl)), disabled=True)
-
-                        used_pl = st.number_input("PL Used", value=int(default_pl_used), step=1)
-
-                    with c1_2:
-                        work_hrs = st.number_input("Working Hrs", value=float(form_data["Working_Hrs"]), format="%.0f")
-
-                        l_h_col, l_m_col = st.columns(2)
-                        with l_h_col:
-                            late_hrs_input = st.number_input("Late Hrs", value=int(att_data["late_h"]), step=1)
-                        with l_m_col:
-                            late_mins_input = st.number_input("Late Mins", value=int(att_data["late_m"]), min_value=0, max_value=59, step=1)
-
-                        e_h_col, e_m_col = st.columns(2)
-                        with e_h_col:
-                            out_hrs_input = st.number_input("Out Hrs", value=int(att_data["out_h"]), step=1)
-                        with e_m_col:
-                            out_mins_input = st.number_input("Out Mins", value=int(att_data["out_m"]), min_value=0, max_value=59, step=1)
-
-                        o_h_col, o_m_col = st.columns(2)
-                        with o_h_col:
-                            ot_hrs_input = st.number_input("OT Hrs", value=int(att_data["ot_h"]), step=1)
-                        with o_m_col:
-                            ot_mins_input = st.number_input("OT Mins", value=int(att_data["ot_m"]), min_value=0, max_value=59, step=1)
-
-                with col_line:
-                    st.markdown("""<style>
-.sal-vline {
-    width: 2px;
-    background-color: rgba(255, 255, 255, 0.2);
-    height: 390px;
-    margin: 30px auto 0 auto;
-    border-radius: 2px;
-}
-@media (max-width: 768px) { .sal-vline { display: none; } }
-</style>
-<div class="sal-vline"></div>""", unsafe_allow_html=True)
-
-                with col2:
-                    st.subheader("📉 Deductions & Additions")
-                    c2_1, c2_2 = st.columns(2)
-                    with c2_1:
-                        food = st.number_input("Food (₹)", value=float(form_data["Food"]), format="%.0f")
-                        pt_tax = st.number_input("PT Tax (₹)", value=float(form_data["PT"]), format="%.0f")
-                        tds = st.number_input("TDS (₹)", value=float(form_data["TDS"]), format="%.2f")
-                        bonus = st.number_input("Bonus (₹)", value=float(form_data["Bonus"]), format="%.0f")
-                    with c2_2:
-                        gratuity = st.number_input("Gratuity (₹)", value=float(form_data["Gratuity"]), format="%.0f")
-                        advance = st.number_input("Loan/Advance (₹)", value=float(form_data["Advance"]), format="%.0f")
-                        esic = st.number_input("ESIC (₹)", value=float(form_data["ESIC"]), format="%.0f")
-                        difference = st.number_input("Difference (₹)", value=float(form_data["Difference"]), format="%.0f")
-
-                st.markdown('<style>@media (min-width: 769px){[data-testid="stForm"]:has(.sal-btn-center) [data-testid="stElementContainer"]:has([data-testid="stFormSubmitButton"]),[data-testid="stForm"]:has(.sal-btn-center) .element-container:has([data-testid="stFormSubmitButton"]),[data-testid="stForm"]:has(.sal-btn-center) [data-testid="stFormSubmitButton"]{width:100%!important;max-width:100%!important;display:flex!important;justify-content:center!important;}[data-testid="stForm"]:has(.sal-btn-center) [data-testid="stFormSubmitButton"] button{width:auto!important;flex:0 0 auto!important;padding:0 22px!important;}}</style><span class="sal-btn-center"></span>', unsafe_allow_html=True)
-                sal_save_clicked = st.form_submit_button("💾 Calculate & Save Salary to Cloud", type="primary", use_container_width=False)
-
-            if sal_save_clicked:
-                final_pl_balance = int(opening_pl) - int(used_pl)
-                pl_hours_to_add = int(used_pl) * 10
-
-                total_late_mins = (late_hrs_input * 60) + late_mins_input
-                total_out_mins = (out_hrs_input * 60) + out_mins_input
-                total_ot_mins = (ot_hrs_input * 60) + ot_mins_input
-                total_pay_mins = (present_hrs_input * 60) + present_mins_input
-                total_min = max(0, total_pay_mins + int(pl_hours_to_add * 60))
-
-                calc_final_hrs = f"{total_min // 60}:{total_min % 60:02d}"
-                late_hrs_str = f"{total_late_mins // 60}:{total_late_mins % 60:02d}"
-                early_hrs_str = f"{total_out_mins // 60}:{total_out_mins % 60:02d}"
-                ot_hrs_str = f"{total_ot_mins // 60}:{total_ot_mins % 60:02d}"
-
-                total_late_out_mins = total_late_mins + total_out_mins
-                deductible_mins = max(0, total_late_out_mins - 120)
-
-                total_pay_hrs_mins = max(0, (total_min + total_ot_mins) - deductible_mins)
-                total_pay_hrs_str = f"{total_pay_hrs_mins // 60}:{total_pay_hrs_mins % 60:02d}"
-
-                actual_salary_val = ctc_salary - gratuity - bonus
-                hr_rate = actual_salary_val / work_hrs if work_hrs > 0 else 0
-                min_rate = hr_rate / 60.0 if work_hrs > 0 else 0
-
-                lwp_val = round(((deductible_mins // 60) * hr_rate) + ((deductible_mins % 60) * min_rate))
-                ot_salary = round((total_ot_mins / 60.0) * hr_rate)
-
-                gross_salary_calc = actual_salary_val + ot_salary
-                total_deductions_calc = lwp_val + pt_tax + tds + esic + advance + food
-
-                in_hand_salary = round(gross_salary_calc - total_deductions_calc)
-                pay_salary_val = in_hand_salary - ot_salary
-                bank_salary_val = in_hand_salary + difference
-
-                st.session_state.sal_calc_result = {
-                    "name": sal_emp_name, "month": selected_month, "year": selected_year,
-                    "in_hand": in_hand_salary, "ot_sal": ot_salary, "pl": final_pl_balance,
-                    "slip_data": {
-                        "work_hrs_str": f"{int(work_hrs)}:00",
-                        "ctc": ctc_salary, "bonus": bonus, "gratuity": gratuity,
-                        "actual_salary": actual_salary_val,
-                        "present_hrs": f"{int(present_hrs_input)}:{int(present_mins_input):02d}",
-                        "pl_used": used_pl, "pl_balance": final_pl_balance,
-                        "ot_hrs": ot_hrs_str, "late_hrs": late_hrs_str, "out_hrs": early_hrs_str,
-                        "pay_hrs": total_pay_hrs_str,
-                        "pt": pt_tax, "tds": tds, "esic": esic, "advance": advance, "food": food,
-                        "lwp_val": lwp_val, "difference": difference,
-                        "pay_salary_val": pay_salary_val, "ot_sal": ot_salary,
-                        "in_hand_salary": in_hand_salary, "bank_salary_val": bank_salary_val
-                    }
+            if st.form_submit_button("💾 Save Profile Details", type="primary", use_container_width=False):
+                updated_profiles = dict(all_profiles)
+                if matched_prof_key != prof_emp_name and matched_prof_key in updated_profiles:
+                    del updated_profiles[matched_prof_key]
+                updated_profiles[prof_emp_name] = {
+                    "emp_code": p_code, "base_salary": p_salary, "department": p_dept, "designation": p_desig,
+                    "doj": p_doj, "dob": p_dob, "pan_no": p_pan, "pf_no": p_pf,
+                    "uan": p_uan, "esi_no": p_esi, "bank_name": p_bank, "bank_ac": p_ac
                 }
-
-                new_rec_dict = {
-                    "Date": get_ist_now().strftime("%d-%m-%Y"), "Name": sal_emp_name, "Month": selected_month, "Year": selected_year,
-                    "CTC": ctc_salary, "Working Hrs": work_hrs, "Present Hrs": f"{int(present_hrs_input)}:{int(present_mins_input):02d}",
-                    "Late Hrs": late_hrs_str, "Out Hrs": early_hrs_str, "OT Hrs": ot_hrs_str,
-                    "Final Present Hrs": calc_final_hrs, "Total Pay Hrs": total_pay_hrs_str,
-                    "Opening PL": opening_pl, "PL Used": used_pl, "PL Balance": final_pl_balance,
-                    "OT Salary": ot_salary, "Net Salary": bank_salary_val, "In Hand Salary": in_hand_salary,
-                    "Food": food, "Gratuity": gratuity, "PT": pt_tax, "TDS": tds, "ESIC": esic,
-                    "Advance": advance, "Bonus": bonus, "Difference": difference, "LWP": lwp_val
-                }
-                new_rec = reorder_salary_columns(pd.DataFrame([new_rec_dict]))
-
-                df_existing = load_salary_history(sal_emp_name)
-                if not df_existing.empty:
-                    df_existing = clean_legacy_salary_columns(df_existing)
-                    df_existing = df_existing[~((df_existing['Month'].astype(str).str.strip() == selected_month) & (df_existing['Year'] == selected_year))]
-                    df_combined = pd.concat([df_existing, new_rec], ignore_index=True)
-                    df_combined['Month_Num'] = df_combined['Month'].astype(str).str.strip().map(MONTH_DICT)
-                    df_combined = df_combined.sort_values(by=['Year', 'Month_Num']).reset_index(drop=True)
-
-                    updated_idx = df_combined.index[(df_combined['Month'] == selected_month) & (df_combined['Year'] == selected_year)].tolist()[0]
-                    if updated_idx < len(df_combined) - 1:
-                        df_combined = recalculate_future_pl(df_combined, updated_idx)
-
-                    df_combined = reorder_salary_columns(df_combined.drop(columns=['Month_Num']))
-                    save_salary_history(sal_emp_name, df_combined)
-                else:
-                    save_salary_history(sal_emp_name, new_rec)
-
-                st.session_state.sal_form_key += 1
-                st.session_state.flash_msg = f"✅ Salary Saved! {sal_emp_name} ({selected_month}'{selected_year}) | PL Bal: {final_pl_balance} | OT: ₹ {int(ot_salary):,} | LWP: ₹ {int(lwp_val):,} | In Hand: ₹ {int(in_hand_salary):,}"
+                save_profiles(updated_profiles)
+                st.session_state.flash_msg = f"✅ Profile updated for {prof_emp_name}!"
                 st.rerun()
 
-            if st.session_state.get('sal_calc_result') and st.session_state.sal_calc_result['name'] == sal_emp_name:
-                res_s = st.session_state.sal_calc_result
-                _, dl_c1, dl_c2, _ = st.columns([2, 1.2, 1.2, 2])
-                with dl_c1:
-                    if HAS_XLSXWRITER:
-                        excel_slip = generate_excel_slip(res_s['slip_data'], res_s['name'], res_s['month'], res_s['year'])
-                        st.download_button(
-                            label="📄 Download Excel Slip",
-                            data=excel_slip,
-                            file_name=f"{res_s['name']}_Salary_Slip_{res_s['month']}_{res_s['year']}.xlsx",
-                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                            use_container_width=False
-                        )
-                    else:
-                        st.warning("⚠️ Add `xlsxwriter` to requirements.txt for Excel Slip.")
-                with dl_c2:
-                    if HAS_FPDF:
-                        _, prof_pdf = find_profile_data(all_profiles, res_s['name'])
-                        pdf_slip = generate_pdf_slip(res_s['slip_data'], res_s['name'], res_s['month'], res_s['year'], prof_pdf)
-                        st.download_button(
-                            label="📕 Download PDF Slip",
-                            data=pdf_slip,
-                            file_name=f"{res_s['name']}_Salary_Slip_{res_s['month']}_{res_s['year']}.pdf",
-                            mime="application/pdf",
-                            use_container_width=False
-                        )
-                    else:
-                        st.warning("⚠️ Add `fpdf` to requirements.txt for PDF Slip.")
-
-            if has_sal_history:
-                st.divider()
-                st.subheader(f"📂 Salary History: {sal_emp_name}")
-                h_df = clean_legacy_salary_columns(df_sal_raw)
-                if 'Month' in h_df.columns:
-                    h_df['Sort_M'] = h_df['Month'].astype(str).str.strip().map(MONTH_DICT)
-                    if 'Year' in h_df.columns:
-                        h_df = h_df.sort_values(['Year', 'Sort_M']).drop(columns=['Sort_M']).reset_index(drop=True)
-                    else:
-                        h_df = h_df.sort_values('Sort_M').drop(columns=['Sort_M']).reset_index(drop=True)
-                h_df = reorder_salary_columns(h_df)
-
-                def highlight_sal_cols(col):
-                    if col.name == 'Net Salary':
-                        return ['background-color: #4a1c1c; color: #ff9999; font-weight: bold'] * len(col)
-                    elif col.name == 'In Hand Salary':
-                        return ['background-color: #1c4a22; color: #99ff99; font-weight: bold'] * len(col)
-                    return [''] * len(col)
-
-                edited_sal_df = st.data_editor(
-                    h_df.style.apply(highlight_sal_cols, axis=0),
-                    use_container_width=True,
-                    num_rows="dynamic",
-                    key=f"sal_editor_{sal_emp_name.lower().replace(' ', '_')}",
-                    column_config=sal_table_config
-                )
-
-                if not h_df.equals(edited_sal_df):
-                    save_salary_history(sal_emp_name, edited_sal_df)
-                    st.toast("✅ Salary Cloud Record updated!")
-                    st.rerun()
-
-                st.write("")
-                with st.container(border=True):
-                    st.markdown("#### 📥 Download Slip from History")
-                    hs1, hs2, hs3, hs_blank = st.columns([2, 0.8, 0.8, 4.4], vertical_alignment="bottom")
-                    with hs1:
-                        hist_opts = list(dict.fromkeys([
-                            f"{str(r.get('Month', '')).strip()} - {int(r.get('Year', current_yr))}"
-                            for _, r in h_df.iterrows()
-                        ]))
-                        sel_hist_opt = st.selectbox("Select Month & Year:", hist_opts, key=f"sal_hist_sel_{sal_emp_name}")
-
-                    if sel_hist_opt:
-                        sm, sy = sel_hist_opt.split(" - ")
-                        h_row = h_df[(h_df['Month'].astype(str).str.strip() == sm) & (h_df['Year'] == int(sy))].iloc[-1]
-
-                        actual_sal_h = float(h_row.get("CTC", 0)) - float(h_row.get("Bonus", 0)) - float(h_row.get("Gratuity", 0))
-                        net_sal_h = float(h_row.get("Net Salary", 0))
-                        in_hand_h = float(h_row.get("In Hand Salary", 0))
-                        diff_h = float(h_row.get("Difference", 0))
-                        ot_sal_h = float(h_row.get("OT Salary", 0))
-
-                        if in_hand_h == 0:
-                            pay_sal_h = round(net_sal_h - diff_h - ot_sal_h)
-                            in_hand_h = pay_sal_h + ot_sal_h
-                        else:
-                            pay_sal_h = in_hand_h - ot_sal_h
-
-                        hist_slip_data = {
-                            "work_hrs_str": f"{int(float(h_row.get('Working Hrs', 0)))}:00",
-                            "ctc": float(h_row.get("CTC", 0)),
-                            "bonus": float(h_row.get("Bonus", 0)),
-                            "gratuity": float(h_row.get("Gratuity", 0)),
-                            "actual_salary": actual_sal_h,
-                            "present_hrs": str(h_row.get("Present Hrs", "0:00")).strip(),
-                            "pl_used": int(float(h_row.get("PL Used", 0))),
-                            "pl_balance": int(float(h_row.get("PL Balance", 0))),
-                            "ot_hrs": str(h_row.get("OT Hrs", "0:00")).strip(),
-                            "late_hrs": str(h_row.get("Late Hrs", "0:00")).strip(),
-                            "out_hrs": str(h_row.get("Out Hrs", "0:00")).strip(),
-                            "pay_hrs": str(h_row.get("Total Pay Hrs", h_row.get("Final Present Hrs", "0:00"))).strip(),
-                            "pt": float(h_row.get("PT", 0)),
-                            "tds": float(h_row.get("TDS", 0)),
-                            "esic": float(h_row.get("ESIC", 0)),
-                            "advance": float(h_row.get("Advance", 0)),
-                            "food": float(h_row.get("Food", 0)),
-                            "lwp_val": float(h_row.get("LWP", 0.0)),
-                            "difference": diff_h,
-                            "pay_salary_val": pay_sal_h,
-                            "ot_sal": ot_sal_h,
-                            "in_hand_salary": in_hand_h,
-                            "bank_salary_val": round(net_sal_h)
-                        }
-
-                        with hs2:
-                            if HAS_XLSXWRITER:
-                                xls_h = generate_excel_slip(hist_slip_data, str(h_row.get("Name", sal_emp_name)), sm, sy)
-                                st.download_button(
-                                    label="📄 Excel Slip",
-                                    data=xls_h,
-                                    file_name=f"{sal_emp_name}_Salary_Slip_{sm}_{sy}.xlsx",
-                                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                    use_container_width=False,
-                                    key=f"sal_dl_xls_{sal_emp_name}"
-                                )
-                            else:
-                                st.caption("⚠️ Add `xlsxwriter`")
-                        with hs3:
-                            if HAS_FPDF:
-                                pdf_h = generate_pdf_slip(hist_slip_data, str(h_row.get("Name", sal_emp_name)), sm, sy, emp_profile_data)
-                                st.download_button(
-                                    label="📕 PDF Slip",
-                                    data=pdf_h,
-                                    file_name=f"{sal_emp_name}_Salary_Slip_{sm}_{sy}.pdf",
-                                    mime="application/pdf",
-                                    use_container_width=False,
-                                    key=f"sal_dl_pdf_{sal_emp_name}"
-                                )
-                            else:
-                                st.caption("⚠️ Add `fpdf`")
-
 # ==========================================
-# TAB 5: MANAGE EMPLOYEES (ADMIN ONLY)
+# TAB 6: MANAGE EMPLOYEES (ADMIN ONLY)
 # ==========================================
 elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
     st.subheader("⚙️ Master Employee Control (Passwords & Details)")
@@ -3346,7 +3344,7 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
             st.rerun()
 
 # ==========================================
-# TAB 6: CHANGE PASSWORD (FOR EVERYONE)
+# TAB 7: CHANGE PASSWORD (FOR EVERYONE)
 # ==========================================
 elif selected_tab == "🔑 Change Password":
     st.subheader(f"🔑 Update Password for: **{st.session_state.current_user}**")
