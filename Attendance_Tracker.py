@@ -533,7 +533,7 @@ def reorder_salary_columns(df):
         "Date", "Name", "Month", "Year", "CTC", "Working Hrs", "Present Hrs",
         "Late Hrs", "Out Hrs", "OT Hrs", "Final Present Hrs", "Total Pay Hrs",
         "Opening PL", "PL Used", "PL Balance", "OT Salary", "Net Salary",
-        "In Hand Salary", "Food", "Gratuity", "PT", "TDS", "ESIC",
+        "In Hand Salary", "LWP", "Food", "Gratuity", "PT", "TDS", "ESIC",
         "Advance", "Bonus", "Difference"
     ]
     existing_cols = [col for col in desired_cols if col in df.columns]
@@ -2579,12 +2579,12 @@ elif selected_tab == "📊 Dashboard & History":
                                     st.rerun()
 
 # ==========================================
-# TAB 4: SALARY & PAYROLL (INTEGRATED HRIS)
+# TAB 4: SALARY & PAYROLL (FIXED LWP/ABSENT CALCULATION)
 # ==========================================
 elif selected_tab == "💰 Salary & Payroll":
     all_profiles = load_profiles()
 
-    money_cols = ["CTC", "OT Salary", "Net Salary", "In Hand Salary", "Food", "Gratuity", "PT", "ESIC", "Advance", "Bonus", "Difference"]
+    money_cols = ["CTC", "OT Salary", "Net Salary", "In Hand Salary", "LWP", "Food", "Gratuity", "PT", "ESIC", "Advance", "Bonus", "Difference"]
     sal_table_config = {col: st.column_config.NumberColumn(format="₹ %,.0f") for col in money_cols}
     sal_table_config["TDS"] = st.column_config.NumberColumn(format="₹ %,.2f")
     for pl_c in ["Opening PL", "PL Used", "PL Balance"]:
@@ -2779,14 +2779,18 @@ elif selected_tab == "💰 Salary & Payroll":
             total_late_out_mins = total_late_mins + total_out_mins
             deductible_mins = max(0, total_late_out_mins - 120)
 
-            total_pay_hrs_mins = max(0, (total_min + total_ot_mins) - deductible_mins)
+            work_mins = int(round(work_hrs * 60))
+            absent_mins = max(0, work_mins - (total_min + total_late_out_mins)) if work_mins > 0 else 0
+            total_lwp_mins = absent_mins + deductible_mins
+
+            total_pay_hrs_mins = max(0, (work_mins - total_lwp_mins) + total_ot_mins) if work_mins > 0 else max(0, (total_min + total_ot_mins) - deductible_mins)
             total_pay_hrs_str = f"{total_pay_hrs_mins // 60}:{total_pay_hrs_mins % 60:02d}"
 
             actual_salary_val = ctc_salary - gratuity - bonus
             hr_rate = actual_salary_val / work_hrs if work_hrs > 0 else 0
             min_rate = hr_rate / 60.0 if work_hrs > 0 else 0
 
-            lwp_val = round(((deductible_mins // 60) * hr_rate) + ((deductible_mins % 60) * min_rate))
+            lwp_val = round(((total_lwp_mins // 60) * hr_rate) + ((total_lwp_mins % 60) * min_rate))
             ot_salary = round((total_ot_mins / 60.0) * hr_rate)
 
             gross_salary_calc = actual_salary_val + ot_salary
@@ -2821,8 +2825,8 @@ elif selected_tab == "💰 Salary & Payroll":
                 "Final Present Hrs": calc_final_hrs, "Total Pay Hrs": total_pay_hrs_str,
                 "Opening PL": opening_pl, "PL Used": used_pl, "PL Balance": final_pl_balance,
                 "OT Salary": ot_salary, "Net Salary": bank_salary_val, "In Hand Salary": in_hand_salary,
-                "Food": food, "Gratuity": gratuity, "PT": pt_tax, "TDS": tds, "ESIC": esic,
-                "Advance": advance, "Bonus": bonus, "Difference": difference, "LWP": lwp_val
+                "LWP": lwp_val, "Food": food, "Gratuity": gratuity, "PT": pt_tax, "TDS": tds, "ESIC": esic,
+                "Advance": advance, "Bonus": bonus, "Difference": difference
             }
             new_rec = reorder_salary_columns(pd.DataFrame([new_rec_dict]))
 
