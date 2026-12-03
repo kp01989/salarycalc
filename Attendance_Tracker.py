@@ -2827,10 +2827,10 @@ elif selected_tab == "💰 Salary & Payroll":
             deductible_mins = max(0, total_late_out_mins - 120)
 
             work_mins = int(round(work_hrs * 60))
-            absent_mins = max(0, work_mins - (total_min + total_late_out_mins)) if work_mins > 0 else 0
+            absent_mins = max(0, work_mins - total_min) if work_mins > 0 else 0
             total_lwp_mins = absent_mins + deductible_mins
 
-            total_pay_hrs_mins = max(0, (work_mins - total_lwp_mins) + total_ot_mins) if work_mins > 0 else max(0, (total_min + total_ot_mins) - deductible_mins)
+            total_pay_hrs_mins = max(0, (total_min + total_ot_mins) - deductible_mins)
             total_pay_hrs_str = f"{total_pay_hrs_mins // 60}:{total_pay_hrs_mins % 60:02d}"
 
             actual_salary_val = ctc_salary - gratuity - bonus
