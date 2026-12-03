@@ -2663,7 +2663,7 @@ elif selected_tab == "💰 Salary & Payroll":
 
         prof_ctc = float(emp_profile_data.get("base_salary", 0.0))
         form_data = {
-            "CTC": prof_ctc, "Working_Hrs": 0.0, "Food": 0.0, "Gratuity": 0.0,
+            "CTC": prof_ctc, "Working_Hrs": None, "Food": 0.0, "Gratuity": 0.0,
             "PT": 200.0, "Bonus": 0.0, "Advance": 0.0, "Difference": 0.0,
             "TDS": 0.0, "ESIC": 0.0, "PL_Used": 0
         }
@@ -2706,7 +2706,6 @@ elif selected_tab == "💰 Salary & Payroll":
                     opening_pl = max(0, int(float(ref_r.get("Opening PL", 0))) - month_gap)
 
                 form_data["CTC"] = prof_ctc if prof_ctc > 0 else float(ref_r.get("CTC", 0.0))
-                form_data["Working_Hrs"] = float(ref_r.get("Working Hrs", 0.0))
                 form_data["PT"] = float(ref_r.get("PT", 200.0))
                 form_data["TDS"] = float(ref_r.get("TDS", 0.0))
                 form_data["ESIC"] = float(ref_r.get("ESIC", 0.0))
@@ -2758,7 +2757,6 @@ elif selected_tab == "💰 Salary & Payroll":
                     used_pl = st.number_input("PL Used", value=int(default_pl_used), step=1)
 
                 with c1_2:
-                    work_hrs = st.number_input("Working Hrs", value=float(form_data["Working_Hrs"]), format="%.0f")
 
                     l_h_col, l_m_col = st.columns(2)
                     with l_h_col:
@@ -2809,6 +2807,8 @@ elif selected_tab == "💰 Salary & Payroll":
             sal_save_clicked = st.form_submit_button("💾 Calculate & Save Salary to Cloud", type="primary", use_container_width=False)
 
         if sal_save_clicked:
+            if sal_save_clicked:
+            work_hrs = float(work_hrs) if work_hrs is not None else 0.0
             final_pl_balance = int(opening_pl) - int(used_pl)
             pl_hours_to_add = int(used_pl) * 10
 
