@@ -2758,6 +2758,7 @@ elif selected_tab == "💰 Salary & Payroll":
 
                 with c1_2:
 
+                    work_hrs = st.number_input("Working Hrs", value=form_data["Working_Hrs"], min_value=0.0, step=10.0, format="%.0f", placeholder="Enter hrs")
                     l_h_col, l_m_col = st.columns(2)
                     with l_h_col:
                         late_hrs_input = st.number_input("Late Hrs", value=int(def_late_h), step=1)
