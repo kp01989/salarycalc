@@ -3112,15 +3112,70 @@ elif selected_tab == "👤 Profile":
                 'dob': 'DOB', 'pan_no': 'PAN No', 'pf_no': 'PF No', 'uan': 'UAN',
                 'esi_no': 'ESI No', 'bank_name': 'Bank Name', 'bank_ac': 'Bank A/c No'
             })
-            st.dataframe(df_profs, use_container_width=True, hide_index=True)
-            csv_profs = df_profs.to_csv(index=False).encode('utf-8')
-            st.download_button(
-                label="📥 Download Profile Data (CSV)",
-                data=csv_profs,
-                file_name="employee_master_data.csv",
-                mime="text/csv",
-                key="prof_tab_csv_dl"
+            prof_cols_order = [
+                'Employee Name', 'Emp Code', 'Fixed CTC', 'Department', 'Designation',
+                'DOJ', 'DOB', 'PAN No', 'PF No', 'UAN', 'ESI No', 'Bank Name', 'Bank A/c No'
+            ]
+            for c in prof_cols_order:
+                if c not in df_profs.columns:
+                    df_profs[c] = 0.0 if c == 'Fixed CTC' else ""
+            df_profs = df_profs[prof_cols_order]
+            df_profs['Fixed CTC'] = pd.to_numeric(df_profs['Fixed CTC'], errors='coerce').fillna(0.0).astype(float)
+            for c in prof_cols_order:
+                if c != 'Fixed CTC':
+                    df_profs[c] = df_profs[c].fillna("").astype(str)
+            df_profs = df_profs.sort_values('Employee Name').reset_index(drop=True)
+
+            edited_profs_df = st.data_editor(
+                df_profs,
+                use_container_width=True,
+                hide_index=True,
+                num_rows="dynamic",
+                disabled=["Employee Name"],
+                column_config={
+                    "Fixed CTC": st.column_config.NumberColumn("Fixed CTC (₹)", format="₹ %,.0f", min_value=0.0, step=500.0)
+                },
+                key="prof_master_editor"
             )
+
+            p_btn1, p_btn2, _ = st.columns([2, 2.2, 5.8])
+            with p_btn1:
+                if st.button("💾 Save Table Changes", type="primary", key="prof_master_save_btn"):
+                    def _clean_p(val):
+                        return "" if pd.isna(val) else str(val).strip()
+
+                    updated_master_profs = {}
+                    for _, r in edited_profs_df.iterrows():
+                        ename = _clean_p(r.get("Employee Name", ""))
+                        if not ename or ename.lower() == "nan":
+                            continue
+                        ctc_val = r.get("Fixed CTC", 0.0)
+                        updated_master_profs[ename] = {
+                            "emp_code": _clean_p(r.get("Emp Code", "")),
+                            "base_salary": float(ctc_val) if pd.notna(ctc_val) else 0.0,
+                            "department": _clean_p(r.get("Department", "")),
+                            "designation": _clean_p(r.get("Designation", "")),
+                            "doj": _clean_p(r.get("DOJ", "")),
+                            "dob": _clean_p(r.get("DOB", "")),
+                            "pan_no": _clean_p(r.get("PAN No", "")),
+                            "pf_no": _clean_p(r.get("PF No", "")),
+                            "uan": _clean_p(r.get("UAN", "")),
+                            "esi_no": _clean_p(r.get("ESI No", "")),
+                            "bank_name": _clean_p(r.get("Bank Name", "")),
+                            "bank_ac": _clean_p(r.get("Bank A/c No", ""))
+                        }
+                    save_profiles(updated_master_profs)
+                    st.session_state.flash_msg = "✅ All Employee Master Profiles updated in Cloud!"
+                    st.rerun()
+            with p_btn2:
+                csv_profs = edited_profs_df.to_csv(index=False).encode('utf-8')
+                st.download_button(
+                    label="📥 Download Profile Data (CSV)",
+                    data=csv_profs,
+                    file_name="employee_master_data.csv",
+                    mime="text/csv",
+                    key="prof_tab_csv_dl"
+                )
         else:
             st.info("⚠️ No employee profiles found in Cloud Database.")
     else:
