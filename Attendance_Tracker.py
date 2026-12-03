@@ -2660,10 +2660,14 @@ elif selected_tab == "💰 Salary & Payroll":
                 selected_year = st.number_input("🗓️ Year", min_value=2024, max_value=2030, value=default_yr, disabled=(not is_new_sal_emp and not unlock_my), key=f"sal_y_{kb}")
             with col_emp:
                 st.text_input("Employee Name", value=sal_emp_name, disabled=True)
+                sel_m_num = MONTH_DICT.get(normalize_month_str(selected_month), 1)
+        total_m_days = calendar.monthrange(int(selected_year), sel_m_num)[1]
+        sundays_in_m = sum(1 for week in calendar.monthcalendar(int(selected_year), sel_m_num) if week[6] != 0)
+        auto_work_hrs = float((total_m_days * 10) - (sundays_in_m * 10))
 
         prof_ctc = float(emp_profile_data.get("base_salary", 0.0))
         form_data = {
-            "CTC": prof_ctc, "Working_Hrs": None, "Food": 0.0, "Gratuity": 0.0,
+            "CTC": prof_ctc, "Working_Hrs": auto_work_hrs, "Food": 0.0, "Gratuity": 0.0,
             "PT": 200.0, "Bonus": 0.0, "Advance": 0.0, "Difference": 0.0,
             "TDS": 0.0, "ESIC": 0.0, "PL_Used": 0
         }
@@ -2683,7 +2687,8 @@ elif selected_tab == "💰 Salary & Payroll":
                 is_editing_past = True
                 r_ex = existing_row.iloc[-1]
                 form_data["CTC"] = float(r_ex.get("CTC", 0.0))
-                form_data["Working_Hrs"] = float(r_ex.get("Working Hrs", 0.0))
+                saved_wh = float(r_ex.get("Working Hrs", 0.0) or 0.0)
+                form_data["Working_Hrs"] = saved_wh if saved_wh > 0 else auto_work_hrs
                 form_data["Food"] = float(r_ex.get("Food", 0.0))
                 form_data["Gratuity"] = float(r_ex.get("Gratuity", 0.0))
                 form_data["PT"] = float(r_ex.get("PT", 200.0))
@@ -2758,7 +2763,7 @@ elif selected_tab == "💰 Salary & Payroll":
 
                 with c1_2:
 
-                    work_hrs = st.number_input("Working Hrs", value=form_data["Working_Hrs"], min_value=0.0, step=10.0, format="%.0f", placeholder="Enter hrs")
+                    work_hrs = st.number_input("Working Hrs", value=float(form_data["Working_Hrs"]), min_value=0.0, step=10.0, format="%.0f", key=f"work_hrs_{kb}_{selected_month}_{int(selected_year)}")
                     l_h_col, l_m_col = st.columns(2)
                     with l_h_col:
                         late_hrs_input = st.number_input("Late Hrs", value=int(def_late_h), step=1)
