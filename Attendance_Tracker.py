@@ -2808,7 +2808,7 @@ elif selected_tab == "💰 Salary & Payroll":
 
         if sal_save_clicked:
             if sal_save_clicked:
-            work_hrs = float(work_hrs) if work_hrs is not None else 0.0
+                work_hrs = float(work_hrs) if work_hrs is not None else 0.0
             final_pl_balance = int(opening_pl) - int(used_pl)
             pl_hours_to_add = int(used_pl) * 10
 
