@@ -1140,6 +1140,16 @@ input[aria-label="PAN No"],
 input[aria-label="PF No"] {
     text-transform: uppercase !important;
 }
+/* --- LIVE PROPER CASE WHILE TYPING FOR TEXT-ONLY FIELDS --- */
+input[aria-label="Department"],
+input[aria-label="Designation"],
+input[aria-label="Bank Name"],
+input[aria-label="Enter New Employee Name"],
+input[aria-label="Or Type New Name Manually"],
+input[aria-label="Occasion / Reason"],
+input[aria-label="Reason"] {
+    text-transform: capitalize !important;
+}
 /* --- UNIFORM MUTED PLACEHOLDER COLOR ACROSS ALL INPUTS & DROPDOWNS --- */
 input::placeholder,
 textarea::placeholder,
@@ -1149,6 +1159,7 @@ textarea::placeholder,
     color: var(--text-color) !important;
     opacity: 0.42 !important;
     font-weight: 400 !important;
+    text-transform: none !important;
 }
 [data-testid="stSelectbox"] [data-baseweb="select"] div[value=""],
 [data-testid="stMultiSelect"] [data-baseweb="select"] div[value=""] {
@@ -3249,6 +3260,7 @@ elif selected_tab == "💰 Salary & Payroll":
 # ==========================================
 elif selected_tab == "👤 Profile":
     all_profiles = load_profiles()
+    prof_ver = st.session_state.get("prof_form_ver", 0)
 
     if is_admin_unlocked:
         st.subheader("📝 Add / Edit Employee Profile")
@@ -3266,7 +3278,7 @@ elif selected_tab == "👤 Profile":
 
             if target_prof_emp:
                 t_key, t_data = find_profile_data(all_profiles, target_prof_emp)
-                with st.form(f"prof_tab_admin_form_{target_prof_emp}"):
+                with st.form(f"prof_tab_admin_form_{target_prof_emp}_{prof_ver}"):
                     col_s1, col_s2, col_s3, col_s4 = st.columns(4)
                     with col_s1:
                         p_code = st.text_input("Emp Code", value=t_data.get("emp_code", ""), placeholder="e.g. EMP001")
@@ -3295,6 +3307,7 @@ elif selected_tab == "👤 Profile":
                             "uan": p_uan, "esi_no": p_esi, "bank_name": p_bank, "bank_ac": p_ac
                         }
                         save_profiles(updated_profiles)
+                        st.session_state["prof_form_ver"] = prof_ver + 1
                         st.session_state.flash_msg = f"✅ Cloud Profile for {target_prof_emp} saved successfully!"
                         st.rerun()
 
@@ -3331,7 +3344,7 @@ elif selected_tab == "👤 Profile":
                 column_config={
                     "Fixed CTC": st.column_config.NumberColumn("Fixed CTC (₹)", format="₹ %,.0f", min_value=0.0, step=500.0)
                 },
-                key="prof_master_editor"
+                key=f"prof_master_editor_{prof_ver}"
             )
 
             p_btn1, p_btn2, _ = st.columns([2, 2.2, 5.8])
@@ -3361,6 +3374,7 @@ elif selected_tab == "👤 Profile":
                             "bank_ac": _clean_p(r.get("Bank A/c No", ""))
                         }
                     save_profiles(updated_master_profs)
+                    st.session_state["prof_form_ver"] = prof_ver + 1
                     st.session_state.flash_msg = "✅ All Employee Master Profiles updated in Cloud!"
                     st.rerun()
             with p_btn2:
@@ -3379,7 +3393,7 @@ elif selected_tab == "👤 Profile":
         matched_prof_key, emp_profile_data = find_profile_data(all_profiles, prof_emp_name)
         st.subheader(f"👤 Profile Details — {prof_emp_name}")
 
-        with st.form(f"prof_tab_emp_form_{prof_emp_name}"):
+        with st.form(f"prof_tab_emp_form_{prof_emp_name}_{prof_ver}"):
             p1, p2, p3, p4 = st.columns(4)
             with p1:
                 p_code = st.text_input("Emp Code", value=emp_profile_data.get("emp_code", ""), placeholder="e.g. EMP001")
@@ -3408,6 +3422,7 @@ elif selected_tab == "👤 Profile":
                     "uan": p_uan, "esi_no": p_esi, "bank_name": p_bank, "bank_ac": p_ac
                 }
                 save_profiles(updated_profiles)
+                st.session_state["prof_form_ver"] = prof_ver + 1
                 st.session_state.flash_msg = f"✅ Profile updated for {prof_emp_name}!"
                 st.rerun()
 
