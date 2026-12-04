@@ -143,7 +143,7 @@ def fetch_employee_dict():
                 save_employee_dict(migrated_dict)
                 return migrated_dict
             return {"Administrator": {"password": "1234", "details": "Master Admin"}}
-       return {"_error": f"Firebase HTTP {res.status_code} (Please check your Database Rules)"}
+        return {"_error": f"Firebase HTTP {res.status_code} (Please check your Database Rules)"}
     except Exception as e:
         return {"_error": f"Firebase Connection Error: {e}"}
 
