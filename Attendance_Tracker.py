@@ -544,7 +544,7 @@ def reorder_salary_columns(df):
         "Date", "Name", "Month", "Year", "CTC", "Working Hrs", "Present Hrs",
         "Late Hrs", "Out Hrs", "OT Hrs", "Final Present Hrs", "Total Pay Hrs",
         "Opening PL", "PL Used", "PL Balance", "OT Salary", "Net Salary",
-        "In Hand Salary", "LWP", "Food", "Gratuity", "PT", "TDS", "ESIC",
+        "In Hand Salary", "LWP", "Food", "Gratuity", "PT", "PF", "TDS", "ESIC",
         "Advance", "Bonus", "Difference"
     ]
     existing_cols = [col for col in desired_cols if col in df.columns]
@@ -584,6 +584,12 @@ def clean_legacy_salary_columns(df):
         df['Total Pay Hrs'] = ""
     if 'LWP' not in df.columns:
         df['LWP'] = 0.0
+    else:
+        df['LWP'] = pd.to_numeric(df['LWP'], errors='coerce').fillna(0.0)
+    if 'PF' not in df.columns:
+        df['PF'] = 0.0
+    else:
+        df['PF'] = pd.to_numeric(df['PF'], errors='coerce').fillna(0.0)
 
     df = df.loc[:, ~df.columns.duplicated()]
     return reorder_salary_columns(df)
@@ -656,6 +662,9 @@ def generate_excel_slip(slip_data, emp_name, month_str, year_val):
     if not HAS_XLSXWRITER:
         return None
     sd = slip_data
+    pf_val = float(sd.get('pf', 0.0) or 0.0)
+    esic_val = float(sd.get('esic', 0.0) or 0.0)
+    tds_val = float(sd.get('tds', 0.0) or 0.0)
     slip_df = pd.DataFrame({
         "Label": [
             "CTC Salary", "Gratuity", "Bonus", "Actual Salary",
@@ -668,7 +677,7 @@ def generate_excel_slip(slip_data, emp_name, month_str, year_val):
             sd['ctc'], sd['gratuity'], sd['bonus'], sd['actual_salary'],
             sd['work_hrs_str'], sd['present_hrs'], sd['pl_used'],
             sd['ot_hrs'], sd['late_hrs'], sd['out_hrs'], sd['pay_hrs'],
-            sd['pt'], "-", sd['esic'] if sd['esic'] else "-", sd['tds'] if sd['tds'] else "-",
+            sd['pt'], pf_val if pf_val else "-", esic_val if esic_val else "-", tds_val if tds_val else "-",
             sd['advance'], sd['food'], sd.get('lwp_val', 0.0), sd['pl_balance'],
             sd['pay_salary_val'], sd['ot_sal'], sd['in_hand_salary'], sd['bank_salary_val'], sd['difference']
         ]
@@ -809,9 +818,9 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
     da, hra, ca, ea, ma = 0.00, 0.00, 0.00, 0.00, 0.00
     gross_salary = sd['actual_salary'] + sd['ot_sal']
 
-    pf_fund = 0.00
-    esi_cont = 0.00
-    lwp_fund = sd.get('lwp_val', 0.0)
+    pf_fund = float(sd.get('pf', 0.0) or 0.0)
+    esi_cont = float(sd.get('esic', 0.0) or 0.0)
+    lwp_fund = float(sd.get('lwp_val', 0.0) or 0.0)
 
     total_deduct = sd['pt'] + sd['tds'] + sd['advance'] + sd['food'] + pf_fund + esi_cont + lwp_fund
     net_salary = gross_salary - total_deduct
@@ -2649,12 +2658,20 @@ elif selected_tab == "📊 Dashboard & History":
                                     st.rerun()
 
 # ==========================================
-# TAB 4: SALARY & PAYROLL (AUTO WORKING HRS + DYNAMIC PL + EXACT LWP)
+# TAB 4: SALARY & PAYROLL (PF + AUTO WORKING HRS + DYNAMIC PL + EXACT LWP)
 # ==========================================
 elif selected_tab == "💰 Salary & Payroll":
     all_profiles = load_profiles()
 
-    money_cols = ["CTC", "OT Salary", "Net Salary", "In Hand Salary", "LWP", "Food", "Gratuity", "PT", "ESIC", "Advance", "Bonus", "Difference"]
+    def _safe_float(val, default=0.0):
+        try:
+            if val is None or pd.isna(val) or str(val).strip() == "":
+                return float(default)
+            return float(val)
+        except Exception:
+            return float(default)
+
+    money_cols = ["CTC", "OT Salary", "Net Salary", "In Hand Salary", "LWP", "Food", "Gratuity", "PT", "PF", "ESIC", "Advance", "Bonus", "Difference"]
     sal_table_config = {col: st.column_config.NumberColumn(format="₹ %,.0f") for col in money_cols}
     sal_table_config["TDS"] = st.column_config.NumberColumn(format="₹ %,.2f")
     for pl_c in ["Opening PL", "PL Used", "PL Balance"]:
@@ -2724,10 +2741,10 @@ elif selected_tab == "💰 Salary & Payroll":
         sundays_in_m = sum(1 for week in calendar.monthcalendar(int(selected_year), sel_m_num) if week[6] != 0)
         auto_work_hrs = float((total_m_days * 10) - (sundays_in_m * 10))
 
-        prof_ctc = float(emp_profile_data.get("base_salary", 0.0))
+        prof_ctc = _safe_float(emp_profile_data.get("base_salary", 0.0), 0.0)
         form_data = {
             "CTC": prof_ctc, "Working_Hrs": auto_work_hrs, "Food": 0.0, "Gratuity": 0.0,
-            "PT": 200.0, "Bonus": 0.0, "Advance": 0.0, "Difference": 0.0,
+            "PT": 200.0, "PF": 0.0, "Bonus": 0.0, "Advance": 0.0, "Difference": 0.0,
             "TDS": 0.0, "ESIC": 0.0, "PL_Used": 0
         }
         opening_pl = 0
@@ -2745,34 +2762,36 @@ elif selected_tab == "💰 Salary & Payroll":
             if not existing_row.empty:
                 is_editing_past = True
                 r_ex = existing_row.iloc[-1]
-                form_data["CTC"] = float(r_ex.get("CTC", 0.0))
-                saved_wh = float(r_ex.get("Working Hrs", 0.0) or 0.0)
+                form_data["CTC"] = _safe_float(r_ex.get("CTC", 0.0), 0.0)
+                saved_wh = _safe_float(r_ex.get("Working Hrs", 0.0), 0.0)
                 form_data["Working_Hrs"] = saved_wh if saved_wh > 0 else auto_work_hrs
-                form_data["Food"] = float(r_ex.get("Food", 0.0))
-                form_data["Gratuity"] = float(r_ex.get("Gratuity", 0.0))
-                form_data["PT"] = float(r_ex.get("PT", 200.0))
-                form_data["Bonus"] = float(r_ex.get("Bonus", 0.0))
-                form_data["Advance"] = float(r_ex.get("Advance", 0.0))
-                form_data["Difference"] = float(r_ex.get("Difference", 0.0))
-                form_data["TDS"] = float(r_ex.get("TDS", 0.0))
-                form_data["ESIC"] = float(r_ex.get("ESIC", 0.0))
-                form_data["PL_Used"] = int(float(r_ex.get("PL Used", 0)))
-                opening_pl = int(float(r_ex.get("Opening PL", 0)))
+                form_data["Food"] = _safe_float(r_ex.get("Food", 0.0), 0.0)
+                form_data["Gratuity"] = _safe_float(r_ex.get("Gratuity", 0.0), 0.0)
+                form_data["PT"] = _safe_float(r_ex.get("PT", 200.0), 200.0)
+                form_data["PF"] = _safe_float(r_ex.get("PF", 0.0), 0.0)
+                form_data["Bonus"] = _safe_float(r_ex.get("Bonus", 0.0), 0.0)
+                form_data["Advance"] = _safe_float(r_ex.get("Advance", 0.0), 0.0)
+                form_data["Difference"] = _safe_float(r_ex.get("Difference", 0.0), 0.0)
+                form_data["TDS"] = _safe_float(r_ex.get("TDS", 0.0), 0.0)
+                form_data["ESIC"] = _safe_float(r_ex.get("ESIC", 0.0), 0.0)
+                form_data["PL_Used"] = int(_safe_float(r_ex.get("PL Used", 0), 0.0))
+                opening_pl = int(_safe_float(r_ex.get("Opening PL", 0), 0.0))
             else:
                 prev_rows = df_sal_sorted[df_sal_sorted['_ym'] < sel_ym]
                 if not prev_rows.empty:
                     ref_r = prev_rows.iloc[-1]
                     month_gap = sel_ym - int(ref_r['_ym'])
-                    opening_pl = int(float(ref_r.get("PL Balance", 0))) + month_gap
+                    opening_pl = int(_safe_float(ref_r.get("PL Balance", 0), 0.0)) + month_gap
                 else:
                     ref_r = df_sal_sorted.iloc[0]
                     month_gap = int(ref_r['_ym']) - sel_ym
-                    opening_pl = max(0, int(float(ref_r.get("Opening PL", 0))) - month_gap)
+                    opening_pl = max(0, int(_safe_float(ref_r.get("Opening PL", 0), 0.0)) - month_gap)
 
-                form_data["CTC"] = prof_ctc if prof_ctc > 0 else float(ref_r.get("CTC", 0.0))
-                form_data["PT"] = float(ref_r.get("PT", 200.0))
-                form_data["TDS"] = float(ref_r.get("TDS", 0.0))
-                form_data["ESIC"] = float(ref_r.get("ESIC", 0.0))
+                form_data["CTC"] = prof_ctc if prof_ctc > 0 else _safe_float(ref_r.get("CTC", 0.0), 0.0)
+                form_data["PT"] = _safe_float(ref_r.get("PT", 200.0), 200.0)
+                form_data["PF"] = _safe_float(ref_r.get("PF", 0.0), 0.0)
+                form_data["TDS"] = _safe_float(ref_r.get("TDS", 0.0), 0.0)
+                form_data["ESIC"] = _safe_float(ref_r.get("ESIC", 0.0), 0.0)
 
         att_data = fetch_attendance_totals_for_salary(sal_emp_name, selected_month, int(selected_year))
         att_has_data = any([
@@ -2853,7 +2872,7 @@ elif selected_tab == "💰 Salary & Payroll":
 .sal-vline {
     width: 2px;
     background-color: rgba(255, 255, 255, 0.2);
-    height: 390px;
+    height: 450px;
     margin: 30px auto 0 auto;
     border-radius: 2px;
 }
@@ -2867,6 +2886,7 @@ elif selected_tab == "💰 Salary & Payroll":
                 with c2_1:
                     food = st.number_input("Food (₹)", value=float(form_data["Food"]), format="%.0f")
                     pt_tax = st.number_input("PT Tax (₹)", value=float(form_data["PT"]), format="%.0f")
+                    pf = st.number_input("PF (₹)", value=float(form_data["PF"]), format="%.0f")
                     tds = st.number_input("TDS (₹)", value=float(form_data["TDS"]), format="%.2f")
                     bonus = st.number_input("Bonus (₹)", value=float(form_data["Bonus"]), format="%.0f")
                 with c2_2:
@@ -2912,7 +2932,7 @@ elif selected_tab == "💰 Salary & Payroll":
             ot_salary = round((total_ot_mins / 60.0) * hr_rate)
 
             gross_salary_calc = actual_salary_val + ot_salary
-            total_deductions_calc = lwp_val + pt_tax + tds + esic + advance + food
+            total_deductions_calc = lwp_val + pt_tax + pf + tds + esic + advance + food
 
             in_hand_salary = round(gross_salary_calc - total_deductions_calc)
             pay_salary_val = in_hand_salary - ot_salary
@@ -2929,7 +2949,7 @@ elif selected_tab == "💰 Salary & Payroll":
                     "pl_used": used_pl, "pl_balance": final_pl_balance,
                     "ot_hrs": ot_hrs_str, "late_hrs": late_hrs_str, "out_hrs": early_hrs_str,
                     "pay_hrs": total_pay_hrs_str,
-                    "pt": pt_tax, "tds": tds, "esic": esic, "advance": advance, "food": food,
+                    "pt": pt_tax, "pf": pf, "tds": tds, "esic": esic, "advance": advance, "food": food,
                     "lwp_val": lwp_val, "difference": difference,
                     "pay_salary_val": pay_salary_val, "ot_sal": ot_salary,
                     "in_hand_salary": in_hand_salary, "bank_salary_val": bank_salary_val
@@ -2943,7 +2963,7 @@ elif selected_tab == "💰 Salary & Payroll":
                 "Final Present Hrs": calc_final_hrs, "Total Pay Hrs": total_pay_hrs_str,
                 "Opening PL": opening_pl, "PL Used": used_pl, "PL Balance": final_pl_balance,
                 "OT Salary": ot_salary, "Net Salary": bank_salary_val, "In Hand Salary": in_hand_salary,
-                "LWP": lwp_val, "Food": food, "Gratuity": gratuity, "PT": pt_tax, "TDS": tds, "ESIC": esic,
+                "LWP": lwp_val, "Food": food, "Gratuity": gratuity, "PT": pt_tax, "PF": pf, "TDS": tds, "ESIC": esic,
                 "Advance": advance, "Bonus": bonus, "Difference": difference
             }
             new_rec = reorder_salary_columns(pd.DataFrame([new_rec_dict]))
@@ -2969,7 +2989,8 @@ elif selected_tab == "💰 Salary & Payroll":
                 save_salary_history(sal_emp_name, new_rec)
 
             st.session_state.sal_form_key += 1
-            st.session_state.flash_msg = f"✅ Salary Saved! {sal_emp_name} ({selected_month}'{int(selected_year)}) | PL Bal: {final_pl_balance} | OT: ₹ {int(ot_salary):,} | LWP: ₹ {int(lwp_val):,} | In Hand: ₹ {int(in_hand_salary):,}"
+            pf_msg_part = f" | PF: ₹ {int(pf):,}" if pf > 0 else ""
+            st.session_state.flash_msg = f"✅ Salary Saved! {sal_emp_name} ({selected_month}'{int(selected_year)}) | PL Bal: {final_pl_balance} | OT: ₹ {int(ot_salary):,} | LWP: ₹ {int(lwp_val):,}{pf_msg_part} | In Hand: ₹ {int(in_hand_salary):,}"
             st.rerun()
 
         if st.session_state.get('sal_calc_result') and st.session_state.sal_calc_result['name'] == sal_emp_name:
@@ -3050,11 +3071,11 @@ elif selected_tab == "💰 Salary & Payroll":
                     sm, sy = sel_hist_opt.split(" - ")
                     h_row = h_df[(h_df['Month'].apply(normalize_month_str) == sm) & (h_df['Year'] == int(sy))].iloc[-1]
 
-                    actual_sal_h = float(h_row.get("CTC", 0)) - float(h_row.get("Bonus", 0)) - float(h_row.get("Gratuity", 0))
-                    net_sal_h = float(h_row.get("Net Salary", 0))
-                    in_hand_h = float(h_row.get("In Hand Salary", 0))
-                    diff_h = float(h_row.get("Difference", 0))
-                    ot_sal_h = float(h_row.get("OT Salary", 0))
+                    actual_sal_h = _safe_float(h_row.get("CTC", 0)) - _safe_float(h_row.get("Bonus", 0)) - _safe_float(h_row.get("Gratuity", 0))
+                    net_sal_h = _safe_float(h_row.get("Net Salary", 0))
+                    in_hand_h = _safe_float(h_row.get("In Hand Salary", 0))
+                    diff_h = _safe_float(h_row.get("Difference", 0))
+                    ot_sal_h = _safe_float(h_row.get("OT Salary", 0))
 
                     if in_hand_h == 0:
                         pay_sal_h = round(net_sal_h - diff_h - ot_sal_h)
@@ -3063,24 +3084,25 @@ elif selected_tab == "💰 Salary & Payroll":
                         pay_sal_h = in_hand_h - ot_sal_h
 
                     hist_slip_data = {
-                        "work_hrs_str": f"{int(float(h_row.get('Working Hrs', 0)))}:00",
-                        "ctc": float(h_row.get("CTC", 0)),
-                        "bonus": float(h_row.get("Bonus", 0)),
-                        "gratuity": float(h_row.get("Gratuity", 0)),
+                        "work_hrs_str": f"{int(_safe_float(h_row.get('Working Hrs', 0)))}:00",
+                        "ctc": _safe_float(h_row.get("CTC", 0)),
+                        "bonus": _safe_float(h_row.get("Bonus", 0)),
+                        "gratuity": _safe_float(h_row.get("Gratuity", 0)),
                         "actual_salary": actual_sal_h,
                         "present_hrs": str(h_row.get("Present Hrs", "0:00")).strip(),
-                        "pl_used": int(float(h_row.get("PL Used", 0))),
-                        "pl_balance": int(float(h_row.get("PL Balance", 0))),
+                        "pl_used": int(_safe_float(h_row.get("PL Used", 0))),
+                        "pl_balance": int(_safe_float(h_row.get("PL Balance", 0))),
                         "ot_hrs": str(h_row.get("OT Hrs", "0:00")).strip(),
                         "late_hrs": str(h_row.get("Late Hrs", "0:00")).strip(),
                         "out_hrs": str(h_row.get("Out Hrs", "0:00")).strip(),
                         "pay_hrs": str(h_row.get("Total Pay Hrs", h_row.get("Final Present Hrs", "0:00"))).strip(),
-                        "pt": float(h_row.get("PT", 0)),
-                        "tds": float(h_row.get("TDS", 0)),
-                        "esic": float(h_row.get("ESIC", 0)),
-                        "advance": float(h_row.get("Advance", 0)),
-                        "food": float(h_row.get("Food", 0)),
-                        "lwp_val": float(h_row.get("LWP", 0.0)),
+                        "pt": _safe_float(h_row.get("PT", 0)),
+                        "pf": _safe_float(h_row.get("PF", 0.0)),
+                        "tds": _safe_float(h_row.get("TDS", 0)),
+                        "esic": _safe_float(h_row.get("ESIC", 0)),
+                        "advance": _safe_float(h_row.get("Advance", 0)),
+                        "food": _safe_float(h_row.get("Food", 0)),
+                        "lwp_val": _safe_float(h_row.get("LWP", 0.0)),
                         "difference": diff_h,
                         "pay_salary_val": pay_sal_h,
                         "ot_sal": ot_sal_h,
