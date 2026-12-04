@@ -3184,7 +3184,9 @@ elif selected_tab == "👤 Profile":
             with c_pe:
                 target_prof_emp = st.selectbox(
                     "Select Employee to Edit Profile:",
-                    options=["-- Select Employee --"] + merged_names,
+                    options=merged_names,
+                    index=None,
+                    placeholder="Select Employee...",
                     key="prof_tab_admin_sel"
                 )
 
