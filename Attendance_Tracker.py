@@ -1102,7 +1102,7 @@ if 'filter_month_dash' not in st.session_state:
     st.session_state.filter_month_dash = current_month_str
 
 # ==========================================
-# UI STYLING (MUTED PLACEHOLDERS + COMPACT TABS + MOBILE-FIRST)
+# UI STYLING (UPPERCASE INPUTS + MUTED PLACEHOLDERS + COMPACT TABS + MOBILE-FIRST)
 # ==========================================
 st.markdown("""<style>
 /* --- SINGLE SMOOTH SCROLL CONTAINER FIX --- */
@@ -1133,7 +1133,8 @@ html, body {
 [data-testid="stTable"] {
     touch-action: pan-x pan-y !important;
     overscroll-behavior: contain !important;
-    /* --- LIVE UPPERCASE WHILE TYPING FOR EMP CODE, PAN NO & PF NO --- */
+}
+/* --- LIVE UPPERCASE WHILE TYPING FOR EMP CODE, PAN NO & PF NO --- */
 input[aria-label="Emp Code"],
 input[aria-label="PAN No"],
 input[aria-label="PF No"] {
@@ -1261,11 +1262,7 @@ div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) > [data-
     padding-left: 2px !important;
     padding-right: 2px !important;
 }
-
-/* ==========================================
-   MOBILE-ONLY RESPONSIVE DESIGN (<= 768px)
-   (PC / Desktop > 768px is 100% untouched)
-   ========================================== */
+/* --- MOBILE-ONLY RESPONSIVE DESIGN (<= 768px) --- */
 @media (max-width: 768px) {
     .block-container {
         padding-top: 2.3rem !important;
