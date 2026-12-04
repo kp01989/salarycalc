@@ -131,21 +131,20 @@ def migrate_old_list_to_dict():
 def fetch_employee_dict():
     try:
         res = http.get(f"{FIREBASE_URL}/employee_dict.json", timeout=10)
-        if res.status_code == 200 and res.json():
+        if res.status_code == 200:
             data = res.json()
-            if isinstance(data, dict):
+            if isinstance(data, dict) and len(data) > 0:
                 if "Administrator" not in data:
                     data["Administrator"] = {"password": "1234", "details": "Master Admin"}
-                    save_employee_dict(data)
                 return data
-    except Exception:
-        pass
-
-    migrated_dict = migrate_old_list_to_dict()
-    if migrated_dict:
-        save_employee_dict(migrated_dict)
-        return migrated_dict
-    return {"Administrator": {"password": "1234", "details": "Master Admin"}}
+            migrated_dict = migrate_old_list_to_dict()
+            if len(migrated_dict) > 1:
+                save_employee_dict(migrated_dict)
+                return migrated_dict
+            return {"Administrator": {"password": "1234", "details": "Master Admin"}}
+        return {"_error": f"Firebase HTTP {res.status_code} (Database Rules check karo)"}
+    except Exception as e:
+        return {"_error": f"Firebase Connection Error: {e}"}
 
 def save_employee_dict(emp_dict):
     try:
@@ -156,8 +155,15 @@ def save_employee_dict(emp_dict):
     st.session_state.emp_dict = emp_dict
     st.session_state.emp_list = sorted([k for k in emp_dict.keys() if k != "Administrator"])
 
-if 'emp_dict' not in st.session_state or not st.session_state.emp_dict:
-    st.session_state.emp_dict = fetch_employee_dict()
+if 'emp_dict' not in st.session_state or not st.session_state.emp_dict or "_error" in st.session_state.emp_dict:
+    fetched_emps = fetch_employee_dict()
+    if "_error" in fetched_emps:
+        fetch_employee_dict.clear()
+        st.error(f"⚠️ Database Load Error: {fetched_emps['_error']}")
+        if st.button("🔄 Retry Connection"):
+            st.rerun()
+        st.stop()
+    st.session_state.emp_dict = fetched_emps
     st.session_state.emp_list = sorted([k for k in st.session_state.emp_dict.keys() if k != "Administrator"])
 
 # ==========================================
