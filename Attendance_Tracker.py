@@ -440,12 +440,53 @@ def save_data(df, sheet_name):
 # ==========================================
 # SALARY & HRIS CLOUD HELPERS
 # ==========================================
+def _fmt_proper(val):
+    if val is None or pd.isna(val):
+        return ""
+    s = " ".join(str(val).strip().split())
+    return s.title() if s else ""
+
+def _fmt_upper(val):
+    if val is None or pd.isna(val):
+        return ""
+    s = " ".join(str(val).strip().split())
+    return s.upper() if s else ""
+
+def format_profile_record(rec):
+    if not isinstance(rec, dict):
+        return {}
+    try:
+        raw_sal = rec.get("base_salary", 0.0)
+        ctc_val = 0.0 if (raw_sal is None or pd.isna(raw_sal) or str(raw_sal).strip() == "") else float(raw_sal)
+    except Exception:
+        ctc_val = 0.0
+    return {
+        "emp_code": _fmt_upper(rec.get("emp_code", "")),
+        "base_salary": ctc_val,
+        "department": _fmt_proper(rec.get("department", "")),
+        "designation": _fmt_proper(rec.get("designation", "")),
+        "doj": _fmt_upper(rec.get("doj", "")),
+        "dob": _fmt_upper(rec.get("dob", "")),
+        "pan_no": _fmt_upper(rec.get("pan_no", "")),
+        "pf_no": _fmt_upper(rec.get("pf_no", "")),
+        "uan": _fmt_upper(rec.get("uan", "")),
+        "esi_no": _fmt_upper(rec.get("esi_no", "")),
+        "bank_name": _fmt_proper(rec.get("bank_name", "")),
+        "bank_ac": _fmt_upper(rec.get("bank_ac", ""))
+    }
+
 @st.cache_data(ttl=300, show_spinner=False)
 def load_profiles():
     try:
         res = http.get(f"{FIREBASE_URL}/profiles.json", timeout=10)
         if res.status_code == 200 and isinstance(res.json(), dict):
-            return res.json()
+            raw_profs = res.json()
+            formatted = {}
+            for k, v in raw_profs.items():
+                clean_k = _fmt_proper(k)
+                if clean_k:
+                    formatted[clean_k] = format_profile_record(v)
+            return formatted
     except Exception:
         pass
     return {}
@@ -463,7 +504,13 @@ def find_profile_data(all_profiles, emp_name):
 
 def save_profiles(profiles):
     try:
-        http.put(f"{FIREBASE_URL}/profiles.json", json=profiles, timeout=10)
+        clean_profiles = {}
+        if isinstance(profiles, dict):
+            for k, v in profiles.items():
+                clean_k = _fmt_proper(k)
+                if clean_k:
+                    clean_profiles[clean_k] = format_profile_record(v)
+        http.put(f"{FIREBASE_URL}/profiles.json", json=clean_profiles, timeout=10)
         load_profiles.clear()
     except Exception as e:
         st.error(f"Failed to save profile to cloud: {e}")
@@ -1086,6 +1133,11 @@ html, body {
 [data-testid="stTable"] {
     touch-action: pan-x pan-y !important;
     overscroll-behavior: contain !important;
+    /* --- LIVE UPPERCASE WHILE TYPING FOR EMP CODE, PAN NO & PF NO --- */
+input[aria-label="Emp Code"],
+input[aria-label="PAN No"],
+input[aria-label="PF No"] {
+    text-transform: uppercase !important;
 }
 /* --- UNIFORM MUTED PLACEHOLDER COLOR ACROSS ALL INPUTS & DROPDOWNS --- */
 input::placeholder,
