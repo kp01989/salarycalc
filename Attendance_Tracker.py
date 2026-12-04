@@ -995,7 +995,7 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
 current_month_str = get_sheet_name(get_ist_today())
 
 if 'current_user' not in st.session_state:
-    st.session_state.current_user = "-- Select Employee --"
+    st.session_state.current_user = ""
 if 'is_logged_in' not in st.session_state:
     st.session_state.is_logged_in = False
 if 'user_role' not in st.session_state:
@@ -1017,7 +1017,7 @@ def logout():
         st.query_params.clear()
     except Exception:
         pass
-    st.session_state.current_user = "-- Select Employee --"
+    st.session_state.current_user = ""
     st.session_state.is_logged_in = False
     st.session_state.user_role = None
     st.session_state.session_token = None
@@ -1055,10 +1055,10 @@ if 'filter_month_dash' not in st.session_state:
     st.session_state.filter_month_dash = current_month_str
 
 # ==========================================
-# UI STYLING (DESKTOP COMPACT TABS + MOBILE-FIRST + SMOOTH SCROLL)
+# UI STYLING (MUTED PLACEHOLDERS + COMPACT TABS + MOBILE-FIRST)
 # ==========================================
 st.markdown("""<style>
-/* --- SINGLE SMOOTH SCROLL CONTAINER FIX (NO STUCK SCROLL / NO PULL-TO-REFRESH HIJACK) --- */
+/* --- SINGLE SMOOTH SCROLL CONTAINER FIX --- */
 html, body {
     overscroll-behavior-y: none !important;
     overflow: hidden !important;
@@ -1086,6 +1086,22 @@ html, body {
 [data-testid="stTable"] {
     touch-action: pan-x pan-y !important;
     overscroll-behavior: contain !important;
+}
+/* --- UNIFORM MUTED PLACEHOLDER COLOR ACROSS ALL INPUTS & DROPDOWNS --- */
+input::placeholder,
+textarea::placeholder,
+[data-baseweb="input"] input::placeholder,
+[data-baseweb="base-input"] input::placeholder,
+[data-baseweb="select"] input::placeholder {
+    color: var(--text-color) !important;
+    opacity: 0.42 !important;
+    font-weight: 400 !important;
+}
+[data-testid="stSelectbox"] [data-baseweb="select"] div[value=""],
+[data-testid="stMultiSelect"] [data-baseweb="select"] div[value=""] {
+    color: var(--text-color) !important;
+    opacity: 0.42 !important;
+    font-weight: 400 !important;
 }
 @keyframes instantHide {
     to {
@@ -1382,7 +1398,7 @@ div[data-testid="stVerticalBlock"]:has(.login-card-marker):not(:has(div[data-tes
 
             if is_admin_portal:
                 st.markdown("<p style='text-align: center; font-size: 1.1rem; opacity: 0.85; margin-bottom: 20px;'>🛡️ Administrator Portal</p>", unsafe_allow_html=True)
-                admin_pwd = st.text_input("🔑 Enter Admin Password", type="password", key="admin_login_pwd")
+                admin_pwd = st.text_input("🔑 Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
                 ac1, ac2 = st.columns(2)
                 with ac1:
                     if st.button("Unlock Admin", type="primary", use_container_width=True):
@@ -1417,7 +1433,7 @@ div[data-testid="stVerticalBlock"]:has(.login-card-marker):not(:has(div[data-tes
                 )
 
                 if login_user:
-                    pwd = st.text_input("🔑 Enter Password", type="password", key="login_pwd")
+                    pwd = st.text_input("🔑 Enter Password", type="password", placeholder="Enter your password...", key="login_pwd")
                     if st.button("Unlock", type="primary"):
                         correct_pwd = st.session_state.emp_dict.get(login_user, {}).get("password", DEFAULT_EMP_PWD)
                         if pwd == correct_pwd:
@@ -1448,8 +1464,8 @@ if is_employee_unlocked:
                 st.warning(f"Hi **{st.session_state.current_user}**, the default password (`{DEFAULT_EMP_PWD}`) is valid for first-time login only. Please set a new personal password to continue.")
 
                 with st.form("force_pwd_change_form"):
-                    f_new_pwd = st.text_input("🔑 New Password", type="password", placeholder="Enter new password (min 4 chars)")
-                    f_conf_pwd = st.text_input("🔑 Confirm New Password", type="password", placeholder="Re-enter new password")
+                    f_new_pwd = st.text_input("🔑 New Password", type="password", placeholder="Enter new password (min 4 chars)...")
+                    f_conf_pwd = st.text_input("🔑 Confirm New Password", type="password", placeholder="Re-enter new password...")
                     fc1, fc2 = st.columns(2)
                     with fc1:
                         btn_force_save = st.form_submit_button("💾 Save & Continue", type="primary", use_container_width=True)
@@ -1547,7 +1563,11 @@ if selected_tab == "📝 Add Attendance":
         if is_admin_unlocked:
             col_sel, _ = st.columns([3, 7])
             with col_sel:
-                target_emp = st.selectbox("Select Employee to Add Attendance", options=st.session_state.emp_list)
+                target_emp = st.selectbox(
+                    "Select Employee to Add Attendance",
+                    options=st.session_state.emp_list,
+                    placeholder="Select Employee..."
+                )
         else:
             target_emp = st.session_state.current_user
             st.markdown(f"### Adding Attendance for: **{target_emp}**")
@@ -1760,7 +1780,7 @@ if selected_tab == "📝 Add Attendance":
                 sel_pend_emps = st.multiselect(
                     "👤 Filter Employee(s)",
                     options=st.session_state.emp_list,
-                    placeholder="All Employees",
+                    placeholder="All Employees...",
                     key="admin_pend_emps"
                 )
             with pf3:
@@ -2177,7 +2197,7 @@ elif selected_tab == "🌴 Holiday Calendar":
                                 with ec2:
                                     et_date = st.date_input("To Date", value=curr_t, format="DD/MM/YYYY", key=f"et_{hid}")
                                 with ec3:
-                                    ereason = st.text_input("Reason", value=hinfo['reason'], key=f"er_{hid}")
+                                    ereason = st.text_input("Reason", value=hinfo['reason'], placeholder="Enter occasion...", key=f"er_{hid}")
                                 with ec4:
                                     update_btn = st.form_submit_button("💾 Save", type="primary")
 
@@ -2598,9 +2618,9 @@ elif selected_tab == "📊 Dashboard & History":
                                     curr_stat = row_data.get("Status", "Regular")
                                     e_stat = st.selectbox("Status", def_status, index=def_status.index(curr_stat) if curr_stat in def_status else 0)
                                 with ce3:
-                                    e_in = st.text_input("In Time", value=row_data["In Time"])
+                                    e_in = st.text_input("In Time", value=row_data["In Time"], placeholder="HH:MM")
                                 with ce4:
-                                    e_out = st.text_input("Out Time", value=row_data["Out Time"])
+                                    e_out = st.text_input("Out Time", value=row_data["Out Time"], placeholder="HH:MM")
                                 with ce5:
                                     btn_update = st.form_submit_button("Save", type="primary", use_container_width=True)
                                 with ce6:
@@ -2714,7 +2734,12 @@ elif selected_tab == "💰 Salary & Payroll":
         sal_emp_opts = st.session_state.emp_list
         c_se1, c_se2 = st.columns([3, 7], vertical_alignment="bottom")
         with c_se1:
-            sal_emp_name = st.selectbox("👤 Select Employee for Salary", options=sal_emp_opts, key="sal_emp_select") if sal_emp_opts else ""
+            sal_emp_name = st.selectbox(
+                "👤 Select Employee for Salary",
+                options=sal_emp_opts,
+                placeholder="Select Employee...",
+                key="sal_emp_select"
+            ) if sal_emp_opts else ""
     else:
         sal_emp_name = st.session_state.current_user
 
@@ -3190,26 +3215,26 @@ elif selected_tab == "👤 Profile":
                     key="prof_tab_admin_sel"
                 )
 
-            if target_prof_emp != "-- Select Employee --":
+            if target_prof_emp:
                 t_key, t_data = find_profile_data(all_profiles, target_prof_emp)
                 with st.form(f"prof_tab_admin_form_{target_prof_emp}"):
                     col_s1, col_s2, col_s3, col_s4 = st.columns(4)
                     with col_s1:
-                        p_code = st.text_input("Emp Code", value=t_data.get("emp_code", ""))
-                        p_doj = st.text_input("Date of Joining", value=t_data.get("doj", ""))
-                        p_pf = st.text_input("PF No", value=t_data.get("pf_no", ""))
+                        p_code = st.text_input("Emp Code", value=t_data.get("emp_code", ""), placeholder="e.g. EMP001")
+                        p_doj = st.text_input("Date of Joining", value=t_data.get("doj", ""), placeholder="DD/MM/YYYY")
+                        p_pf = st.text_input("PF No", value=t_data.get("pf_no", ""), placeholder="Enter PF No...")
                     with col_s2:
                         p_salary = st.number_input("Fixed CTC (₹)", value=float(t_data.get("base_salary", 0.0)), step=500.0)
-                        p_dob = st.text_input("Date of Birth", value=t_data.get("dob", ""))
-                        p_esi = st.text_input("ESI No", value=t_data.get("esi_no", ""))
+                        p_dob = st.text_input("Date of Birth", value=t_data.get("dob", ""), placeholder="DD/MM/YYYY")
+                        p_esi = st.text_input("ESI No", value=t_data.get("esi_no", ""), placeholder="Enter ESI No...")
                     with col_s3:
-                        p_dept = st.text_input("Department", value=t_data.get("department", ""))
-                        p_pan = st.text_input("PAN No", value=t_data.get("pan_no", ""))
-                        p_bank = st.text_input("Bank Name", value=t_data.get("bank_name", ""))
+                        p_dept = st.text_input("Department", value=t_data.get("department", ""), placeholder="Enter department...")
+                        p_pan = st.text_input("PAN No", value=t_data.get("pan_no", ""), placeholder="Enter PAN No...")
+                        p_bank = st.text_input("Bank Name", value=t_data.get("bank_name", ""), placeholder="Enter bank name...")
                     with col_s4:
-                        p_desig = st.text_input("Designation", value=t_data.get("designation", ""))
-                        p_uan = st.text_input("UAN", value=t_data.get("uan", ""))
-                        p_ac = st.text_input("Bank A/c No", value=t_data.get("bank_ac", ""))
+                        p_desig = st.text_input("Designation", value=t_data.get("designation", ""), placeholder="Enter designation...")
+                        p_uan = st.text_input("UAN", value=t_data.get("uan", ""), placeholder="Enter UAN...")
+                        p_ac = st.text_input("Bank A/c No", value=t_data.get("bank_ac", ""), placeholder="Enter A/c No...")
 
                     if st.form_submit_button("💾 Save Profile to Cloud", type="primary", use_container_width=False):
                         updated_profiles = dict(all_profiles)
@@ -3308,21 +3333,21 @@ elif selected_tab == "👤 Profile":
         with st.form(f"prof_tab_emp_form_{prof_emp_name}"):
             p1, p2, p3, p4 = st.columns(4)
             with p1:
-                p_code = st.text_input("Emp Code", value=emp_profile_data.get("emp_code", ""))
-                p_doj = st.text_input("Date of Joining", value=emp_profile_data.get("doj", ""))
-                p_pf = st.text_input("PF No", value=emp_profile_data.get("pf_no", ""))
+                p_code = st.text_input("Emp Code", value=emp_profile_data.get("emp_code", ""), placeholder="e.g. EMP001")
+                p_doj = st.text_input("Date of Joining", value=emp_profile_data.get("doj", ""), placeholder="DD/MM/YYYY")
+                p_pf = st.text_input("PF No", value=emp_profile_data.get("pf_no", ""), placeholder="Enter PF No...")
             with p2:
                 p_salary = st.number_input("Fixed CTC (₹)", value=float(emp_profile_data.get("base_salary", 0.0)), step=500.0)
-                p_dob = st.text_input("Date of Birth", value=emp_profile_data.get("dob", ""))
-                p_esi = st.text_input("ESI No", value=emp_profile_data.get("esi_no", ""))
+                p_dob = st.text_input("Date of Birth", value=emp_profile_data.get("dob", ""), placeholder="DD/MM/YYYY")
+                p_esi = st.text_input("ESI No", value=emp_profile_data.get("esi_no", ""), placeholder="Enter ESI No...")
             with p3:
-                p_dept = st.text_input("Department", value=emp_profile_data.get("department", ""))
-                p_pan = st.text_input("PAN No", value=emp_profile_data.get("pan_no", ""))
-                p_bank = st.text_input("Bank Name", value=emp_profile_data.get("bank_name", ""))
+                p_dept = st.text_input("Department", value=emp_profile_data.get("department", ""), placeholder="Enter department...")
+                p_pan = st.text_input("PAN No", value=emp_profile_data.get("pan_no", ""), placeholder="Enter PAN No...")
+                p_bank = st.text_input("Bank Name", value=emp_profile_data.get("bank_name", ""), placeholder="Enter bank name...")
             with p4:
-                p_desig = st.text_input("Designation", value=emp_profile_data.get("designation", ""))
-                p_uan = st.text_input("UAN", value=emp_profile_data.get("uan", ""))
-                p_ac = st.text_input("Bank A/c No", value=emp_profile_data.get("bank_ac", ""))
+                p_desig = st.text_input("Designation", value=emp_profile_data.get("designation", ""), placeholder="Enter designation...")
+                p_uan = st.text_input("UAN", value=emp_profile_data.get("uan", ""), placeholder="Enter UAN...")
+                p_ac = st.text_input("Bank A/c No", value=emp_profile_data.get("bank_ac", ""), placeholder="Enter A/c No...")
 
             if st.form_submit_button("💾 Save Profile Details", type="primary", use_container_width=False):
                 updated_profiles = dict(all_profiles)
@@ -3349,7 +3374,7 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
         with col_e1:
             new_emp_name = st.text_input("Enter New Employee Name", placeholder="e.g. Rahul Patel")
         with col_e2:
-            new_emp_pwd = st.text_input("Initial Password", value=DEFAULT_EMP_PWD)
+            new_emp_pwd = st.text_input("Initial Password", value=DEFAULT_EMP_PWD, placeholder="Default password...")
         with col_e3:
             add_emp_btn = st.form_submit_button("➕ Add Employee", type="primary")
 
@@ -3444,17 +3469,27 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
     with st.form("fix_data_form"):
         f_col1, f_col2, f_col3 = st.columns([2, 2, 2], vertical_alignment="bottom")
         with f_col1:
-            old_sel_fix = st.selectbox("Old Name (Select from Dropdown)", options=["-- Type Manually --"] + old_name_candidates)
+            old_sel_fix = st.selectbox(
+                "Old Name (Select from Dropdown)",
+                options=old_name_candidates,
+                index=None,
+                placeholder="Select Old Name..."
+            )
             old_manual_fix = st.text_input("Or Type Old Name Manually", placeholder="e.g. KP")
         with f_col2:
-            new_sel_fix = st.selectbox("New Name (Employee List)", options=["-- Type Manually --"] + st.session_state.emp_list)
+            new_sel_fix = st.selectbox(
+                "New Name (Employee List)",
+                options=st.session_state.emp_list,
+                index=None,
+                placeholder="Select New Name..."
+            )
             new_manual_fix = st.text_input("Or Type New Name Manually", placeholder="e.g. Krutin Patel")
         with f_col3:
             fix_submit = st.form_submit_button("🚀 Fix All Data & Transfer History", type="primary", use_container_width=True)
 
     if fix_submit:
-        old_clean = old_manual_fix.strip() if old_manual_fix.strip() else ("" if old_sel_fix == "-- Type Manually --" else old_sel_fix.strip())
-        clean_new = new_manual_fix.strip().title() if new_manual_fix.strip() else ("" if new_sel_fix == "-- Type Manually --" else new_sel_fix.strip())
+        old_clean = old_manual_fix.strip() if old_manual_fix.strip() else (old_sel_fix.strip() if old_sel_fix else "")
+        clean_new = new_manual_fix.strip().title() if new_manual_fix.strip() else (new_sel_fix.strip() if new_sel_fix else "")
 
         if not old_clean or not clean_new:
             st.error("⚠️ Both Old Name and New Name are required!")
@@ -3601,9 +3636,9 @@ elif selected_tab == "🔑 Change Password":
     with st.form("change_pwd_form"):
         cp1, cp2, cp3 = st.columns([1.5, 1.5, 3], vertical_alignment="bottom")
         with cp1:
-            old_pwd = st.text_input("Current Password", type="password")
+            old_pwd = st.text_input("Current Password", type="password", placeholder="Enter current password...")
         with cp2:
-            new_pwd = st.text_input("New Password", type="password")
+            new_pwd = st.text_input("New Password", type="password", placeholder="Enter new password (min 4 chars)...")
         with cp3:
             btn_update_pwd = st.form_submit_button("Update Password", type="primary")
 
