@@ -1408,10 +1408,15 @@ div[data-testid="stVerticalBlock"]:has(.login-card-marker):not(:has(div[data-tes
                         st.rerun()
             else:
                 st.markdown("<p style='text-align: center; font-size: 1.1rem; opacity: 0.85; margin-bottom: 20px;'>🔒 Please Login to Continue</p>", unsafe_allow_html=True)
-                dropdown_options = ["-- Select Employee --"] + st.session_state.emp_list
-                login_user = st.selectbox("Select Your Profile", options=dropdown_options, key="login_select")
+                login_user = st.selectbox(
+                    "Select Your Profile",
+                    options=st.session_state.emp_list,
+                    index=None,
+                    placeholder="Select Employee...",
+                    key="login_select"
+                )
 
-                if login_user != "-- Select Employee --":
+                if login_user:
                     pwd = st.text_input("🔑 Enter Password", type="password", key="login_pwd")
                     if st.button("Unlock", type="primary"):
                         correct_pwd = st.session_state.emp_dict.get(login_user, {}).get("password", DEFAULT_EMP_PWD)
