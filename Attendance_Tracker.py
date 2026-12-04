@@ -143,7 +143,7 @@ def fetch_employee_dict():
                 save_employee_dict(migrated_dict)
                 return migrated_dict
             return {"Administrator": {"password": "1234", "details": "Master Admin"}}
-        return {"_error": f"Firebase HTTP {res.status_code} (Database Rules check karo)"}
+       return {"_error": f"Firebase HTTP {res.status_code} (Please check your Database Rules)"}
     except Exception as e:
         return {"_error": f"Firebase Connection Error: {e}"}
 
@@ -1403,7 +1403,7 @@ if is_employee_unlocked:
         with col_fp:
             with st.container(border=True):
                 st.markdown("<h3 style='text-align: center; margin-top: 0;'>🔐 First-Time Password Setup</h3>", unsafe_allow_html=True)
-                st.warning(f"Hi **{st.session_state.current_user}**, default password (`{DEFAULT_EMP_PWD}`) fakt ek j var login mate valid che. Aagal vadhva mate navo personal password set karvo compulsory che.")
+                st.warning(f"Hi **{st.session_state.current_user}**, the default password (`{DEFAULT_EMP_PWD}`) is valid for first-time login only. Please set a new personal password to continue.")
 
                 with st.form("force_pwd_change_form"):
                     f_new_pwd = st.text_input("🔑 New Password", type="password", placeholder="Enter new password (min 4 chars)")
@@ -1422,18 +1422,18 @@ if is_employee_unlocked:
                     np_clean = f_new_pwd.strip()
                     cp_clean = f_conf_pwd.strip()
                     if len(np_clean) < 4:
-                        st.error("❌ Password kam se kam 4 characters no hovo joiye!")
+                        st.error("❌ Password must be at least 4 characters long!")
                     elif np_clean == DEFAULT_EMP_PWD or np_clean == curr_u_pwd:
-                        st.error(f"❌ Default password ('{DEFAULT_EMP_PWD}') athva juno password fari use na kari sakay!")
+                        st.error(f"❌ You cannot reuse the default password ('{DEFAULT_EMP_PWD}') or your current password!")
                     elif np_clean != cp_clean:
-                        st.error("❌ New Password ane Confirm Password match nathi thata!")
+                        st.error("❌ New Password and Confirm Password do not match!")
                     else:
                         curr_dict = st.session_state.emp_dict.copy()
                         curr_dict[st.session_state.current_user]["password"] = np_clean
                         curr_dict[st.session_state.current_user]["must_change_pwd"] = False
                         save_employee_dict(curr_dict)
                         update_cloud_session_pwd(st.session_state.get("session_token"), np_clean)
-                        st.session_state.flash_msg = "✅ Navo password set thay gayo! Have tame app use kari sako cho."
+                        st.session_state.flash_msg = "✅ Password updated successfully! You can now access the application."
                         st.rerun()
         st.stop()
 
