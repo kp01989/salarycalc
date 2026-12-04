@@ -37,6 +37,7 @@ FIREBASE_URL = "https://attendence-ec921-default-rtdb.firebaseio.com"
 
 STANDARD_IN = "08:00"
 STANDARD_OUT = "18:00"
+DEFAULT_EMP_PWD = "123"
 
 ATT_COLUMNS = ["Employee Name", "Date", "Day", "In Time", "Out Time", "Late Hours", "Out Hours", "Total Hours", "OT Hours", "Status"]
 MONTH_ORDER = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -106,7 +107,7 @@ def get_all_sheet_names():
     return fallback_sheets
 
 # ==========================================
-# EMPLOYEE DICTIONARY LOGIC (SECURITY SYSTEM)
+# EMPLOYEE DICTIONARY LOGIC (SAFE SECURITY SYSTEM)
 # ==========================================
 def migrate_old_list_to_dict():
     old_list = []
@@ -124,7 +125,7 @@ def migrate_old_list_to_dict():
     new_dict = {"Administrator": {"password": "1234", "details": "Master Admin"}}
     for emp in set(old_list):
         if emp != "Administrator":
-            new_dict[emp] = {"password": "123", "details": ""}
+            new_dict[emp] = {"password": DEFAULT_EMP_PWD, "details": "", "must_change_pwd": True}
     return new_dict
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -219,7 +220,7 @@ def try_restore_cloud_session():
             s_exp = sdata.get("expires", "")
 
             if s_user in st.session_state.emp_dict and s_exp >= get_ist_today().isoformat():
-                actual_pwd = st.session_state.emp_dict[s_user].get("password", "123")
+                actual_pwd = st.session_state.emp_dict[s_user].get("password", DEFAULT_EMP_PWD)
                 if hash_pwd(actual_pwd) == s_pwd_hash:
                     return s_user, s_role, sid
         delete_cloud_session(sid)
@@ -1375,7 +1376,7 @@ div[data-testid="stVerticalBlock"]:has(.login-card-marker):not(:has(div[data-tes
             if login_user != "-- Select Employee --":
                 pwd = st.text_input("🔑 Enter Password", type="password", key="login_pwd")
                 if st.button("Unlock", type="primary"):
-                    correct_pwd = st.session_state.emp_dict.get(login_user, {}).get("password", "123")
+                    correct_pwd = st.session_state.emp_dict.get(login_user, {}).get("password", DEFAULT_EMP_PWD)
                     if pwd == correct_pwd:
                         role_val = "Admin" if login_user == "Administrator" else "Employee"
                         st.session_state.is_logged_in = True
@@ -1386,6 +1387,55 @@ div[data-testid="stVerticalBlock"]:has(.login-card-marker):not(:has(div[data-tes
                     else:
                         st.error("❌ Incorrect Password!")
     st.stop()
+
+# ==========================================
+# MANDATORY FIRST-TIME PASSWORD CHANGE (SECURITY)
+# ==========================================
+if is_employee_unlocked:
+    curr_u_data = st.session_state.emp_dict.get(st.session_state.current_user, {})
+    curr_u_pwd = str(curr_u_data.get("password", DEFAULT_EMP_PWD)).strip()
+    must_change = bool(curr_u_data.get("must_change_pwd", False)) or (curr_u_pwd == DEFAULT_EMP_PWD)
+
+    if must_change:
+        st.write("")
+        st.write("")
+        _, col_fp, _ = st.columns([2.5, 5, 2.5])
+        with col_fp:
+            with st.container(border=True):
+                st.markdown("<h3 style='text-align: center; margin-top: 0;'>🔐 First-Time Password Setup</h3>", unsafe_allow_html=True)
+                st.warning(f"Hi **{st.session_state.current_user}**, default password (`{DEFAULT_EMP_PWD}`) fakt ek j var login mate valid che. Aagal vadhva mate navo personal password set karvo compulsory che.")
+
+                with st.form("force_pwd_change_form"):
+                    f_new_pwd = st.text_input("🔑 New Password", type="password", placeholder="Enter new password (min 4 chars)")
+                    f_conf_pwd = st.text_input("🔑 Confirm New Password", type="password", placeholder="Re-enter new password")
+                    fc1, fc2 = st.columns(2)
+                    with fc1:
+                        btn_force_save = st.form_submit_button("💾 Save & Continue", type="primary", use_container_width=True)
+                    with fc2:
+                        btn_force_logout = st.form_submit_button("🚪 Logout", use_container_width=True)
+
+                if btn_force_logout:
+                    logout()
+                    st.rerun()
+
+                if btn_force_save:
+                    np_clean = f_new_pwd.strip()
+                    cp_clean = f_conf_pwd.strip()
+                    if len(np_clean) < 4:
+                        st.error("❌ Password kam se kam 4 characters no hovo joiye!")
+                    elif np_clean == DEFAULT_EMP_PWD or np_clean == curr_u_pwd:
+                        st.error(f"❌ Default password ('{DEFAULT_EMP_PWD}') athva juno password fari use na kari sakay!")
+                    elif np_clean != cp_clean:
+                        st.error("❌ New Password ane Confirm Password match nathi thata!")
+                    else:
+                        curr_dict = st.session_state.emp_dict.copy()
+                        curr_dict[st.session_state.current_user]["password"] = np_clean
+                        curr_dict[st.session_state.current_user]["must_change_pwd"] = False
+                        save_employee_dict(curr_dict)
+                        update_cloud_session_pwd(st.session_state.get("session_token"), np_clean)
+                        st.session_state.flash_msg = "✅ Navo password set thay gayo! Have tame app use kari sako cho."
+                        st.rerun()
+        st.stop()
 
 st.title("📅 Advanced Attendance & Salary Tracker")
 
@@ -1404,8 +1454,10 @@ with header_col2:
         st.cache_data.clear()
         st.session_state.cached_data.clear()
         st.session_state.cached_holidays = None
-        st.session_state.emp_dict = fetch_employee_dict()
-        st.session_state.emp_list = sorted([k for k in st.session_state.emp_dict.keys() if k != "Administrator"])
+        synced_emps = fetch_employee_dict()
+        if "_error" not in synced_emps:
+            st.session_state.emp_dict = synced_emps
+            st.session_state.emp_list = sorted([k for k in synced_emps.keys() if k != "Administrator"])
         st.session_state.flash_msg = "✅ Cloud data synced!"
         st.rerun()
 with header_col3:
@@ -2597,7 +2649,7 @@ elif selected_tab == "📊 Dashboard & History":
                                     st.rerun()
 
 # ==========================================
-# TAB 4: SALARY & PAYROLL (DYNAMIC MONTH OPENING PL + FIXED LWP)
+# TAB 4: SALARY & PAYROLL (AUTO WORKING HRS + DYNAMIC PL + EXACT LWP)
 # ==========================================
 elif selected_tab == "💰 Salary & Payroll":
     all_profiles = load_profiles()
@@ -2666,7 +2718,8 @@ elif selected_tab == "💰 Salary & Payroll":
                 selected_year = st.number_input("🗓️ Year", min_value=2024, max_value=2030, value=default_yr, disabled=(not is_new_sal_emp and not unlock_my), key=f"sal_y_{kb}")
             with col_emp:
                 st.text_input("Employee Name", value=sal_emp_name, disabled=True)
-                sel_m_num = MONTH_DICT.get(normalize_month_str(selected_month), 1)
+
+        sel_m_num = MONTH_DICT.get(normalize_month_str(selected_month), 1)
         total_m_days = calendar.monthrange(int(selected_year), sel_m_num)[1]
         sundays_in_m = sum(1 for week in calendar.monthcalendar(int(selected_year), sel_m_num) if week[6] != 0)
         auto_work_hrs = float((total_m_days * 10) - (sundays_in_m * 10))
@@ -2768,8 +2821,15 @@ elif selected_tab == "💰 Salary & Payroll":
                     used_pl = st.number_input("PL Used", value=int(default_pl_used), step=1)
 
                 with c1_2:
+                    work_hrs = st.number_input(
+                        "Working Hrs",
+                        value=float(form_data["Working_Hrs"]),
+                        min_value=0.0,
+                        step=10.0,
+                        format="%.0f",
+                        key=f"work_hrs_{kb}_{selected_month}_{int(selected_year)}"
+                    )
 
-                    work_hrs = st.number_input("Working Hrs", value=float(form_data["Working_Hrs"]), min_value=0.0, step=10.0, format="%.0f", key=f"work_hrs_{kb}_{selected_month}_{int(selected_year)}")
                     l_h_col, l_m_col = st.columns(2)
                     with l_h_col:
                         late_hrs_input = st.number_input("Late Hrs", value=int(def_late_h), step=1)
@@ -2819,8 +2879,7 @@ elif selected_tab == "💰 Salary & Payroll":
             sal_save_clicked = st.form_submit_button("💾 Calculate & Save Salary to Cloud", type="primary", use_container_width=False)
 
         if sal_save_clicked:
-            if sal_save_clicked:
-                work_hrs = float(work_hrs) if work_hrs is not None else 0.0
+            work_hrs = float(work_hrs) if work_hrs is not None else 0.0
             final_pl_balance = int(opening_pl) - int(used_pl)
             pl_hours_to_add = int(used_pl) * 10
 
@@ -3057,7 +3116,7 @@ elif selected_tab == "💰 Salary & Payroll":
                             st.caption("⚠️ Add `fpdf`")
 
 # ==========================================
-# TAB 5: PROFILE (EMPLOYEE SELF & ADMIN MASTER)
+# TAB 5: PROFILE (EMPLOYEE SELF & EDITABLE ADMIN MASTER)
 # ==========================================
 elif selected_tab == "👤 Profile":
     all_profiles = load_profiles()
@@ -3233,7 +3292,7 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
         with col_e1:
             new_emp_name = st.text_input("Enter New Employee Name", placeholder="e.g. Rahul Patel")
         with col_e2:
-            new_emp_pwd = st.text_input("Initial Password", value="123")
+            new_emp_pwd = st.text_input("Initial Password", value=DEFAULT_EMP_PWD)
         with col_e3:
             add_emp_btn = st.form_submit_button("➕ Add Employee", type="primary")
 
@@ -3246,7 +3305,11 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
         else:
             curr_dict = st.session_state.emp_dict.copy()
             if clean_name not in curr_dict:
-                curr_dict[clean_name] = {"password": new_emp_pwd.strip() or "123", "details": ""}
+                curr_dict[clean_name] = {
+                    "password": new_emp_pwd.strip() or DEFAULT_EMP_PWD,
+                    "details": "",
+                    "must_change_pwd": True
+                }
                 save_employee_dict(curr_dict)
                 st.session_state.flash_msg = f"✅ Employee '{clean_name}' successfully added!"
                 st.rerun()
@@ -3260,7 +3323,7 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
         if name != "Administrator":
             emp_records.append({
                 "Employee Name": name,
-                "Password": data.get("password", "123"),
+                "Password": data.get("password", DEFAULT_EMP_PWD),
                 "Details/Phone": data.get("details", "")
             })
 
@@ -3288,11 +3351,16 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
                 continue
             ename = str(raw_name).strip().title()
             if ename and ename != "Administrator":
-                raw_pwd = r.get("Password", "123")
+                raw_pwd = r.get("Password", DEFAULT_EMP_PWD)
                 raw_det = r.get("Details/Phone", "")
+                clean_pwd = DEFAULT_EMP_PWD if pd.isna(raw_pwd) or not str(raw_pwd).strip() else str(raw_pwd).strip()
+                old_info = st.session_state.emp_dict.get(ename, {})
+                old_pwd_val = str(old_info.get("password", "")).strip()
+                force_flag = True if (clean_pwd == DEFAULT_EMP_PWD or (old_pwd_val and clean_pwd != old_pwd_val)) else bool(old_info.get("must_change_pwd", False))
                 new_emp_dict[ename] = {
-                    "password": "123" if pd.isna(raw_pwd) or not str(raw_pwd).strip() else str(raw_pwd).strip(),
-                    "details": "" if pd.isna(raw_det) else str(raw_det).strip()
+                    "password": clean_pwd,
+                    "details": "" if pd.isna(raw_det) else str(raw_det).strip(),
+                    "must_change_pwd": force_flag
                 }
         save_employee_dict(new_emp_dict)
         st.session_state.flash_msg = "✅ All passwords and details saved successfully!"
@@ -3484,17 +3552,20 @@ elif selected_tab == "🔑 Change Password":
 
         if btn_update_pwd:
             curr_dict = st.session_state.emp_dict.copy()
-            actual_pwd = curr_dict.get(st.session_state.current_user, {}).get("password", "123")
+            actual_pwd = curr_dict.get(st.session_state.current_user, {}).get("password", DEFAULT_EMP_PWD)
 
             if old_pwd != actual_pwd:
                 st.error("❌ Incorrect Current Password!")
-            elif len(new_pwd.strip()) < 3:
-                st.error("❌ New password must be at least 3 characters long!")
+            elif len(new_pwd.strip()) < 4:
+                st.error("❌ New password must be at least 4 characters long!")
+            elif new_pwd.strip() == DEFAULT_EMP_PWD:
+                st.error(f"❌ Default password ('{DEFAULT_EMP_PWD}') cannot be used!")
             elif old_pwd == new_pwd.strip():
                 st.warning("⚠️ New password cannot be the same as the current password.")
             else:
                 new_pwd_clean = new_pwd.strip()
                 curr_dict[st.session_state.current_user]["password"] = new_pwd_clean
+                curr_dict[st.session_state.current_user]["must_change_pwd"] = False
                 save_employee_dict(curr_dict)
                 update_cloud_session_pwd(st.session_state.get("session_token"), new_pwd_clean)
                 st.success("✅ Your new password has been successfully updated!")
