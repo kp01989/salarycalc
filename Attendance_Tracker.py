@@ -1357,7 +1357,7 @@ div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]) > [data-
 </style>""", unsafe_allow_html=True)
 
 # ==========================================
-# MASTER LOGIN SYSTEM
+# MASTER LOGIN SYSTEM (HIDDEN ADMIN PORTAL VIA ?admin=1)
 # ==========================================
 if not st.session_state.is_logged_in:
     st.markdown("""<style>
@@ -1371,30 +1371,58 @@ div[data-testid="stVerticalBlock"]:has(.login-card-marker):not(:has(div[data-tes
 }
 </style>""", unsafe_allow_html=True)
 
+    is_admin_portal = str(get_query_param("admin") or "").strip().lower() in ["1", "true", "yes"]
+
     st.write("")
     st.write("")
     _, col_login, _ = st.columns([2.5, 5, 2.5])
     with col_login:
         with st.container(border=True):
             st.markdown("<h2 class='login-card-marker' style='text-align: center; margin-top: 0;'>📅 Advanced Attendance & Salary</h2>", unsafe_allow_html=True)
-            st.markdown("<p style='text-align: center; font-size: 1.1rem; opacity: 0.85; margin-bottom: 20px;'>🔒 Please Login to Continue</p>", unsafe_allow_html=True)
 
-            dropdown_options = ["-- Select Employee --", "Administrator"] + st.session_state.emp_list
-            login_user = st.selectbox("Select Your Profile", options=dropdown_options, key="login_select")
-
-            if login_user != "-- Select Employee --":
-                pwd = st.text_input("🔑 Enter Password", type="password", key="login_pwd")
-                if st.button("Unlock", type="primary"):
-                    correct_pwd = st.session_state.emp_dict.get(login_user, {}).get("password", DEFAULT_EMP_PWD)
-                    if pwd == correct_pwd:
-                        role_val = "Admin" if login_user == "Administrator" else "Employee"
-                        st.session_state.is_logged_in = True
-                        st.session_state.user_role = role_val
-                        st.session_state.current_user = login_user
-                        st.session_state.session_token = create_cloud_session(login_user, role_val, correct_pwd)
+            if is_admin_portal:
+                st.markdown("<p style='text-align: center; font-size: 1.1rem; opacity: 0.85; margin-bottom: 20px;'>🛡️ Administrator Portal</p>", unsafe_allow_html=True)
+                admin_pwd = st.text_input("🔑 Enter Admin Password", type="password", key="admin_login_pwd")
+                ac1, ac2 = st.columns(2)
+                with ac1:
+                    if st.button("Unlock Admin", type="primary", use_container_width=True):
+                        correct_pwd = st.session_state.emp_dict.get("Administrator", {}).get("password", "1234")
+                        if admin_pwd == correct_pwd:
+                            st.session_state.is_logged_in = True
+                            st.session_state.user_role = "Admin"
+                            st.session_state.current_user = "Administrator"
+                            try:
+                                st.query_params.pop("admin", None)
+                            except Exception:
+                                pass
+                            st.session_state.session_token = create_cloud_session("Administrator", "Admin", correct_pwd)
+                            st.rerun()
+                        else:
+                            st.error("❌ Incorrect Admin Password!")
+                with ac2:
+                    if st.button("← Employee Login", use_container_width=True):
+                        try:
+                            st.query_params.pop("admin", None)
+                        except Exception:
+                            pass
                         st.rerun()
-                    else:
-                        st.error("❌ Incorrect Password!")
+            else:
+                st.markdown("<p style='text-align: center; font-size: 1.1rem; opacity: 0.85; margin-bottom: 20px;'>🔒 Please Login to Continue</p>", unsafe_allow_html=True)
+                dropdown_options = ["-- Select Employee --"] + st.session_state.emp_list
+                login_user = st.selectbox("Select Your Profile", options=dropdown_options, key="login_select")
+
+                if login_user != "-- Select Employee --":
+                    pwd = st.text_input("🔑 Enter Password", type="password", key="login_pwd")
+                    if st.button("Unlock", type="primary"):
+                        correct_pwd = st.session_state.emp_dict.get(login_user, {}).get("password", DEFAULT_EMP_PWD)
+                        if pwd == correct_pwd:
+                            st.session_state.is_logged_in = True
+                            st.session_state.user_role = "Employee"
+                            st.session_state.current_user = login_user
+                            st.session_state.session_token = create_cloud_session(login_user, "Employee", correct_pwd)
+                            st.rerun()
+                        else:
+                            st.error("❌ Incorrect Password!")
     st.stop()
 
 # ==========================================
