@@ -995,7 +995,9 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None, pa
 
     def draw_row(c1_lbl, c1_val, c2_lbl, c2_val, c3_lbl, c3_val, c4_lbl, c4_val, is_bold=False, c3_subtext=None):
         curr_y = pdf.get_y()
-        pdf.set_font("Arial", 'B' if is_bold else '', 10 if is_bold else 9)
+        base_size = 10 if is_bold else 9
+        base_style = 'B' if is_bold else ''
+        pdf.set_font("Arial", base_style, base_size)
 
         pdf.cell(32, row_h, c1_lbl, border=1)
         pdf.cell(18, row_h, c1_val, border=1, align='R')
@@ -1004,49 +1006,51 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None, pa
         pdf.cell(30, row_h, c2_val, border=1, align='R')
 
         c3_x = pdf.get_x()
-        pdf.cell(55, row_h, "", border=1)
-        pdf.set_xy(c3_x, curr_y + 1)
-        pdf.cell(55, 3.5, c3_lbl, border=0, align='L')
         if c3_subtext:
-            pdf.set_xy(c3_x, curr_y + 4.5)
-            pdf.set_font("Arial", '', 4.5)
-            pdf.cell(55, 3, c3_subtext, border=0, align='L')
-            if not is_bold:
-                pdf.set_font("Arial", '', 9)
+            pdf.cell(55, row_h, "", border=1)
+            pdf.set_xy(c3_x, curr_y + 0.6)
+            pdf.cell(55, 3.6, c3_lbl, border=0, align='L')
+            pdf.set_xy(c3_x, curr_y + 4.1)
+            pdf.set_font("Arial", '', 7)
+            pdf.cell(55, 3.0, c3_subtext, border=0, align='L')
+            pdf.set_font("Arial", base_style, base_size)
+        else:
+            pdf.cell(55, row_h, c3_lbl, border=1, align='L')
+
         pdf.set_xy(c3_x + 55, curr_y)
         pdf.cell(30, row_h, c3_val, border=1, align='R')
 
         if c4_lbl != "MERGE_DISCLAIMER":
             pdf.cell(27, row_h, c4_lbl, border=1)
             c4_val_x = pdf.get_x()
+            val_str = str(c4_val).strip()
 
-            if c4_lbl == "Sr No":
-                pdf.set_font("Arial", '', 8)
-                pdf.cell(30, row_h, c4_val, border=1, align='C')
-                if not is_bold:
-                    pdf.set_font("Arial", '', 9)
-            elif c4_lbl == "Bank Name":
-                name_str = str(c4_val).strip()
-                pdf.cell(30, row_h, "", border=1)
-                if len(name_str) > 13:
-                    pdf.set_font("Arial", '', 5.5)
-                    pdf.set_xy(c4_val_x, curr_y + 1.5)
-                    pdf.multi_cell(30, 2.5, name_str, border=0, align='C')
-                else:
-                    pdf.set_font("Arial", '', 8)
-                    pdf.set_xy(c4_val_x, curr_y)
-                    pdf.cell(30, row_h, name_str, border=0, align='R')
-                if not is_bold:
-                    pdf.set_font("Arial", '', 9)
-            elif c4_lbl == "Bank A/c. No.":
-                pdf.set_font("Arial", '', 8)
+            if c4_lbl in ["Sr No", "Bank A/c. No."]:
+                pdf.set_font("Arial", base_style, 9)
+                if pdf.get_string_width(val_str) > 28:
+                    pdf.set_font("Arial", base_style, 8)
                 pdf.set_xy(c4_val_x, curr_y)
-                pdf.cell(30, row_h, c4_val, border=1, align='R')
-                if not is_bold:
-                    pdf.set_font("Arial", '', 9)
+                pdf.cell(30, row_h, val_str, border=1, align='R')
+                pdf.set_font("Arial", base_style, base_size)
+            elif c4_lbl == "Bank Name":
+                pdf.cell(30, row_h, "", border=1)
+                chosen_size = None
+                for sz in (9, 8.5, 8):
+                    pdf.set_font("Arial", '', sz)
+                    if pdf.get_string_width(val_str) <= 28:
+                        chosen_size = sz
+                        break
+                if chosen_size:
+                    pdf.set_xy(c4_val_x, curr_y)
+                    pdf.cell(30, row_h, val_str, border=0, align='R')
+                else:
+                    pdf.set_font("Arial", '', 7.5)
+                    pdf.set_xy(c4_val_x, curr_y + 0.6)
+                    pdf.multi_cell(30, 3.2, val_str, border=0, align='C')
+                pdf.set_font("Arial", base_style, base_size)
             else:
                 pdf.set_xy(c4_val_x, curr_y)
-                pdf.cell(30, row_h, c4_val, border=1, align='R')
+                pdf.cell(30, row_h, val_str, border=1, align='R')
 
         pdf.set_xy(10, curr_y + row_h)
 
