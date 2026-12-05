@@ -906,7 +906,7 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
     logo_path = get_company_logo_path()
     if logo_path:
         try:
-            pdf.image(logo_path, x=12, y=10.5, w=15)
+            pdf.image(logo_path, x=10, y=12, w=20)
         except Exception:
             pdf.set_xy(10, 10)
             pdf.set_font("Arial", 'B', 12)
