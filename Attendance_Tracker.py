@@ -691,18 +691,42 @@ def fetch_attendance_totals_for_salary(emp_name, month_name, year):
     }
 
 @st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False)
 def get_company_logo_path():
-    logo_url = "https://www.laxmidiamond.com/images/logo.png"
-    logo_path = "temp_logo.png"
-    if not os.path.exists(logo_path):
-        try:
-            res = http.get(logo_url, timeout=4)
-            if res.status_code == 200:
-                with open(logo_path, "wb") as f:
-                    f.write(res.content)
-        except Exception:
-            return None
-    return logo_path if os.path.exists(logo_path) else None
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    local_candidates = [
+        os.path.join(base_dir, "logo.png"),
+        os.path.join(base_dir, "logo.jpg"),
+        os.path.join(base_dir, "logo.jpeg"),
+        "logo.png",
+    ]
+    src_path = next((p for p in local_candidates if os.path.exists(p)), None)
+
+    if not src_path:
+        fallback_path = "temp_logo.png"
+        if not os.path.exists(fallback_path):
+            try:
+                res = http.get("https://www.laxmidiamond.com/images/logo.png", timeout=4)
+                if res.status_code == 200:
+                    with open(fallback_path, "wb") as f:
+                        f.write(res.content)
+            except Exception:
+                return None
+        src_path = fallback_path if os.path.exists(fallback_path) else None
+
+    if not src_path:
+        return None
+
+    clean_path = "pdf_logo_clean.png"
+    try:
+        from PIL import Image
+        img = Image.open(src_path).convert("RGBA")
+        bg = Image.new("RGBA", img.size, (255, 255, 255, 255))
+        bg.paste(img, (0, 0), img)
+        bg.convert("RGB").save(clean_path, format="PNG")
+        return clean_path
+    except Exception:
+        return src_path
 
 @st.cache_data(show_spinner=False)
 def generate_excel_slip(slip_data, emp_name, month_str, year_val):
