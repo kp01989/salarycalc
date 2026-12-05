@@ -261,6 +261,18 @@ def get_flat_holiday_dates():
             pass
     return flat_dict
 
+def count_public_holidays_in_month(year_val, month_num):
+    hol_dates = get_flat_holiday_dates()
+    count = 0
+    for d_str in hol_dates.keys():
+        try:
+            d_obj = datetime.strptime(d_str, "%d/%m/%Y").date()
+            if d_obj.year == int(year_val) and d_obj.month == int(month_num) and d_obj.weekday() != 6:
+                count += 1
+        except Exception:
+            pass
+    return count
+
 def save_holidays_data(data):
     try:
         http.put(f"{FIREBASE_URL}/holidays_list.json", json=data, timeout=10)
@@ -438,7 +450,7 @@ def save_data(df, sheet_name):
         pass
 
 # ==========================================
-# SALARY & HRIS CLOUD HELPERS
+# SALARY & HRIS CLOUD HELPERS (AUTO UPPER / PROPER CASE)
 # ==========================================
 def _fmt_proper(val):
     if val is None or pd.isna(val):
@@ -691,7 +703,6 @@ def fetch_attendance_totals_for_salary(emp_name, month_name, year):
     }
 
 @st.cache_data(show_spinner=False)
-@st.cache_data(show_spinner=False)
 def get_company_logo_path():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     local_candidates = [
@@ -847,47 +858,55 @@ def generate_excel_slip(slip_data, emp_name, month_str, year_val):
     return output.getvalue()
 
 @st.cache_data(show_spinner=False)
-def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
+def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None, paid_holidays_count=0):
     if not HAS_FPDF:
         return None
     sd = slip_data
     if profile is None:
         profile = {}
 
-    emp_code = profile.get("emp_code", "-")
-    department = profile.get("department", "-")
-    designation = profile.get("designation", "-")
-    doj = profile.get("doj", "-")
-    dob = profile.get("dob", "-")
-    pan_no = profile.get("pan_no", "-")
-    pf_no = profile.get("pf_no", "-")
-    uan_no = profile.get("uan", "-")
-    esi_no = profile.get("esi_no", "-")
-    bank_name = profile.get("bank_name", "-")
-    bank_ac = profile.get("bank_ac", "-")
+    emp_code = profile.get("emp_code", "") or "-"
+    department = profile.get("department", "") or "-"
+    designation = profile.get("designation", "") or "-"
+    doj = profile.get("doj", "") or "-"
+    dob = profile.get("dob", "") or "-"
+    pan_no = profile.get("pan_no", "") or "-"
+    pf_no = profile.get("pf_no", "") or "-"
+    uan_no = profile.get("uan", "") or "-"
+    esi_no = profile.get("esi_no", "") or "-"
+    bank_name = profile.get("bank_name", "") or "-"
+    bank_ac = profile.get("bank_ac", "") or "-"
 
     month_num = MONTH_DICT.get(normalize_month_str(month_str), 1)
     month_days_val = calendar.monthrange(int(year_val), month_num)[1]
     sundays = sum(1 for week in calendar.monthcalendar(int(year_val), month_num) if week[6] != 0)
 
-    paid_holiday_val = 0
-    working_days_val = month_days_val - sundays - paid_holiday_val
+    paid_holiday_val = int(paid_holidays_count or 0)
+    working_days_val = max(0, month_days_val - sundays - paid_holiday_val)
 
     try:
         h = int(sd['present_hrs'].split(':')[0])
         m = int(sd['present_hrs'].split(':')[1])
         total_present_hrs = h + (m / 60.0)
-        days_present_val = total_present_hrs / 10.0
+        days_present_val = round(total_present_hrs / 10.0, 2)
         days_present_str = f"{days_present_val:g}"
     except Exception:
         days_present_val = 0.0
         days_present_str = "0"
 
-    days_absent_val = max(0, working_days_val - int(days_present_val))
+    pl_used_val = float(sd.get('pl_used', 0) or 0)
+    days_absent_val = max(0.0, round(working_days_val - days_present_val - pl_used_val, 2))
+    days_absent_str = f"{days_absent_val:g}"
 
-    basic_salary = sd['ctc'] * 0.60
-    da, hra, ca, ea, ma = 0.00, 0.00, 0.00, 0.00, 0.00
-    gross_salary = sd['actual_salary'] + sd['ot_sal']
+    # Earnings Breakup (Exact Tally with Actual Salary: 50% Basic, 25% HRA, 10% DA, 8% CA, 4% MA, 3% EA)
+    actual_sal = float(sd.get('actual_salary', 0.0) or 0.0)
+    basic_salary = round(actual_sal * 0.50, 2)
+    hra = round(actual_sal * 0.25, 2)
+    da = round(actual_sal * 0.10, 2)
+    ca = round(actual_sal * 0.08, 2)
+    ma = round(actual_sal * 0.04, 2)
+    ea = round(actual_sal - (basic_salary + hra + da + ca + ma), 2)
+    gross_salary = actual_sal + float(sd.get('ot_sal', 0.0) or 0.0)
 
     pf_fund = float(sd.get('pf', 0.0) or 0.0)
     esi_cont = float(sd.get('esic', 0.0) or 0.0)
@@ -896,7 +915,9 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
     total_deduct = sd['pt'] + sd['tds'] + sd['advance'] + sd['food'] + pf_fund + esi_cont + lwp_fund
     net_salary = gross_salary - total_deduct
 
-    sr_no = f"{year_val}{month_str}-12345"
+    sr_suffix = emp_code if emp_code != "-" else get_emp_key(emp_name)[:6].upper()
+    sr_no = f"{year_val}{month_str}-{sr_suffix}"
+    section_lbl = (department if department != "-" else "General")[:24]
     adv_bonus = 0.00
 
     pdf = FPDF(orientation='L', unit='mm', format='A4')
@@ -906,7 +927,7 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
     logo_path = get_company_logo_path()
     if logo_path:
         try:
-            pdf.image(logo_path, x=10, y=12, w=20)
+            pdf.image(logo_path, x=12, y=10.5, h=15)
         except Exception:
             pdf.set_xy(10, 10)
             pdf.set_font("Arial", 'B', 12)
@@ -962,7 +983,7 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
     pdf.line(10, y, 287, y)
 
     pdf.set_font("Arial", 'B', 9)
-    pdf.cell(50, 7, "Section : Pricing", border='LRT')
+    pdf.cell(50, 7, f"Section : {section_lbl}", border='LRT')
     pdf.cell(85, 7, "Earning", border='LRT')
     pdf.cell(85, 7, "Deduction", border='LRT')
     pdf.cell(57, 7, "", border='LRT', ln=1)
@@ -997,7 +1018,7 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
             c4_val_x = pdf.get_x()
 
             if c4_lbl == "Sr No":
-                pdf.set_font("Arial", '', 8.5)
+                pdf.set_font("Arial", '', 8)
                 pdf.cell(30, row_h, c4_val, border=1, align='C')
                 if not is_bold:
                     pdf.set_font("Arial", '', 9)
@@ -1030,10 +1051,10 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
     draw_row("Present Days", days_present_str, "D.A.", f"{da:,.2f}", "E.S.I Contribution", f"{esi_cont:,.2f}", "Month", f"{month_str}-{year_val}")
     draw_row("Paid Holiday", str(paid_holiday_val), "HRA", f"{hra:,.2f}", "Professional Tax", f"{sd['pt']:,.2f}", "P.F. No.", pf_no)
     draw_row("Week Off", str(sundays), "C.A.", f"{ca:,.2f}", "T.D.S", f"{sd['tds']:,.2f}", "UAN", uan_no)
-    draw_row("Days Absent", str(days_absent_val), "E.A.", f"{ea:,.2f}", "LWP", f"{lwp_fund:,.2f}", "E.S.I. No.", esi_no, c3_subtext="(Leave Without Pay)")
+    draw_row("Days Absent", days_absent_str, "E.A.", f"{ea:,.2f}", "LWP", f"{lwp_fund:,.2f}", "E.S.I. No.", esi_no, c3_subtext="(Leave Without Pay)")
     draw_row("PL", str(sd['pl_used']), "M.A.", f"{ma:,.2f}", "Other/Adv./Loan", f"{sd['advance']:,.2f}", "Bank Name", bank_name)
     draw_row("Month Days", str(month_days_val), "OT Salary", f"{sd['ot_sal']:,.2f}", "Food Charge", f"{sd['food']:,.2f}", "Bank A/c. No.", bank_ac)
-    draw_row("Actual Salary", f"{sd['actual_salary']:,.2f}", "Gross Salary", f"{gross_salary:,.2f}", "Total Deduction", f"{total_deduct:,.2f}", "Net Salary", f"{net_salary:,.2f}", is_bold=True)
+    draw_row("Actual Salary", f"{actual_sal:,.2f}", "Gross Salary", f"{gross_salary:,.2f}", "Total Deduction", f"{total_deduct:,.2f}", "Net Salary", f"{net_salary:,.2f}", is_bold=True)
 
     pdf.set_font("Arial", '', 9)
     pdf.cell(50, row_h, "", border=1)
@@ -1055,10 +1076,82 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None):
     pdf.cell(277, 5, "Company's Details : P.F Code : GJ/SRT/30549      E.S.I.C Code : 39000207770000910    PAN : AABCL1815G    TAN : SRTL00591D", border=0, align='L')
     pdf.ln(4.5)
     pdf.set_font("Arial", '', 7)
-    pdf.cell(277, 4, "DA - Dearness Allowance, HRA - House Rent Allowance, CA - Conveyance Allowance, EA - Education Allowance, WA - Washing Allowance, TDS - Tax Deducted At Source", border=0, align='L')
+    pdf.cell(277, 4, "DA - Dearness Allowance, HRA - House Rent Allowance, CA - Conveyance Allowance, EA - Education Allowance, MA - Medical Allowance, TDS - Tax Deducted At Source", border=0, align='L')
 
     pdf_out = pdf.output(dest='S')
     return bytes(pdf_out) if isinstance(pdf_out, (bytes, bytearray)) else pdf_out.encode('latin1')
+
+def generate_all_employees_salary_excel(df_master, month_str, year_val):
+    output = io.BytesIO()
+    sheet_n = f"Salary_{month_str}_{year_val}"
+    with pd.ExcelWriter(output, engine='openpyxl') as writer:
+        df_master.to_excel(writer, index=False, startrow=1, sheet_name=sheet_n)
+        ws = writer.sheets[sheet_n]
+
+        thin_border = Border(
+            left=Side(style='thin'), right=Side(style='thin'),
+            top=Side(style='thin'), bottom=Side(style='thin')
+        )
+        title_fill = PatternFill(start_color='1F4E78', end_color='1F4E78', fill_type='solid')
+        hdr_fill = PatternFill(start_color='D9E1F2', end_color='D9E1F2', fill_type='solid')
+        tot_fill = PatternFill(start_color='FFF2CC', end_color='FFF2CC', fill_type='solid')
+        center_align = Alignment(horizontal='center', vertical='center')
+
+        max_col = len(df_master.columns)
+        ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=max_col)
+        t_cell = ws.cell(row=1, column=1, value=f"MASTER SALARY REGISTER — {month_str.upper()} {year_val}")
+        t_cell.fill = title_fill
+        t_cell.font = Font(color="FFFFFF", bold=True, size=13)
+        t_cell.alignment = center_align
+        ws.row_dimensions[1].height = 24
+
+        sum_cols = {"CTC", "OT Salary", "Net Salary", "In Hand Salary", "LWP", "Food", "Gratuity", "PT", "PF", "TDS", "ESIC", "Advance", "Bonus", "Difference"}
+        tds_col = "TDS"
+
+        for c_idx in range(1, max_col + 1):
+            h_cell = ws.cell(row=2, column=c_idx)
+            h_cell.fill = hdr_fill
+            h_cell.font = Font(bold=True)
+            h_cell.alignment = center_align
+            h_cell.border = thin_border
+        ws.row_dimensions[2].height = 20
+
+        data_start = 3
+        data_end = 2 + len(df_master)
+        for r_idx in range(data_start, data_end + 1):
+            ws.row_dimensions[r_idx].height = 18
+            for c_idx in range(1, max_col + 1):
+                col_name = df_master.columns[c_idx - 1]
+                cell = ws.cell(row=r_idx, column=c_idx)
+                cell.border = thin_border
+                cell.alignment = center_align
+                if col_name == tds_col:
+                    cell.number_format = '₹ #,##0.00'
+                elif col_name in sum_cols:
+                    cell.number_format = '₹ #,##0'
+
+        tot_row = data_end + 1
+        ws.row_dimensions[tot_row].height = 21
+        for c_idx in range(1, max_col + 1):
+            col_name = df_master.columns[c_idx - 1]
+            cell = ws.cell(row=tot_row, column=c_idx)
+            cell.fill = tot_fill
+            cell.font = Font(bold=True)
+            cell.alignment = center_align
+            cell.border = thin_border
+            if c_idx == 1:
+                cell.value = "TOTAL"
+            elif col_name in sum_cols:
+                col_let = get_column_letter(c_idx)
+                cell.value = f"=SUM({col_let}{data_start}:{col_let}{data_end})"
+                cell.number_format = '₹ #,##0.00' if col_name == tds_col else '₹ #,##0'
+
+        for c_idx in range(1, max_col + 1):
+            col_let = get_column_letter(c_idx)
+            max_len = max([len(str(ws.cell(row=r, column=c_idx).value or "")) for r in range(2, tot_row + 1)] + [10])
+            ws.column_dimensions[col_let].width = min(max_len + 4, 28)
+
+    return output.getvalue()
 
 # ==========================================
 # SESSION STATE & AUTHENTICATION LOGIC
@@ -1074,7 +1167,6 @@ if 'user_role' not in st.session_state:
 if 'session_token' not in st.session_state:
     st.session_state.session_token = None
 
-# Auto-restore session after browser refresh using ?sid= token
 if not st.session_state.is_logged_in:
     restored = try_restore_cloud_session()
     if restored:
@@ -1126,7 +1218,7 @@ if 'filter_month_dash' not in st.session_state:
     st.session_state.filter_month_dash = current_month_str
 
 # ==========================================
-# UI STYLING (UPPERCASE INPUTS + MUTED PLACEHOLDERS + COMPACT TABS + MOBILE-FIRST)
+# UI STYLING (CASING + MUTED PLACEHOLDERS + COMPACT TABS + MOBILE-FIRST)
 # ==========================================
 st.markdown("""<style>
 /* --- SINGLE SMOOTH SCROLL CONTAINER FIX --- */
@@ -2037,7 +2129,6 @@ if selected_tab == "📝 Add Attendance":
                 st.success(f"✅ No pending attendance for {sel_pend_sheet}!")
 
         else:
-            # --- EMPLOYEE VIEW: CURRENT/ACTIVE MONTH ONLY (NO OLD MONTH AFTER MONTH CHANGE) ---
             active_emp_date = max(today_ist, entry_date)
             emp_pend_sheet = get_sheet_name(active_emp_date)
             emp_pending_rows = []
@@ -2244,7 +2335,7 @@ elif selected_tab == "🌴 Holiday Calendar":
                 hol_data[unique_id] = {
                     "from": f_date.strftime("%d/%m/%Y"),
                     "to": t_date.strftime("%d/%m/%Y"),
-                    "reason": hol_reason.strip(),
+                    "reason": _fmt_proper(hol_reason),
                     "days": days_count
                 }
                 save_holidays_data(hol_data)
@@ -2291,7 +2382,7 @@ elif selected_tab == "🌴 Holiday Calendar":
                                 else:
                                     hol_data[hid]['from'] = ef_date.strftime("%d/%m/%Y")
                                     hol_data[hid]['to'] = et_date.strftime("%d/%m/%Y")
-                                    hol_data[hid]['reason'] = ereason.strip()
+                                    hol_data[hid]['reason'] = _fmt_proper(ereason)
                                     hol_data[hid]['days'] = (et_date - ef_date).days + 1
                                     save_holidays_data(hol_data)
                                     st.session_state[f"edit_mode_{hid}"] = False
@@ -2421,7 +2512,7 @@ elif selected_tab == "📊 Dashboard & History":
         if not df_temp.empty:
             df_display = df_temp.copy()
             df_display["_Original_Sheet"] = selected_sheet
-            df_display["_Original_Index"] = df_display.index
+            df_display["_Original_Index"] = df_temp.index
         else:
             df_display = pd.DataFrame()
 
@@ -2795,7 +2886,7 @@ elif selected_tab == "📊 Dashboard & History":
                                     st.rerun()
 
 # ==========================================
-# TAB 4: SALARY & PAYROLL (PF + AUTO WORKING HRS + DYNAMIC PL + EXACT LWP)
+# TAB 4: SALARY & PAYROLL (AUTO HOLIDAYS + PF + MASTER EXPORT)
 # ==========================================
 elif selected_tab == "💰 Salary & Payroll":
     all_profiles = load_profiles()
@@ -2878,10 +2969,13 @@ elif selected_tab == "💰 Salary & Payroll":
             with col_emp:
                 st.text_input("Employee Name", value=sal_emp_name, disabled=True)
 
-        sel_m_num = MONTH_DICT.get(normalize_month_str(selected_month), 1)
-        total_m_days = calendar.monthrange(int(selected_year), sel_m_num)[1]
-        sundays_in_m = sum(1 for week in calendar.monthcalendar(int(selected_year), sel_m_num) if week[6] != 0)
-        auto_work_hrs = float((total_m_days * 10) - (sundays_in_m * 10))
+            sel_m_num = MONTH_DICT.get(normalize_month_str(selected_month), 1)
+            total_m_days = calendar.monthrange(int(selected_year), sel_m_num)[1]
+            sundays_in_m = sum(1 for week in calendar.monthcalendar(int(selected_year), sel_m_num) if week[6] != 0)
+            pub_hols_in_m = count_public_holidays_in_month(int(selected_year), sel_m_num)
+            auto_work_days = max(0, total_m_days - sundays_in_m - pub_hols_in_m)
+            auto_work_hrs = float(auto_work_days * 10)
+            st.caption(f"📆 **{selected_month}'{int(selected_year)} Calendar:** {total_m_days} Days − {sundays_in_m} Sundays − {pub_hols_in_m} Public Holidays = **{auto_work_days} Working Days ({int(auto_work_hrs)} Hrs)**")
 
         prof_ctc = _safe_float(emp_profile_data.get("base_salary", 0.0), 0.0)
         form_data = {
@@ -2954,7 +3048,7 @@ elif selected_tab == "💰 Salary & Payroll":
 
         default_pl_used = form_data["PL_Used"] if is_editing_past else att_data["pl_days"]
 
-        with st.form(key=f"salary_calc_form_{kb}_{selected_month}_{int(selected_year)}_{int(opening_pl)}"):
+        with st.form(key=f"salary_calc_form_{kb}_{selected_month}_{int(selected_year)}_{int(opening_pl)}_{pub_hols_in_m}"):
             col1, col_line, col2 = st.columns([1, 0.04, 1])
 
             with col1:
@@ -2988,7 +3082,7 @@ elif selected_tab == "💰 Salary & Payroll":
                         min_value=0.0,
                         step=10.0,
                         format="%.0f",
-                        key=f"work_hrs_{kb}_{selected_month}_{int(selected_year)}"
+                        key=f"work_hrs_{kb}_{selected_month}_{int(selected_year)}_{pub_hols_in_m}"
                     )
 
                     l_h_col, l_m_col = st.columns(2)
@@ -3153,7 +3247,9 @@ elif selected_tab == "💰 Salary & Payroll":
             with dl_c2:
                 if HAS_FPDF:
                     _, prof_pdf = find_profile_data(all_profiles, res_s['name'])
-                    pdf_slip = generate_pdf_slip(res_s['slip_data'], res_s['name'], res_s['month'], res_s['year'], prof_pdf)
+                    res_m_num = MONTH_DICT.get(normalize_month_str(res_s['month']), 1)
+                    res_hols = count_public_holidays_in_month(int(res_s['year']), res_m_num)
+                    pdf_slip = generate_pdf_slip(res_s['slip_data'], res_s['name'], res_s['month'], res_s['year'], prof_pdf, paid_holidays_count=res_hols)
                     st.download_button(
                         label="📕 Download PDF Slip",
                         data=pdf_slip,
@@ -3267,7 +3363,9 @@ elif selected_tab == "💰 Salary & Payroll":
                             st.caption("⚠️ Add `xlsxwriter`")
                     with hs3:
                         if HAS_FPDF:
-                            pdf_h = generate_pdf_slip(hist_slip_data, str(h_row.get("Name", sal_emp_name)), sm, sy, emp_profile_data)
+                            hist_m_num = MONTH_DICT.get(normalize_month_str(sm), 1)
+                            hist_hols = count_public_holidays_in_month(int(sy), hist_m_num)
+                            pdf_h = generate_pdf_slip(hist_slip_data, str(h_row.get("Name", sal_emp_name)), sm, sy, emp_profile_data, paid_holidays_count=hist_hols)
                             st.download_button(
                                 label="📕 PDF Slip",
                                 data=pdf_h,
@@ -3278,6 +3376,80 @@ elif selected_tab == "💰 Salary & Payroll":
                             )
                         else:
                             st.caption("⚠️ Add `fpdf`")
+
+    # --- ADMIN MONTHLY MASTER SALARY REGISTER (ALL EMPLOYEES EXPORT) ---
+    if is_admin_unlocked:
+        st.divider()
+        with st.expander("📊 Master Salary Register — Export All Employees (Excel)", expanded=False):
+            now_exp = get_ist_now()
+            em1, em2, em3, _ = st.columns([1.5, 1.5, 2.5, 4.5], vertical_alignment="bottom")
+            with em1:
+                exp_m = st.selectbox("📅 Month", MONTH_ORDER, index=MONTH_ORDER.index(now_exp.strftime("%b")), key="master_sal_exp_m")
+            with em2:
+                exp_y = st.number_input("🗓️ Year", min_value=2024, max_value=2030, value=now_exp.year, key="master_sal_exp_y")
+            with em3:
+                gen_master_btn = st.button("🔄 Prepare Master Excel", type="primary", key="gen_master_sal_btn")
+
+            if gen_master_btn:
+                master_rows = []
+                all_hist_keys = load_salary_history_keys()
+                emp_sources = list(dict.fromkeys(st.session_state.emp_list + all_hist_keys))
+                seen_emps = set()
+
+                for emp_n in emp_sources:
+                    if not emp_n:
+                        continue
+                    norm_key = get_emp_key(emp_n).lower()
+                    if norm_key in seen_emps:
+                        continue
+                    df_eh = load_salary_history(emp_n)
+                    if not df_eh.empty:
+                        df_eh = clean_legacy_salary_columns(df_eh)
+                        df_eh['_yr'] = pd.to_numeric(df_eh['Year'], errors='coerce').fillna(0).astype(int)
+                        df_eh['_m'] = df_eh['Month'].apply(normalize_month_str)
+                        matched = df_eh[(df_eh['_m'] == exp_m) & (df_eh['_yr'] == int(exp_y))]
+                        if not matched.empty:
+                            row_m = matched.iloc[-1].drop(labels=['_yr', '_m']).to_dict()
+                            disp_name = str(row_m.get("Name", emp_n)).strip()
+                            _, p_info = find_profile_data(all_profiles, disp_name)
+                            row_m["Emp Code"] = p_info.get("emp_code", "")
+                            row_m["Department"] = p_info.get("department", "")
+                            master_rows.append(row_m)
+                            seen_emps.add(norm_key)
+
+                if master_rows:
+                    df_m_out = pd.DataFrame(master_rows)
+                    for num_c in money_cols + ["TDS"]:
+                        if num_c in df_m_out.columns:
+                            df_m_out[num_c] = pd.to_numeric(df_m_out[num_c], errors='coerce').fillna(0.0)
+                    df_m_out = reorder_salary_columns(df_m_out)
+                    base_cols = [c for c in df_m_out.columns if c not in ["Emp Code", "Department"]]
+                    if "Name" in base_cols:
+                        n_idx = base_cols.index("Name") + 1
+                        base_cols = base_cols[:n_idx] + ["Emp Code", "Department"] + base_cols[n_idx:]
+                    df_m_out = df_m_out[base_cols].sort_values("Name").reset_index(drop=True)
+                    st.session_state["master_sal_excel_bytes"] = generate_all_employees_salary_excel(df_m_out, exp_m, int(exp_y))
+                    st.session_state["master_sal_excel_label"] = f"{exp_m}_{int(exp_y)}"
+                    st.session_state["master_sal_preview"] = df_m_out
+                else:
+                    st.session_state.pop("master_sal_excel_bytes", None)
+                    st.warning(f"⚠️ No saved salary records found for {exp_m}'{int(exp_y)}.")
+
+            if st.session_state.get("master_sal_excel_bytes"):
+                lbl_ms = st.session_state.get("master_sal_excel_label", "")
+                st.dataframe(
+                    st.session_state["master_sal_preview"],
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config=sal_table_config
+                )
+                st.download_button(
+                    label=f"⬇️ Download Master Salary Register ({lbl_ms}.xlsx)",
+                    data=st.session_state["master_sal_excel_bytes"],
+                    file_name=f"Master_Salary_Register_{lbl_ms}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    key="dl_master_sal_xlsx"
+                )
 
 # ==========================================
 # TAB 5: PROFILE (EMPLOYEE SELF & EDITABLE ADMIN MASTER)
