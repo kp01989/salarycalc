@@ -898,14 +898,17 @@ def generate_pdf_slip(slip_data, emp_name, month_str, year_val, profile=None, pa
     days_absent_val = max(0.0, round(working_days_val - days_present_val - pl_used_val, 2))
     days_absent_str = f"{days_absent_val:g}"
 
-    # Earnings Breakup (Exact Tally with Actual Salary: 50% Basic, 25% HRA, 10% DA, 8% CA, 4% MA, 3% EA)
+    # Earnings Breakup (Basic = Fixed CTC * 60%, Remaining distributed: HRA 50%, DA 20%, CA 15%, MA 10%, EA 5%)
+    ctc_val = float(sd.get('ctc', 0.0) or profile.get('base_salary', 0.0) or 0.0)
     actual_sal = float(sd.get('actual_salary', 0.0) or 0.0)
-    basic_salary = round(actual_sal * 0.50, 2)
-    hra = round(actual_sal * 0.25, 2)
-    da = round(actual_sal * 0.10, 2)
-    ca = round(actual_sal * 0.08, 2)
-    ma = round(actual_sal * 0.04, 2)
-    ea = round(actual_sal - (basic_salary + hra + da + ca + ma), 2)
+    basic_salary = round(min(ctc_val * 0.60, actual_sal), 2)
+    rem_sal = max(0.0, round(actual_sal - basic_salary, 2))
+
+    hra = round(rem_sal * 0.50, 2)
+    da = round(rem_sal * 0.20, 2)
+    ca = round(rem_sal * 0.15, 2)
+    ma = round(rem_sal * 0.10, 2)
+    ea = round(rem_sal - (hra + da + ca + ma), 2)
     gross_salary = actual_sal + float(sd.get('ot_sal', 0.0) or 0.0)
 
     pf_fund = float(sd.get('pf', 0.0) or 0.0)
