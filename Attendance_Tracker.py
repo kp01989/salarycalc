@@ -1083,6 +1083,7 @@ if selected_tab == "📝 Add Attendance":
     if entry_mode == "✏️ Manual Entry":
         if is_admin_unlocked:
             target_emp = st.columns([3, 7])[0].selectbox("Select Employee to Add Attendance", options=st.session_state.emp_list, index=None, placeholder="Select an Employee...")
+        else:
             target_emp = st.session_state.current_user
             st.markdown(f"### Adding Attendance for: **{target_emp}**")
 
