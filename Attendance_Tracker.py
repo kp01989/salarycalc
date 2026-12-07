@@ -1631,10 +1631,10 @@ elif selected_tab == "💰 Salary & Payroll":
             wh = float(work_hrs or 0.0)
             fin_pl = int(open_pl) - int(used_pl)
             lt_m, out_m, ot_m, pay_m = l_hi * 60 + l_mi, e_hi * 60 + e_mi, o_hi * 60 + o_mi, p_hi * 60 + p_mi
-            tot_m = max(0, pay_m + int(used_pl) * 600)
-            ded_m = max(0, (lt_m + out_m) - 120)
-            lwp_m = (max(0, int(round(wh * 60)) - tot_m) if wh > 0 else 0) + ded_m
-            tph_str = _mins_to_hm(max(0, tot_m + ot_m - ded_m), pad=False)
+            grace_m = min(lt_m + out_m, 120)
+            tot_m = max(0, pay_m + int(used_pl) * 600 + grace_m)
+            lwp_m = max(0, int(round(wh * 60)) - tot_m) if wh > 0 else 0
+            tph_str = _mins_to_hm(max(0, tot_m + ot_m), pad=False)
             act_sal = ctc_sal - gratuity - bonus
             hr_r = act_sal / wh if wh > 0 else 0.0
             lwp_v = round(((lwp_m // 60) * hr_r) + ((lwp_m % 60) * (hr_r / 60.0)))
