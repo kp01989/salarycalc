@@ -564,14 +564,29 @@ def fetch_attendance_totals_for_salary(emp_name, month_name, year):
     if sht not in st.session_state.cached_data:
         st.session_state.cached_data[sht] = load_data(sht)
     df_a = st.session_state.cached_data[sht]
-    res = {"reg_h": 0, "reg_m": 0, "ot_h": 0, "ot_m": 0, "late_h": 0, "late_m": 0, "out_h": 0, "out_m": 0, "pl_days": 0}
+    reg_tot = ot_tot = late_tot = out_tot = pl_days = 0
     if not df_a.empty and emp_name:
         sub = df_a[df_a["Employee Name"].astype(str).str.strip().str.lower() == emp_name.strip().lower()]
-        for key, col in (("reg", "Total Hours"), ("ot", "OT Hours"), ("late", "Late Hours"), ("out", "Out Hours")):
-            m = _sum_col_mins(sub, col)
-            res[f"{key}_h"], res[f"{key}_m"] = divmod(m, 60)
-        res["pl_days"] = int((sub["Status"].astype(str).str.strip() == "PL").sum())
-    return res
+        for _, r in sub.iterrows():
+            rh, rm = parse_hm_tuple(r.get("Total Hours", "00:00"))
+            lh, lm = parse_hm_tuple(r.get("Late Hours", "00:00"))
+            oh, om = parse_hm_tuple(r.get("Out Hours", "00:00"))
+            th, tm = parse_hm_tuple(r.get("OT Hours", "00:00"))
+            r_m, l_m, o_m = rh * 60 + rm, lh * 60 + lm, oh * 60 + om
+            if r_m > 0:
+                reg_tot += min(r_m + l_m + o_m, 600)
+            late_tot += l_m
+            out_tot += o_m
+            ot_tot += th * 60 + tm
+            if str(r.get("Status", "")).strip() == "PL":
+                pl_days += 1
+    return {
+        "reg_h": reg_tot // 60, "reg_m": reg_tot % 60,
+        "ot_h": ot_tot // 60, "ot_m": ot_tot % 60,
+        "late_h": late_tot // 60, "late_m": late_tot % 60,
+        "out_h": out_tot // 60, "out_m": out_tot % 60,
+        "pl_days": pl_days
+    }
 
 # ==========================================
 # 5. SLIP & MASTER EXCEL GENERATORS + UI HELPERS
@@ -1631,10 +1646,10 @@ elif selected_tab == "💰 Salary & Payroll":
             wh = float(work_hrs or 0.0)
             fin_pl = int(open_pl) - int(used_pl)
             lt_m, out_m, ot_m, pay_m = l_hi * 60 + l_mi, e_hi * 60 + e_mi, o_hi * 60 + o_mi, p_hi * 60 + p_mi
-            grace_m = min(lt_m + out_m, 120)
-            tot_m = max(0, pay_m + int(used_pl) * 600 + grace_m)
-            lwp_m = max(0, int(round(wh * 60)) - tot_m) if wh > 0 else 0
-            tph_str = _mins_to_hm(max(0, tot_m + ot_m), pad=False)
+            tot_m = max(0, pay_m + int(used_pl) * 600)
+            ded_m = max(0, (lt_m + out_m) - 120)
+            lwp_m = (max(0, int(round(wh * 60)) - tot_m) if wh > 0 else 0) + ded_m
+            tph_str = _mins_to_hm(max(0, tot_m + ot_m - ded_m), pad=False)
             act_sal = ctc_sal - gratuity - bonus
             hr_r = act_sal / wh if wh > 0 else 0.0
             lwp_v = round(((lwp_m // 60) * hr_r) + ((lwp_m % 60) * (hr_r / 60.0)))
