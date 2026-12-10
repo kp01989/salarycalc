@@ -1,4 +1,5 @@
 import io
+import re
 import zipfile
 import xml.etree.ElementTree as ET
 from datetime import datetime, date
@@ -178,40 +179,68 @@ def set_preset_days(days_val: int):
 # ---------------------------------------------------------
 # FAST DATA LOADERS & NORMALIZERS
 # ---------------------------------------------------------
-def excel_serial_to_date(val):
-    if pd.isna(val) or val == "":
+def parse_smart_date(val):
+    if pd.isna(val) or val is None:
         return None
     if isinstance(val, (datetime, date, pd.Timestamp)):
         return pd.to_datetime(val).date()
+    s = str(val).strip()
+    if not s or s.lower() in ("nan", "none", "nat", "null"):
+        return None
     try:
-        num = float(val)
+        num = float(s)
         if 20000 <= num <= 80000:
             return (pd.Timestamp("1899-12-30") + pd.to_timedelta(num, unit="D")).date()
     except (ValueError, TypeError):
         pass
-    parsed = pd.to_datetime(val, errors="coerce")
+    if re.match(r"^\d{4}[-/]\d{1,2}[-/]\d{1,2}", s):
+        parsed = pd.to_datetime(s, errors="coerce")
+    else:
+        parsed = pd.to_datetime(s, dayfirst=True, errors="coerce")
+        if pd.isna(parsed):
+            parsed = pd.to_datetime(s, dayfirst=False, errors="coerce")
     return parsed.date() if pd.notna(parsed) else None
+
+
+def clean_numeric_series(series: pd.Series) -> pd.Series:
+    if pd.api.types.is_numeric_dtype(series):
+        return pd.to_numeric(series, errors="coerce")
+    cleaned = series.astype(str).str.replace(r"[\$,\s]", "", regex=True)
+    return pd.to_numeric(cleaned, errors="coerce")
 
 
 def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
     """Standardizes incoming Sales or Stock dataframe into exact 10 raw columns (A:J)."""
+    if df is None or df.empty:
+        return pd.DataFrame(columns=RAW_COLS)
+
     df = df.copy()
     df.columns = [str(c).strip() for c in df.columns]
 
     col_aliases = {
-        "Date": ["date", "sale date", "sales date", "inward date", "stock date"],
-        "Age": ["age", "stock age", "days"],
-        "Stone No": ["stone no", "stone_no", "stoneno", "packet no", "lot no", "id"],
-        "Shape": ["shape"],
-        "Cts": ["cts", "sales.cts", "stock.cts", "carats", "carat", "weight"],
-        "Color": ["color", "colour"],
-        "Clarity": ["clarity", "purity"],
+        "Date": [
+            "date", "sale date", "sales date", "invoice date", "bill date",
+            "inv date", "inward date", "stock date", "tran date", "vch date"
+        ],
+        "Age": ["age", "stock age", "days", "aging"],
+        "Stone No": [
+            "stone no", "stone_no", "stoneno", "stone id", "stoneid",
+            "packet no", "packet", "lot no", "lot", "stock id", "id",
+            "barcode", "cert no", "report no", "item", "sku"
+        ],
+        "Shape": ["shape", "cut"],
+        "Cts": ["cts", "sales.cts", "stock.cts", "carats", "carat", "weight", "wt"],
+        "Color": ["color", "colour", "col"],
+        "Clarity": ["clarity", "purity", "clar"],
         "Cost Amt$": [
             "cost amt$", "sale.cost amt$", "stock.cost amt$",
-            "cost amt", "cost amount", "cost amount $", "amount"
+            "cost amt", "cost amount", "cost amount $", "cost$", "cost",
+            "total cost", "sale amt$", "sale amt", "sales amt$", "sales amt",
+            "sale amount", "sales amount", "amount$", "amount", "net amt",
+            "net amount", "value", "total$", "total"
         ],
-        "Handler": ["handler", "category", "dept", "group"],
-        "Pcs": ["pcs", "sale.pcs", "stock.pcs", "pieces", "qty"],
+        "Handler": ["handler", "category", "dept", "group", "party", "customer"],
+        "Pcs": ["pcs", "sale.pcs", "stock.pcs", "pieces", "qty", "quantity"],
     }
 
     lower_map = {c.lower(): c for c in df.columns}
@@ -228,43 +257,68 @@ def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
             selected[target] = 1 if target == "Pcs" else (0 if target in ("Age", "Cts", "Cost Amt$") else "")
 
     out = pd.DataFrame(selected)
-    out = out[out["Stone No"].notna() & (out["Stone No"].astype(str).str.strip() != "")]
-
-    out["Date"] = out["Date"].apply(excel_serial_to_date)
-    out["Age"] = pd.to_numeric(out["Age"], errors="coerce").fillna(0).astype(int)
-    out["Stone No"] = out["Stone No"].astype(str).str.strip()
-    out["Shape"] = out["Shape"].astype(str).str.strip()
-    out["Cts"] = pd.to_numeric(out["Cts"], errors="coerce").fillna(0.0).round(4)
-    out["Color"] = out["Color"].astype(str).str.strip()
-    out["Clarity"] = out["Clarity"].astype(str).str.strip()
-    out["Cost Amt$"] = pd.to_numeric(out["Cost Amt$"], errors="coerce").fillna(0.0).round(2)
+    out["Date"] = out["Date"].apply(parse_smart_date)
+    out["Age"] = clean_numeric_series(out["Age"]).fillna(0).astype(int)
+    out["Stone No"] = out["Stone No"].fillna("").astype(str).str.strip()
+    out["Shape"] = out["Shape"].fillna("").astype(str).str.strip()
+    out["Cts"] = clean_numeric_series(out["Cts"]).fillna(0.0).round(4)
+    out["Color"] = out["Color"].fillna("").astype(str).str.strip()
+    out["Clarity"] = out["Clarity"].fillna("").astype(str).str.strip()
+    out["Cost Amt$"] = clean_numeric_series(out["Cost Amt$"]).fillna(0.0).round(2)
     out["Handler"] = out["Handler"].fillna("").astype(str).str.strip()
-    out["Pcs"] = pd.to_numeric(out["Pcs"], errors="coerce").fillna(1).astype(int)
-    return out.reset_index(drop=True)
+    out["Pcs"] = clean_numeric_series(out["Pcs"]).fillna(1).astype(int)
+
+    # Keep any row with valid data (do NOT drop rows if Stone No is blank)
+    valid_mask = (
+        (out["Stone No"] != "")
+        | (out["Cts"] > 0)
+        | (out["Cost Amt$"] > 0)
+        | (out["Shape"] != "")
+    )
+    out = out[valid_mask].reset_index(drop=True)
+    return out
 
 
-def fast_read_xlsx_sheet(file_bytes: bytes, target_sheet_name: str) -> pd.DataFrame:
-    """Fast XML streaming reader for large Excel sheets (handles 180k+ rows in seconds)."""
+def fast_read_xlsx_sheet(file_bytes: bytes, target_sheet_name: str = "") -> pd.DataFrame:
+    """Fast XML streaming reader with proper .rels resolution and all-column support."""
     with zipfile.ZipFile(io.BytesIO(file_bytes), "r") as z:
-        ns = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        ns_main = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        ns_rel = {"rel": "http://schemas.openxmlformats.org/package/2006/relationships"}
+        r_ns = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+
+        rid_to_path = {}
+        if "xl/_rels/workbook.xml.rels" in z.namelist():
+            rels_xml = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+            for r in rels_xml.findall(".//rel:Relationship", ns_rel):
+                target = r.attrib.get("Target", "")
+                if not target.startswith("xl/"):
+                    target = "xl/" + target.lstrip("/")
+                rid_to_path[r.attrib.get("Id")] = target
+
         wb_xml = ET.fromstring(z.read("xl/workbook.xml"))
-        sheet_idx = None
-        for idx, s in enumerate(wb_xml.findall(".//main:sheet", ns), 1):
-            if s.attrib.get("name", "").strip().lower() == target_sheet_name.strip().lower():
-                sheet_idx = idx
-                break
-        if sheet_idx is None:
-            sheet_idx = 1
+        sheet_path = None
+        sheets_list = wb_xml.findall(".//main:sheet", ns_main)
+        if target_sheet_name:
+            for idx, s in enumerate(sheets_list, 1):
+                if s.attrib.get("name", "").strip().lower() == target_sheet_name.strip().lower():
+                    rid = s.attrib.get(r_ns)
+                    sheet_path = rid_to_path.get(rid, f"xl/worksheets/sheet{idx}.xml")
+                    break
+        if sheet_path is None and sheets_list:
+            rid = sheets_list[0].attrib.get(r_ns)
+            sheet_path = rid_to_path.get(rid, "xl/worksheets/sheet1.xml")
+        if not sheet_path or sheet_path not in z.namelist():
+            return pd.DataFrame(columns=RAW_COLS)
 
         shared_strings = []
         if "xl/sharedStrings.xml" in z.namelist():
             ss_xml = ET.fromstring(z.read("xl/sharedStrings.xml"))
-            for si in ss_xml.findall("main:si", ns):
-                shared_strings.append("".join(t.text or "" for t in si.findall(".//main:t", ns)))
+            for si in ss_xml.findall("main:si", ns_main):
+                shared_strings.append("".join(t.text or "" for t in si.findall(".//main:t", ns_main)))
 
         rows_data = []
         headers = []
-        with z.open(f"xl/worksheets/sheet{sheet_idx}.xml") as f:
+        with z.open(sheet_path) as f:
             for _, elem in ET.iterparse(f, events=("end",)):
                 if elem.tag.endswith("}row"):
                     rnum = int(elem.attrib.get("r", 0))
@@ -275,20 +329,22 @@ def fast_read_xlsx_sheet(file_bytes: bytes, target_sheet_name: str) -> pd.DataFr
                         col_idx = 0
                         for ch in col_letters:
                             col_idx = col_idx * 26 + (ord(ch.upper()) - 64)
-                        if col_idx > 10:
-                            continue
                         t = c.attrib.get("t", "")
-                        v_el = c.find("main:v", ns)
-                        v_txt = v_el.text if v_el is not None else None
-                        if t == "s" and v_txt is not None:
-                            val = shared_strings[int(v_txt)]
+                        if t == "inlineStr":
+                            val = "".join(tn.text or "" for tn in c.findall(".//main:t", ns_main))
                         else:
-                            val = v_txt
+                            v_el = c.find("main:v", ns_main)
+                            v_txt = v_el.text if v_el is not None else None
+                            if t == "s" and v_txt is not None:
+                                val = shared_strings[int(v_txt)]
+                            else:
+                                val = v_txt
                         row_vals[col_idx] = val
                     if rnum == 1:
-                        headers = [row_vals.get(i, f"Col{i}") for i in range(1, 11)]
-                    elif row_vals:
-                        rows_data.append([row_vals.get(i, None) for i in range(1, 11)])
+                        max_h = max(row_vals.keys()) if row_vals else 0
+                        headers = [row_vals.get(i, f"Col{i}") for i in range(1, max_h + 1)]
+                    elif row_vals and headers:
+                        rows_data.append([row_vals.get(i, None) for i in range(1, len(headers) + 1)])
                     elem.clear()
 
         if not headers:
@@ -869,9 +925,12 @@ if master_file or new_sales_file or new_stock_file:
 
             combined_sales = pd.concat([existing_sales, added_sales], ignore_index=True)
             if dedup_sales and not combined_sales.empty:
-                combined_sales = combined_sales.drop_duplicates(
+                has_stone = combined_sales["Stone No"].astype(str).str.strip() != ""
+                with_stone = combined_sales[has_stone].drop_duplicates(
                     subset=["Stone No", "Date"], keep="last"
-                ).reset_index(drop=True)
+                )
+                without_stone = combined_sales[~has_stone]
+                combined_sales = pd.concat([with_stone, without_stone], ignore_index=True)
 
             if new_stock_file is not None:
                 final_stock = load_uploaded_file_cached(
@@ -883,6 +942,19 @@ if master_file or new_sales_file or new_stock_file:
                 )
             else:
                 final_stock = pd.DataFrame(columns=RAW_COLS)
+
+        # Data Verification Strip
+        valid_sales_dates = combined_sales["Date"].dropna() if not combined_sales.empty else pd.Series(dtype="object")
+        if len(valid_sales_dates) > 0:
+            min_sale_dt = min(valid_sales_dates)
+            latest_sale_dt = max(valid_sales_dates)
+            st.caption(
+                f"Loaded Sales: **{len(combined_sales):,} rows** (`{min_sale_dt.strftime('%d-%b-%Y')}` to `{latest_sale_dt.strftime('%d-%b-%Y')}`) | "
+                f"Loaded Stock: **{len(final_stock):,} rows**"
+            )
+        else:
+            latest_sale_dt = date.today()
+            st.warning("No valid Sales dates detected in uploaded files. Check that your Sales sheet has a 'Date' and 'Cost Amt$' column.")
 
         # -------------------------------------------------
         # DYNAMIC CONTROL BAR (MIRRORS EXCEL ROW 4: H4, L4, P4, R4)
@@ -906,8 +978,6 @@ if master_file or new_sales_file or new_stock_file:
             )
 
         with c_ref:
-            valid_sales_dates = combined_sales["Date"].dropna() if not combined_sales.empty else pd.Series(dtype="object")
-            latest_sale_dt = max(valid_sales_dates) if len(valid_sales_dates) > 0 else date.today()
             ref_mode = st.selectbox(
                 "Cutoff Reference Date (R4)",
                 [
@@ -955,7 +1025,7 @@ if master_file or new_sales_file or new_stock_file:
         tot_stock_pcs = int(final_stock["Pcs"].sum()) if not final_stock.empty else 0
         avg_age = round(final_stock["Age"].mean(), 1) if not final_stock.empty else 0
 
-        if not combined_sales.empty:
+        if not combined_sales.empty and len(valid_sales_dates) > 0:
             win_sales = combined_sales[
                 combined_sales["Date"].notna() & (combined_sales["Date"] > cutoff_dt)
             ]
