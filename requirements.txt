@@ -6,3 +6,4 @@ openpyxl
 requests
 xlsxwriter
 fpdf
+xlrd
