@@ -44,6 +44,33 @@ st.markdown(
         padding: 14px 18px;
         margin-bottom: 14px;
     }
+    /* Highlight Selected (Primary) Day Button */
+    div[data-testid="stHorizontalBlock"] button[kind="primary"] {
+        background-color: #1f6feb !important;
+        color: #ffffff !important;
+        border: 2px solid #79c0ff !important;
+        font-weight: 700 !important;
+        box-shadow: 0 0 8px rgba(88, 166, 255, 0.45) !important;
+    }
+    /* Inactive (Secondary) Day Button */
+    div[data-testid="stHorizontalBlock"] button[kind="secondary"] {
+        background-color: #21262d !important;
+        color: #9ea7b3 !important;
+        border: 1px solid #30363d !important;
+    }
+    div[data-testid="stHorizontalBlock"] button[kind="secondary"]:hover {
+        border-color: #58a6ff !important;
+        color: #ffffff !important;
+    }
+    .active-days-badge {
+        display: inline-block;
+        background-color: #1f6feb;
+        color: #ffffff;
+        font-weight: 700;
+        padding: 4px 12px;
+        border-radius: 16px;
+        font-size: 0.88rem;
+    }
     .stDownloadButton > button {
         background-color: #c00000 !important;
         color: #ffffff !important;
@@ -293,7 +320,7 @@ def load_uploaded_file_cached(file_name: str, raw_bytes: bytes, preferred_sheet:
 
 
 # ---------------------------------------------------------
-# PREVIEW HELPER (COMPUTES MERGED-HEADER DASHBOARD IN STREAMLIT)
+# PREVIEW HELPER
 # ---------------------------------------------------------
 def map_groups_for_preview(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
@@ -335,7 +362,6 @@ def style_inventory_days(val):
 
 
 def apply_cell_style(styler, func, subset=None):
-    """Compatible with both Pandas >= 2.1 (Styler.map) and older Pandas (Styler.applymap)."""
     if hasattr(styler, "map"):
         return styler.map(func, subset=subset) if subset is not None else styler.map(func)
     legacy_fn = getattr(styler, "applymap")
@@ -352,34 +378,28 @@ def build_forecasting_workbook(
     default_size: str = "1.00 UP",
     last_days: int = 60,
     ref_date: date = None,
-    use_live_today: bool = True,
+    use_live_today: bool = False,
 ) -> bytes:
     output = io.BytesIO()
     wb = xlsxwriter.Workbook(output, {"in_memory": True})
 
-    # 1. Create 4 Sheets in Exact Order
     ws_sales = wb.add_worksheet("sales ")
     ws_list = wb.add_worksheet("List")
     ws_stock = wb.add_worksheet("Stock")
     ws_dash = wb.add_worksheet("Avg. Inventory Days")
 
-    # Hide 'List' sheet & style 'Avg. Inventory Days' tab
     ws_list.hide()
     ws_dash.set_tab_color("#C00000")
     ws_dash.hide_gridlines(2)
     ws_dash.freeze_panes("C1")
     ws_dash.activate()
 
-    # Common Formats
     date_fmt = wb.add_format({"num_format": "mm/dd/yyyy", "font_name": "Calibri", "font_size": 11})
     int_fmt = wb.add_format({"num_format": "#,##0", "font_name": "Calibri", "font_size": 11})
     dec_fmt = wb.add_format({"num_format": "0.00", "font_name": "Calibri", "font_size": 11})
     amt_fmt = wb.add_format({"num_format": "#,##0.00", "font_name": "Calibri", "font_size": 11})
     txt_fmt = wb.add_format({"font_name": "Calibri", "font_size": 11})
 
-    # -----------------------------------------------------
-    # SHEET 2: 'List' (Master Lookup Tables)
-    # -----------------------------------------------------
     list_row_odd = wb.add_format({"font_name": "Calibri", "font_size": 11, "bg_color": "#FFFFFF", "border": 1})
     list_cts_odd = wb.add_format({"font_name": "Calibri", "font_size": 11, "num_format": "0.00", "bg_color": "#FFFFFF", "border": 1})
 
@@ -413,10 +433,6 @@ def build_forecasting_workbook(
         ],
     })
 
-    # -----------------------------------------------------
-    # HELPER TO WRITE DATA TABLES ('sales ' & 'Stock')
-    # Only Size, Size Group, Color Group, Clarity Group use formulas!
-    # -----------------------------------------------------
     def write_transaction_sheet(ws, df: pd.DataFrame, table_name: str, is_sales: bool):
         widths = [11.5, 9.0, 16.5, 11.0, 11.5, 9.5, 10.0, 17.5, 22.5, 11.0, 10.5, 13.5, 14.5, 15.0]
         for idx, w in enumerate(widths):
@@ -494,9 +510,7 @@ def build_forecasting_workbook(
     write_transaction_sheet(ws_sales, sales_df, "Table1", is_sales=True)
     write_transaction_sheet(ws_stock, stock_df, "Table3", is_sales=False)
 
-    # -----------------------------------------------------
-    # SHEET 4: 'Avg. Inventory Days' (EXACT DASHBOARD)
-    # -----------------------------------------------------
+    # Dashboard Sheet
     ws_dash.set_column("A:A", 1.8)
     ws_dash.set_column("B:B", 13.0)
     for idx in range(2, 30):
@@ -651,7 +665,6 @@ def build_forecasting_workbook(
         "left": 1, "right": 2, "top": 2, "bottom": 2
     })
 
-    # Row 4 Controls (Shape, Size, Dynamic Last N Days Sale)
     ws_dash.write("G4", "Shape", fmt_ctrl_lbl)
     ws_dash.merge_range("H4:I4", default_shape, fmt_ctrl_val)
     ws_dash.data_validation("H4:I4", {"validate": "list", "source": "=List!$E$2:$E$15"})
@@ -662,7 +675,6 @@ def build_forecasting_workbook(
 
     ws_dash.write("O4", "Last", fmt_ctrl_lbl)
     ws_dash.write_number("P4", int(last_days), fmt_ctrl_val)
-    # Dropdown presets on P4 + allows typing ANY custom number of days directly in Excel
     ws_dash.data_validation("P4", {
         "validate": "list",
         "source": ["15", "30", "45", "60", "90", "120", "180", "365"],
@@ -677,10 +689,8 @@ def build_forecasting_workbook(
     else:
         ws_dash.write_formula("R4", f"=DATE({ref_date.year},{ref_date.month},{ref_date.day})-P4", fmt_cutoff_date)
 
-    # Row 7 Dynamic Banner (updates automatically whenever P4 changes)
     ws_dash.merge_range("C7:AG7", '="Inventory Forecasting (based on last "&P4&" days Sales)"', fmt_banner)
 
-    # Row 8 & Row 9 Matrix Headers
     ws_dash.merge_range("B8:B9", "Color", fmt_color_hdr)
     for idx, clar in enumerate(DASH_CLARITIES):
         start_c = 2 + idx * 4
@@ -696,7 +706,6 @@ def build_forecasting_workbook(
     ws_dash.write("AF9", "Inventory Age", fmt_subhdr_mid)
     ws_dash.write("AG9", "Cost Amount $", fmt_subhdr_right)
 
-    # Rows 10 to 22 (Color x Clarity Data)
     for r_i, color_val in enumerate(DASH_COLORS):
         excel_r = 10 + r_i
         py_r = excel_r - 1
@@ -731,7 +740,6 @@ def build_forecasting_workbook(
         ws_dash.write_formula(py_r, 31, f'=IFERROR(AVERAGE({",".join(age_refs)}),"")', fmt_rtot_age)
         ws_dash.write_formula(py_r, 32, f"=SUM({','.join(cost_refs)})", fmt_rtot_cost)
 
-    # Row 23 (Bottom Totals)
     ws_dash.write(22, 1, "Total", fmt_btot_lbl)
     for idx in range(len(DASH_CLARITIES)):
         start_c = 2 + idx * 4
@@ -760,9 +768,6 @@ def build_forecasting_workbook(
         ws_dash.conditional_format(rng, {"type": "formula", "criteria": f"={c_days}10>90", "format": cf_red})
         ws_dash.conditional_format(rng, {"type": "formula", "criteria": f"={c_days}10<=90", "format": cf_green})
 
-    # -----------------------------------------------------
-    # GROUP SUMMARY MATRIX (ROWS 25 TO 31)
-    # -----------------------------------------------------
     fmt_grp_size = wb.add_format({
         "font_name": "Century Gothic", "font_size": 11, "bold": True,
         "bg_color": "#FFFF00", "align": "center", "valign": "vcenter",
@@ -820,7 +825,7 @@ def build_forecasting_workbook(
 # STREAMLIT UI
 # ---------------------------------------------------------
 st.title("💎 Inventory Forecasting & Stock Age Generator")
-st.caption("Appends new Sales rows, replaces Stock snapshot, and generates the exact 4-sheet Excel report with dynamic Sale Days.")
+st.caption("Appends new Sales rows, replaces Stock snapshot, and predicts how many days current stock will last based on dynamic Sale Days.")
 
 with st.sidebar:
     st.header("Export & Deduplication Options")
@@ -906,8 +911,8 @@ if master_file or new_sales_file or new_stock_file:
             ref_mode = st.selectbox(
                 "Cutoff Reference Date (R4)",
                 [
-                    "Today (Live =TODAY()-P4)",
                     f"Latest Sales Date ({latest_sale_dt.strftime('%d-%b-%Y')})",
+                    "Today (Live =TODAY()-P4)",
                     "Custom Date",
                 ],
                 index=0,
@@ -922,40 +927,64 @@ if master_file or new_sales_file or new_stock_file:
                 active_ref_date = date.today()
                 use_live_today = True
 
-        # Quick Preset Pills for Instant Dynamic Days Switching
-        p_cols = st.columns([1.2, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 3.0])
+        # Quick Preset Pills with Clear Active Highlight (type="primary")
+        preset_list = [15, 30, 45, 60, 90, 180, 365]
+        active_days_int = int(st.session_state["last_days_input"])
+        p_cols = st.columns([1.15, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 3.1])
         p_cols[0].markdown("**Quick Sale Days:**")
-        for idx_p, preset_d in enumerate([15, 30, 45, 60, 90, 180, 365], start=1):
+        for idx_p, preset_d in enumerate(preset_list, start=1):
+            is_selected = (active_days_int == preset_d)
             p_cols[idx_p].button(
-                f"{preset_d}d",
+                f"✓ {preset_d}d" if is_selected else f"{preset_d}d",
                 key=f"preset_{preset_d}",
+                type="primary" if is_selected else "secondary",
                 on_click=set_preset_days,
                 args=(preset_d,),
                 use_container_width=True,
             )
-        cutoff_dt = active_ref_date - pd.Timedelta(days=int(last_days))
-        p_cols[8].markdown(f"**Cutoff Date (`R4`):** `{cutoff_dt.strftime('%d-%b-%Y')}`")
+        cutoff_dt = active_ref_date - pd.Timedelta(days=active_days_int)
+        badge_txt = f"Selected: {active_days_int} Days" if active_days_int in preset_list else f"Custom: {active_days_int} Days"
+        p_cols[8].markdown(
+            f'<span class="active-days-badge">{badge_txt}</span> &nbsp; **Cutoff (`R4`):** `{cutoff_dt.strftime("%d-%b-%Y")}`',
+            unsafe_allow_html=True,
+        )
         st.markdown("</div>", unsafe_allow_html=True)
 
-        # KPI Cards
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Existing Sales Rows", f"{len(existing_sales):,}")
-        m2.metric(
-            "Total Sales Rows (After Append)",
-            f"{len(combined_sales):,}",
-            delta=f"+{len(combined_sales) - len(existing_sales):,}",
-        )
-        m3.metric("Active Stock Pcs (Replaced)", f"{int(final_stock['Pcs'].sum()) if not final_stock.empty else 0:,}")
+        # Overall Stock Run-Out Prediction Calculation
+        tot_stock_cost = float(final_stock["Cost Amt$"].sum()) if not final_stock.empty else 0.0
+        tot_stock_pcs = int(final_stock["Pcs"].sum()) if not final_stock.empty else 0
         avg_age = round(final_stock["Age"].mean(), 1) if not final_stock.empty else 0
-        m4.metric("Avg. Stock Age (Days)", f"{avg_age}")
 
-        # Generate Excel Deliverable with Dynamic P4 & R4
+        if not combined_sales.empty:
+            win_sales = combined_sales[
+                combined_sales["Date"].notna() & (combined_sales["Date"] > cutoff_dt)
+            ]
+            win_sales_cost = float(win_sales["Cost Amt$"].sum())
+        else:
+            win_sales_cost = 0.0
+
+        daily_sales_rate = win_sales_cost / float(active_days_int) if active_days_int > 0 else 0.0
+        overall_pred_days = int(-(-tot_stock_cost // daily_sales_rate)) if daily_sales_rate > 0 else None
+
+        # KPI Cards
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Active Stock Pcs", f"{tot_stock_pcs:,}", delta=f"${tot_stock_cost:,.0f}")
+        m2.metric("Avg. Stock Age (Days)", f"{avg_age}")
+        m3.metric(f"Last {active_days_int}d Sale ($)", f"${win_sales_cost:,.0f}", delta=f"${daily_sales_rate:,.0f}/day")
+        m4.metric(
+            "Predicted Stock Run-Out",
+            f"{overall_pred_days:,} Days" if overall_pred_days is not None else "No Sale",
+            delta=f"Till {(active_ref_date + pd.Timedelta(days=overall_pred_days)).strftime('%d-%b-%Y')}" if overall_pred_days else None,
+        )
+        m5.metric("Total Sales Rows", f"{len(combined_sales):,}", delta=f"+{len(combined_sales) - len(existing_sales):,}")
+
+        # Generate Excel Deliverable
         excel_bytes = build_forecasting_workbook(
             sales_df=combined_sales,
             stock_df=final_stock,
             default_shape=default_shape,
             default_size=default_size,
-            last_days=int(last_days),
+            last_days=active_days_int,
             ref_date=active_ref_date,
             use_live_today=use_live_today,
         )
@@ -968,8 +997,8 @@ if master_file or new_sales_file or new_stock_file:
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
 
-        # Live Matrix Preview in Streamlit (WITH MERGED CLARITY HEADERS)
-        st.subheader(f"Inventory Forecasting (based on last {int(last_days)} days Sales) — {default_shape} | {default_size}")
+        # Live Matrix Preview in Streamlit
+        st.subheader(f"Inventory Forecasting (based on last {active_days_int} days Sales) — {default_shape} | {default_size}")
         if not final_stock.empty:
             st_mapped = map_groups_for_preview(final_stock)
             sl_mapped = map_groups_for_preview(combined_sales) if not combined_sales.empty else pd.DataFrame()
@@ -1021,7 +1050,7 @@ if master_file or new_sales_file or new_stock_file:
                         if sl_cost <= 0:
                             inv_days = "No Sale"
                         else:
-                            daily_rate = sl_cost / float(last_days)
+                            daily_rate = sl_cost / float(active_days_int)
                             inv_days = int(-(-cost // daily_rate))
 
                     row_vals.extend([pcs, "" if age is None else age, round(cost, 2), inv_days])
@@ -1036,7 +1065,6 @@ if master_file or new_sales_file or new_stock_file:
                 row_vals.extend([tot_pcs, tot_age, tot_cost])
                 matrix_rows.append(row_vals)
 
-            # Bottom Total Row
             tot_row = []
             for idx in range(len(DASH_CLARITIES)):
                 base = idx * 4
@@ -1063,42 +1091,78 @@ if master_file or new_sales_file or new_stock_file:
             styled_preview = apply_cell_style(df_preview.style, style_inventory_days, subset=days_subset)
             st.dataframe(styled_preview, use_container_width=True)
 
-            # Group Summary Matrix Preview
-            active_size_grp = dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
-            st.subheader(f"Inventory Days by Group — {active_size_grp} (Last {int(last_days)} Days Sale)")
-            grp_rows = []
-            for g_col in GROUP_COLORS:
-                g_row = {"Color Group": g_col}
-                g_col_match = "LMN & Down" if g_col == "LMN & DOWN" else g_col
-                for g_clar in GROUP_CLARITIES:
-                    sub_st_g = st_mapped[
-                        (st_mapped["Shape"] == default_shape)
-                        & (st_mapped["Size Group"] == active_size_grp)
-                        & (st_mapped["Color Group"] == g_col_match)
-                        & (st_mapped["Clarity Group"] == g_clar)
-                    ]
-                    g_cost = float(sub_st_g["Cost Amt$"].sum())
-                    if g_cost <= 0 or sl_mapped.empty:
-                        g_row[g_clar] = ""
+            # Group Summary Matrix + Shape-Wise Stock Run-Out Forecast Side-by-Side
+            g_col1, g_col2 = st.columns([1.05, 1.35])
+
+            with g_col1:
+                active_size_grp = dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
+                st.subheader(f"Inventory Days by Group — {active_size_grp}")
+                grp_rows = []
+                for g_col in GROUP_COLORS:
+                    g_row = {"Color Group": g_col}
+                    g_col_match = "LMN & Down" if g_col == "LMN & DOWN" else g_col
+                    for g_clar in GROUP_CLARITIES:
+                        sub_st_g = st_mapped[
+                            (st_mapped["Shape"] == default_shape)
+                            & (st_mapped["Size Group"] == active_size_grp)
+                            & (st_mapped["Color Group"] == g_col_match)
+                            & (st_mapped["Clarity Group"] == g_clar)
+                        ]
+                        g_cost = float(sub_st_g["Cost Amt$"].sum())
+                        if g_cost <= 0 or sl_mapped.empty:
+                            g_row[g_clar] = ""
+                        else:
+                            sub_sl_g = sl_mapped[
+                                (sl_mapped["Shape"] == default_shape)
+                                & (sl_mapped["Size Group"] == active_size_grp)
+                                & (sl_mapped["Color Group"] == g_col_match)
+                                & (sl_mapped["Clarity Group"] == g_clar)
+                                & (sl_mapped["Date"].notna())
+                                & (sl_mapped["Date"] > cutoff_dt)
+                            ]
+                            g_sl_cost = float(sub_sl_g["Cost Amt$"].sum())
+                            if g_sl_cost <= 0:
+                                g_row[g_clar] = ""
+                            else:
+                                g_row[g_clar] = int(-(-g_cost // (g_sl_cost / float(active_days_int))))
+                    grp_rows.append(g_row)
+
+                df_grp_preview = pd.DataFrame(grp_rows).set_index("Color Group")
+                styled_grp = apply_cell_style(df_grp_preview.style, style_inventory_days)
+                st.dataframe(styled_grp, use_container_width=True)
+
+            with g_col2:
+                st.subheader(f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)")
+                shp_rows = []
+                for shp in SHAPE_LIST:
+                    s_st = st_mapped[st_mapped["Shape"] == shp]
+                    s_pcs = int(s_st["Pcs"].sum())
+                    s_cost = float(s_st["Cost Amt$"].sum())
+                    if s_pcs == 0 and s_cost == 0:
+                        continue
+                    if sl_mapped.empty:
+                        s_sl_cost = 0.0
                     else:
-                        sub_sl_g = sl_mapped[
-                            (sl_mapped["Shape"] == default_shape)
-                            & (sl_mapped["Size Group"] == active_size_grp)
-                            & (sl_mapped["Color Group"] == g_col_match)
-                            & (sl_mapped["Clarity Group"] == g_clar)
+                        s_sl = sl_mapped[
+                            (sl_mapped["Shape"] == shp)
                             & (sl_mapped["Date"].notna())
                             & (sl_mapped["Date"] > cutoff_dt)
                         ]
-                        g_sl_cost = float(sub_sl_g["Cost Amt$"].sum())
-                        if g_sl_cost <= 0:
-                            g_row[g_clar] = ""
-                        else:
-                            g_row[g_clar] = int(-(-g_cost // (g_sl_cost / float(last_days))))
-                grp_rows.append(g_row)
-
-            df_grp_preview = pd.DataFrame(grp_rows).set_index("Color Group")
-            styled_grp = apply_cell_style(df_grp_preview.style, style_inventory_days)
-            st.dataframe(styled_grp, use_container_width=True)
+                        s_sl_cost = float(s_sl["Cost Amt$"].sum())
+                    s_daily = s_sl_cost / float(active_days_int) if active_days_int > 0 else 0.0
+                    s_days = int(-(-s_cost // s_daily)) if s_daily > 0 else "No Sale"
+                    shp_rows.append({
+                        "Shape": shp,
+                        "Stock Pcs": s_pcs,
+                        "Stock Cost ($)": round(s_cost, 2),
+                        f"{active_days_int}d Sale ($)": round(s_sl_cost, 2),
+                        "Daily Sale ($/d)": round(s_daily, 2),
+                        "Inventory Days": s_days,
+                    })
+                df_shp = pd.DataFrame(shp_rows)
+                if not df_shp.empty:
+                    styled_shp = apply_cell_style(df_shp.style, style_inventory_days, subset=["Inventory Days"])
+                    st.dataframe(styled_shp, use_container_width=True, hide_index=True)
 
     except Exception as e:
         st.error(f"Error processing files: {e}")
