@@ -1,0 +1,920 @@
+import io
+import zipfile
+import xml.etree.ElementTree as ET
+from datetime import datetime, date
+import pandas as pd
+import streamlit as st
+import xlsxwriter
+
+# ---------------------------------------------------------
+# PAGE CONFIG & DARK-MODE STYLING
+# ---------------------------------------------------------
+st.set_page_config(
+    page_title="Inventory Forecasting & Stock Age Builder",
+    page_icon="💎",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background-color: #0e1117;
+        color: #e6edf3;
+    }
+    section[data-testid="stSidebar"] {
+        background-color: #161b22;
+        border-right: 1px solid #30363d;
+    }
+    div[data-testid="stMetric"] {
+        background-color: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        padding: 14px 18px;
+    }
+    div[data-testid="stMetricValue"] {
+        color: #58a6ff;
+        font-weight: 700;
+    }
+    .stDownloadButton > button {
+        background-color: #c00000 !important;
+        color: #ffffff !important;
+        font-weight: 700 !important;
+        border: none !important;
+        border-radius: 8px !important;
+        padding: 0.65rem 1.25rem !important;
+    }
+    .stDownloadButton > button:hover {
+        background-color: #9e0000 !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# ---------------------------------------------------------
+# MASTER LOOKUP DATA (EXACT REPLICA OF HIDDEN 'List' SHEET)
+# ---------------------------------------------------------
+SIZE_TABLE_DATA = [
+    (0.15, "0.15 UP", "0.15 - 0.29"),
+    (0.18, "0.18 UP", "0.15 - 0.29"),
+    (0.23, "0.23 UP", "0.15 - 0.29"),
+    (0.30, "0.30 UP", "0.30 - 0.49"),
+    (0.35, "0.35 UP", "0.30 - 0.49"),
+    (0.40, "0.40 UP", "0.30 - 0.49"),
+    (0.45, "0.45 UP", "0.30 - 0.49"),
+    (0.50, "0.50 UP", "0.50 - 0.69"),
+    (0.55, "0.55 UP", "0.50 - 0.69"),
+    (0.60, "0.60 UP", "0.50 - 0.69"),
+    (0.65, "0.65 UP", "0.50 - 0.69"),
+    (0.70, "0.70 UP", "0.70 - 0.99"),
+    (0.75, "0.75 UP", "0.70 - 0.99"),
+    (0.80, "0.80 UP", "0.70 - 0.99"),
+    (0.85, "0.85 UP", "0.70 - 0.99"),
+    (0.90, "0.90 UP", "0.70 - 0.99"),
+    (1.00, "1.00 UP", "1.00 - 1.19"),
+    (1.20, "1.20 UP", "1.20 - 1.49"),
+    (1.50, "1.50 UP", "1.50 - 1.99"),
+    (2.00, "2.00 UP", "2.00 - 2.99"),
+    (2.50, "2.50 UP", "2.00 - 2.99"),
+    (3.00, "3.00 UP", "3.00 - 3.99"),
+    (3.50, "3.50 UP", "3.00 - 3.99"),
+    (4.00, "4.00 UP", "4.00 - 4.99"),
+    (5.00, "5.00 UP", "5.00 - 5.99"),
+    (6.00, "6.00 UP", "6.00 - 6.99"),
+    (7.00, "7.00 UP", "7.00 - 7.99"),
+    (8.00, "8.00 UP", "8.00 - 8.99"),
+    (9.00, "9.00 UP", "9.00 - 9.99"),
+    (10.00, "10.00 UP", "10.00 & Up"),
+]
+
+SHAPE_LIST = [
+    "RBC", "Cushion", "Marquise", "Pear", "Princess", "Heart", "Oval",
+    "Emerald", "Radiant", "SqEmerald", "FS", "KITE", "Bullet", "Old Miner",
+]
+
+COLOR_MAP_DATA = [
+    ("D", "DEF"), ("E", "DEF"), ("F", "DEF"),
+    ("G", "GH"), ("H", "GH"),
+    ("I", "IJK"), ("J", "IJK"), ("K", "IJK"),
+    ("L", "LMN & Down"), ("M", "LMN & Down"), ("N", "LMN & Down"),
+    ("O", "LMN & Down"), ("P", "LMN & Down"), ("Q", "LMN & Down"),
+    ("R", "LMN & Down"), ("S", "LMN & Down"), ("T", "LMN & Down"),
+    ("U", "LMN & Down"), ("V", "LMN & Down"), ("W", "LMN & Down"),
+    ("X", "LMN & Down"), ("Y", "LMN & Down"), ("Z", "LMN & Down"),
+    ("Fancy Color", "Fancy Color"),
+]
+
+CLARITY_MAP_DATA = [
+    ("FL", "IF"),
+    ("IF", "IF"),
+    ("VVS1", "VVS"),
+    ("VVS2", "VVS"),
+    ("VS1", "VS"),
+    ("VS2", "VS"),
+    ("SI1", "SI"),
+    ("SI2", "SI"),
+    ("I1", "I"),
+    ("I2", "I"),
+    ("I3", "I"),
+]
+
+DASH_COLORS = ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "Y", "Fancy Color"]
+DASH_CLARITIES = ["IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2"]
+GROUP_COLORS = ["DEF", "GH", "IJK", "LMN & DOWN", "Fancy Color"]
+GROUP_CLARITIES = ["IF", "VVS", "VS", "SI"]
+
+RAW_COLS = [
+    "Date", "Age", "Stone No", "Shape", "Cts",
+    "Color", "Clarity", "Cost Amt$", "Handler", "Pcs"
+]
+
+# ---------------------------------------------------------
+# FAST DATA LOADERS & NORMALIZERS
+# ---------------------------------------------------------
+def excel_serial_to_date(val):
+    if pd.isna(val) or val == "":
+        return None
+    if isinstance(val, (datetime, date, pd.Timestamp)):
+        return pd.to_datetime(val).date()
+    try:
+        num = float(val)
+        if 20000 <= num <= 80000:
+            return (pd.Timestamp("1899-12-30") + pd.to_timedelta(num, unit="D")).date()
+    except (ValueError, TypeError):
+        pass
+    parsed = pd.to_datetime(val, errors="coerce")
+    return parsed.date() if pd.notna(parsed) else None
+
+
+def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
+    """Standardizes incoming Sales or Stock dataframe into exact 10 raw columns (A:J)."""
+    df = df.copy()
+    df.columns = [str(c).strip() for c in df.columns]
+
+    col_aliases = {
+        "Date": ["date", "sale date", "sales date", "inward date", "stock date"],
+        "Age": ["age", "stock age", "days"],
+        "Stone No": ["stone no", "stone_no", "stoneno", "packet no", "lot no", "id"],
+        "Shape": ["shape"],
+        "Cts": ["cts", "sales.cts", "stock.cts", "carats", "carat", "weight"],
+        "Color": ["color", "colour"],
+        "Clarity": ["clarity", "purity"],
+        "Cost Amt$": [
+            "cost amt$", "sale.cost amt$", "stock.cost amt$",
+            "cost amt", "cost amount", "cost amount $", "amount"
+        ],
+        "Handler": ["handler", "category", "dept", "group"],
+        "Pcs": ["pcs", "sale.pcs", "stock.pcs", "pieces", "qty"],
+    }
+
+    lower_map = {c.lower(): c for c in df.columns}
+    selected = {}
+    for target, aliases in col_aliases.items():
+        found = None
+        for a in aliases:
+            if a in lower_map:
+                found = lower_map[a]
+                break
+        if found is not None:
+            selected[target] = df[found]
+        else:
+            selected[target] = 1 if target == "Pcs" else (0 if target in ("Age", "Cts", "Cost Amt$") else "")
+
+    out = pd.DataFrame(selected)
+    out = out[out["Stone No"].notna() & (out["Stone No"].astype(str).str.strip() != "")]
+
+    out["Date"] = out["Date"].apply(excel_serial_to_date)
+    out["Age"] = pd.to_numeric(out["Age"], errors="coerce").fillna(0).astype(int)
+    out["Stone No"] = out["Stone No"].astype(str).str.strip()
+    out["Shape"] = out["Shape"].astype(str).str.strip()
+    out["Cts"] = pd.to_numeric(out["Cts"], errors="coerce").fillna(0.0).round(4)
+    out["Color"] = out["Color"].astype(str).str.strip()
+    out["Clarity"] = out["Clarity"].astype(str).str.strip()
+    out["Cost Amt$"] = pd.to_numeric(out["Cost Amt$"], errors="coerce").fillna(0.0).round(2)
+    out["Handler"] = out["Handler"].fillna("").astype(str).str.strip()
+    out["Pcs"] = pd.to_numeric(out["Pcs"], errors="coerce").fillna(1).astype(int)
+    return out.reset_index(drop=True)
+
+
+def fast_read_xlsx_sheet(file_bytes: bytes, target_sheet_name: str) -> pd.DataFrame:
+    """Fast XML streaming reader for large Excel sheets (handles 180k+ rows in seconds)."""
+    with zipfile.ZipFile(io.BytesIO(file_bytes), "r") as z:
+        ns = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        wb_xml = ET.fromstring(z.read("xl/workbook.xml"))
+        sheet_idx = None
+        for idx, s in enumerate(wb_xml.findall(".//main:sheet", ns), 1):
+            if s.attrib.get("name", "").strip().lower() == target_sheet_name.strip().lower():
+                sheet_idx = idx
+                break
+        if sheet_idx is None:
+            sheet_idx = 1
+
+        shared_strings = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            ss_xml = ET.fromstring(z.read("xl/sharedStrings.xml"))
+            for si in ss_xml.findall("main:si", ns):
+                shared_strings.append("".join(t.text or "" for t in si.findall(".//main:t", ns)))
+
+        rows_data = []
+        headers = []
+        with z.open(f"xl/worksheets/sheet{sheet_idx}.xml") as f:
+            for _, elem in ET.iterparse(f, events=("end",)):
+                if elem.tag.endswith("}row"):
+                    rnum = int(elem.attrib.get("r", 0))
+                    row_vals = {}
+                    for c in elem:
+                        ref = c.attrib.get("r", "")
+                        col_letters = "".join(ch for ch in ref if ch.isalpha())
+                        col_idx = 0
+                        for ch in col_letters:
+                            col_idx = col_idx * 26 + (ord(ch.upper()) - 64)
+                        if col_idx > 10:
+                            continue
+                        t = c.attrib.get("t", "")
+                        v_el = c.find("main:v", ns)
+                        v_txt = v_el.text if v_el is not None else None
+                        if t == "s" and v_txt is not None:
+                            val = shared_strings[int(v_txt)]
+                        else:
+                            val = v_txt
+                        row_vals[col_idx] = val
+                    if rnum == 1:
+                        headers = [row_vals.get(i, f"Col{i}") for i in range(1, 11)]
+                    elif row_vals:
+                        rows_data.append([row_vals.get(i, None) for i in range(1, 11)])
+                    elem.clear()
+
+        if not headers:
+            return pd.DataFrame(columns=RAW_COLS)
+        df = pd.DataFrame(rows_data, columns=headers)
+        return normalize_raw_df(df)
+
+
+def load_uploaded_file(uploaded_file, preferred_sheet: str = None) -> pd.DataFrame:
+    name = uploaded_file.name.lower()
+    raw_bytes = uploaded_file.getvalue()
+    if name.endswith(".csv"):
+        df = pd.read_csv(io.BytesIO(raw_bytes))
+        return normalize_raw_df(df)
+    elif name.endswith(".xlsx"):
+        if preferred_sheet:
+            return fast_read_xlsx_sheet(raw_bytes, preferred_sheet)
+        return fast_read_xlsx_sheet(raw_bytes, "")
+    elif name.endswith(".xlsb"):
+        xls = pd.ExcelFile(io.BytesIO(raw_bytes), engine="pyxlsb")
+        sheet_to_use = xls.sheet_names[0]
+        if preferred_sheet:
+            for s in xls.sheet_names:
+                if s.strip().lower() == preferred_sheet.strip().lower():
+                    sheet_to_use = s
+                    break
+        df = pd.read_excel(xls, sheet_name=sheet_to_use)
+        return normalize_raw_df(df)
+    else:
+        raise ValueError("Unsupported file format. Please upload .xlsx, .xlsb, or .csv.")
+
+
+# ---------------------------------------------------------
+# PREVIEW HELPER (COMPUTES DASHBOARD IN STREAMLIT)
+# ---------------------------------------------------------
+def map_groups_for_preview(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty:
+        return df.copy()
+    out = df.copy()
+    cts_bins = [s[0] for s in SIZE_TABLE_DATA]
+    size_labels = [s[1] for s in SIZE_TABLE_DATA]
+    group_labels = [s[2] for s in SIZE_TABLE_DATA]
+
+    def lookup_size(c):
+        res_s, res_g = "0.15 UP", "0.15 - 0.29"
+        for b, sl, gl in zip(cts_bins, size_labels, group_labels):
+            if c >= b:
+                res_s, res_g = sl, gl
+            else:
+                break
+        return res_s, res_g
+
+    mapped = out["Cts"].apply(lookup_size)
+    out["Size"] = [m[0] for m in mapped]
+    out["Size Group"] = [m[1] for m in mapped]
+    c_dict = dict(COLOR_MAP_DATA)
+    cl_dict = dict(CLARITY_MAP_DATA)
+    out["Color Group"] = out["Color"].map(c_dict).fillna("Fancy Color")
+    out["Clarity Group"] = out["Clarity"].map(cl_dict).fillna("")
+    return out
+
+
+# ---------------------------------------------------------
+# EXACT EXCEL WORKBOOK GENERATOR ('DITTO' REPLICA)
+# ---------------------------------------------------------
+def build_forecasting_workbook(
+    sales_df: pd.DataFrame,
+    stock_df: pd.DataFrame,
+    default_shape: str = "RBC",
+    default_size: str = "1.00 UP",
+    last_days: int = 60,
+) -> bytes:
+    output = io.BytesIO()
+    wb = xlsxwriter.Workbook(output, {"in_memory": True})
+
+    # 1. Create 4 Sheets in Exact Order
+    ws_sales = wb.add_worksheet("sales ")
+    ws_list = wb.add_worksheet("List")
+    ws_stock = wb.add_worksheet("Stock")
+    ws_dash = wb.add_worksheet("Avg. Inventory Days")
+
+    # Hide 'List' sheet & style 'Avg. Inventory Days' tab
+    ws_list.hide()
+    ws_dash.set_tab_color("#C00000")
+    ws_dash.hide_gridlines(2)
+    ws_dash.freeze_panes("C1")
+    ws_dash.activate()
+
+    # Common Formats
+    date_fmt = wb.add_format({"num_format": "mm/dd/yyyy", "font_name": "Calibri", "font_size": 11})
+    int_fmt = wb.add_format({"num_format": "#,##0", "font_name": "Calibri", "font_size": 11})
+    dec_fmt = wb.add_format({"num_format": "0.00", "font_name": "Calibri", "font_size": 11})
+    amt_fmt = wb.add_format({"num_format": "#,##0.00", "font_name": "Calibri", "font_size": 11})
+    txt_fmt = wb.add_format({"font_name": "Calibri", "font_size": 11})
+
+    # -----------------------------------------------------
+    # SHEET 2: 'List' (Master Lookup Tables)
+    # -----------------------------------------------------
+    list_hdr_fmt = wb.add_format({
+        "bold": True, "font_name": "Calibri", "font_size": 11,
+        "bg_color": "#4F81BD", "font_color": "#FFFFFF", "border": 1
+    })
+    list_row_even = wb.add_format({"font_name": "Calibri", "font_size": 11, "bg_color": "#DCE6F1", "border": 1})
+    list_row_odd = wb.add_format({"font_name": "Calibri", "font_size": 11, "bg_color": "#FFFFFF", "border": 1})
+    list_cts_even = wb.add_format({"font_name": "Calibri", "font_size": 11, "num_format": "0.00", "bg_color": "#DCE6F1", "border": 1})
+    list_cts_odd = wb.add_format({"font_name": "Calibri", "font_size": 11, "num_format": "0.00", "bg_color": "#FFFFFF", "border": 1})
+
+    ws_list.set_column("A:A", 7.5)
+    ws_list.set_column("B:C", 13.5)
+    ws_list.set_column("E:E", 12.0)
+    ws_list.set_column("G:H", 13.5)
+    ws_list.set_column("J:K", 10.0)
+
+    ws_list.write("E1", "Shape", wb.add_format({"bold": True, "align": "center"}))
+    for i, shp in enumerate(SHAPE_LIST, start=2):
+        ws_list.write(f"E{i}", shp)
+
+    for i, (col_code, col_grp) in enumerate(COLOR_MAP_DATA, start=2):
+        ws_list.write(f"G{i}", col_code)
+        ws_list.write(f"H{i}", col_grp)
+
+    for i, (cl_code, cl_grp) in enumerate(CLARITY_MAP_DATA, start=1):
+        ws_list.write(f"J{i}", cl_code)
+        ws_list.write(f"K{i}", cl_grp)
+
+    # Table2 at A1:C31
+    table2_rows = [[c, s1, s2] for c, s1, s2 in SIZE_TABLE_DATA]
+    ws_list.add_table("A1:C31", {
+        "name": "Table2",
+        "style": "Table Style Medium 2",
+        "data": table2_rows,
+        "columns": [
+            {"header": "Cts", "format": list_cts_odd},
+            {"header": "Size Group", "format": list_row_odd},
+            {"header": "Size Group2", "format": list_row_odd},
+        ],
+    })
+
+    # -----------------------------------------------------
+    # HELPER TO WRITE DATA TABLES ('sales ' & 'Stock')
+    # Only Size, Size Group, Color Group, Clarity Group use formulas!
+    # -----------------------------------------------------
+    def write_transaction_sheet(ws, df: pd.DataFrame, table_name: str, is_sales: bool):
+        widths = [11.5, 9.0, 16.5, 11.0, 11.5, 9.5, 10.0, 17.5, 22.5, 11.0, 10.5, 13.5, 14.5, 15.0]
+        for idx, w in enumerate(widths):
+            ws.set_column(idx, idx, w)
+
+        headers = [
+            "Date",
+            "Age",
+            "Stone No",
+            "Shape",
+            "Sales.Cts" if is_sales else "Stock.Cts",
+            "Color",
+            "Clarity",
+            "Sale.Cost Amt$" if is_sales else "Stock.Cost Amt$",
+            "Handler",
+            "Sale.Pcs" if is_sales else "Stock.Pcs",
+            "Size",
+            "Size Group",
+            "Color Group",
+            "Clarity Croup" if is_sales else "Clarity Group",
+        ]
+
+        # Ensure at least 1 data row so Excel Table remains valid even if empty
+        if df.empty:
+            records = [[None, 0, "", "", 0.0, "", "", 0.0, "", 0]]
+        else:
+            records = df[RAW_COLS].values.tolist()
+
+        last_row = len(records) + 1
+        table_cols = [
+            {"header": headers[0], "format": date_fmt},
+            {"header": headers[1], "format": int_fmt},
+            {"header": headers[2], "format": txt_fmt},
+            {"header": headers[3], "format": txt_fmt},
+            {"header": headers[4], "format": dec_fmt},
+            {"header": headers[5], "format": txt_fmt},
+            {"header": headers[6], "format": txt_fmt},
+            {"header": headers[7], "format": amt_fmt},
+            {"header": headers[8], "format": txt_fmt},
+            {"header": headers[9], "format": int_fmt},
+            {"header": headers[10], "formula": f"=VLOOKUP({table_name}[[#This Row],[{headers[4]}]],Table2[#All],2,1)", "format": txt_fmt},
+            {"header": headers[11], "formula": f"=VLOOKUP({table_name}[[#This Row],[{headers[4]}]],List!$A:$C,3,1)", "format": txt_fmt},
+            {"header": headers[12], "formula": f'=IFERROR(VLOOKUP({table_name}[[#This Row],[Color]],List!$G:$H,2,0),"Fancy Color")', "format": txt_fmt},
+            {"header": headers[13], "formula": f"=VLOOKUP({table_name}[[#This Row],[Clarity]],List!$J:$K,2,0)", "format": txt_fmt},
+        ]
+
+        ws.add_table(f"A1:N{last_row}", {
+            "name": table_name,
+            "style": "Table Style Medium 2",
+            "columns": table_cols,
+        })
+
+        for r_offset, row in enumerate(records):
+            r_idx = r_offset + 1
+            d_val = row[0]
+            if isinstance(d_val, (datetime, date, pd.Timestamp)):
+                ws.write_datetime(r_idx, 0, datetime(d_val.year, d_val.month, d_val.day), date_fmt)
+            else:
+                ws.write_blank(r_idx, 0, None, date_fmt)
+            ws.write_number(r_idx, 1, int(row[1]), int_fmt)
+            ws.write_string(r_idx, 2, str(row[2]), txt_fmt)
+            ws.write_string(r_idx, 3, str(row[3]), txt_fmt)
+            ws.write_number(r_idx, 4, float(row[4]), dec_fmt)
+            ws.write_string(r_idx, 5, str(row[5]), txt_fmt)
+            ws.write_string(r_idx, 6, str(row[6]), txt_fmt)
+            ws.write_number(r_idx, 7, float(row[7]), amt_fmt)
+            ws.write_string(r_idx, 8, str(row[8]), txt_fmt)
+            ws.write_number(r_idx, 9, int(row[9]), int_fmt)
+
+            excel_r = r_idx + 1
+            ws.write_formula(r_idx, 10, f"=VLOOKUP(E{excel_r},List!$A$1:$C$31,2,1)", txt_fmt)
+            ws.write_formula(r_idx, 11, f"=VLOOKUP(E{excel_r},List!$A$1:$C$31,3,1)", txt_fmt)
+            ws.write_formula(r_idx, 12, f'=IFERROR(VLOOKUP(F{excel_r},List!$G$2:$H$25,2,0),"Fancy Color")', txt_fmt)
+            ws.write_formula(r_idx, 13, f"=VLOOKUP(G{excel_r},List!$J$1:$K$10,2,0)", txt_fmt)
+
+    write_transaction_sheet(ws_sales, sales_df, "Table1", is_sales=True)
+    write_transaction_sheet(ws_stock, stock_df, "Table3", is_sales=False)
+
+    # -----------------------------------------------------
+    # SHEET 4: 'Avg. Inventory Days' (EXACT DASHBOARD)
+    # -----------------------------------------------------
+    # Column Widths (A to AG)
+    ws_dash.set_column("A:A", 1.8)
+    ws_dash.set_column("B:B", 13.0)
+    clarity_col_starts = ["C", "G", "K", "O", "S", "W", "AA"]
+    for idx in range(2, 30):  # C to AD
+        mod = (idx - 2) % 4
+        if mod == 0:
+            ws_dash.set_column(idx, idx, 11.5)   # Pcs
+        elif mod == 1:
+            ws_dash.set_column(idx, idx, 11.0)   # Age
+        elif mod == 2:
+            ws_dash.set_column(idx, idx, 14.8)   # Cost Amt$
+        else:
+            ws_dash.set_column(idx, idx, 11.2)   # Inventory Days
+    ws_dash.set_column("AE:AE", 11.0)
+    ws_dash.set_column("AF:AF", 11.0)
+    ws_dash.set_column("AG:AG", 17.5)
+
+    # Row Heights
+    ws_dash.set_row(0, 9)
+    ws_dash.set_row(1, 8.25)
+    ws_dash.set_row(2, 16)
+    ws_dash.set_row(3, 28)
+    ws_dash.set_row(4, 8)
+    ws_dash.set_row(5, 8)
+    ws_dash.set_row(6, 31)
+    ws_dash.set_row(7, 22)
+    ws_dash.set_row(8, 32)
+    for r in range(9, 22):
+        ws_dash.set_row(r, 20)
+    ws_dash.set_row(22, 25)
+    ws_dash.set_row(23, 12)
+    ws_dash.set_row(24, 28)
+    ws_dash.set_row(25, 19)
+    for r in range(26, 31):
+        ws_dash.set_row(r, 19)
+
+    # Formats for Dashboard (Century Gothic)
+    fmt_ctrl_lbl = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 12, "bold": True,
+        "bg_color": "#FFFF00", "font_color": "#000000",
+        "align": "center", "valign": "vcenter", "border": 1
+    })
+    fmt_ctrl_val = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 18, "bold": True,
+        "bg_color": "#595959", "font_color": "#FFFFFF",
+        "align": "center", "valign": "vcenter", "border": 1
+    })
+    fmt_cutoff_date = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "bold": False,
+        "font_color": "#FFFFFF", "num_format": "mm/dd/yyyy",
+        "align": "center", "valign": "vcenter"
+    })
+    fmt_banner = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 18, "bold": True,
+        "bg_color": "#595959", "font_color": "#FFFFFF",
+        "align": "center", "valign": "vcenter", "border": 2
+    })
+    fmt_color_hdr = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 10, "bold": True,
+        "bg_color": "#595959", "font_color": "#FFFFFF",
+        "align": "center", "valign": "vcenter", "text_wrap": True,
+        "left": 2, "right": 2, "top": 2, "bottom": 2
+    })
+    fmt_clar_hdr = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "bold": True,
+        "bg_color": "#FFFF00", "font_color": "#000000",
+        "align": "center", "valign": "vcenter",
+        "left": 2, "right": 2, "top": 2, "bottom": 1
+    })
+    fmt_subhdr_left = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 10, "bold": True,
+        "bg_color": "#595959", "font_color": "#FFFFFF",
+        "align": "center", "valign": "vcenter", "text_wrap": True,
+        "left": 2, "right": 1, "top": 1, "bottom": 2
+    })
+    fmt_subhdr_mid = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 10, "bold": True,
+        "bg_color": "#595959", "font_color": "#FFFFFF",
+        "align": "center", "valign": "vcenter", "text_wrap": True,
+        "left": 1, "right": 1, "top": 1, "bottom": 2
+    })
+    fmt_subhdr_right = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 10, "bold": True,
+        "bg_color": "#595959", "font_color": "#FFFFFF",
+        "align": "center", "valign": "vcenter", "text_wrap": True,
+        "left": 1, "right": 2, "top": 1, "bottom": 2
+    })
+    fmt_row_color = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "bold": True,
+        "bg_color": "#FFFF00", "font_color": "#000000",
+        "align": "center", "valign": "vcenter", "text_wrap": True,
+        "left": 2, "right": 2, "top": 1, "bottom": 1
+    })
+
+    # Data cells (Soft Peach #FDE9D9)
+    fmt_data_pcs = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "num_format": "#,##0",
+        "bg_color": "#FDE9D9", "align": "right", "valign": "vcenter",
+        "left": 2, "right": 1, "top": 1, "bottom": 1
+    })
+    fmt_data_age = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "num_format": "#,##0",
+        "bg_color": "#FDE9D9", "align": "right", "valign": "vcenter",
+        "left": 1, "right": 1, "top": 1, "bottom": 1
+    })
+    fmt_data_cost = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "num_format": "#,##0.00",
+        "bg_color": "#FDE9D9", "align": "right", "valign": "vcenter",
+        "left": 1, "right": 1, "top": 1, "bottom": 1
+    })
+    fmt_data_days = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11,
+        "bg_color": "#FDE9D9", "align": "right", "valign": "vcenter",
+        "left": 1, "right": 2, "top": 1, "bottom": 1
+    })
+
+    # Row Totals AE:AG (Soft Lavender #E4DFEC)
+    fmt_rtot_pcs = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "bold": True, "num_format": "#,##0",
+        "bg_color": "#E4DFEC", "align": "right", "valign": "vcenter",
+        "left": 2, "right": 1, "top": 1, "bottom": 1
+    })
+    fmt_rtot_age = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "bold": True, "num_format": "#,##0",
+        "bg_color": "#E4DFEC", "align": "right", "valign": "vcenter",
+        "left": 1, "right": 1, "top": 1, "bottom": 1
+    })
+    fmt_rtot_cost = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "bold": True, "num_format": "#,##0.00",
+        "bg_color": "#E4DFEC", "align": "right", "valign": "vcenter",
+        "left": 1, "right": 2, "top": 1, "bottom": 1
+    })
+
+    # Bottom Total Row 23 (Yellow #FFFF00)
+    fmt_btot_lbl = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 14, "bold": True,
+        "bg_color": "#FFFF00", "align": "center", "valign": "vcenter",
+        "left": 2, "right": 2, "top": 2, "bottom": 2
+    })
+    fmt_btot_pcs = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 14, "bold": True, "num_format": "#,##0",
+        "bg_color": "#FFFF00", "align": "center", "valign": "vcenter",
+        "left": 2, "right": 1, "top": 2, "bottom": 2
+    })
+    fmt_btot_age = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 14, "bold": True, "num_format": "#,##0",
+        "bg_color": "#FFFF00", "align": "center", "valign": "vcenter",
+        "left": 1, "right": 1, "top": 2, "bottom": 2
+    })
+    fmt_btot_cost = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 14, "bold": True, "num_format": "#,##0.00",
+        "bg_color": "#FFFF00", "align": "center", "valign": "vcenter",
+        "left": 1, "right": 1, "top": 2, "bottom": 2
+    })
+    fmt_btot_blank = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 14, "bold": True,
+        "bg_color": "#FFFF00", "align": "center", "valign": "vcenter",
+        "left": 1, "right": 2, "top": 2, "bottom": 2
+    })
+
+    # Row 4 Controls
+    ws_dash.write("G4", "Shape", fmt_ctrl_lbl)
+    ws_dash.merge_range("H4:I4", default_shape, fmt_ctrl_val)
+    ws_dash.data_validation("H4:I4", {"validate": "list", "source": "=List!$E$2:$E$15"})
+
+    ws_dash.write("K4", "Size", fmt_ctrl_lbl)
+    ws_dash.merge_range("L4:M4", default_size, fmt_ctrl_val)
+    ws_dash.data_validation("L4:M4", {"validate": "list", "source": "=List!$B$2:$B$31"})
+
+    ws_dash.write("O4", "Last", fmt_ctrl_lbl)
+    ws_dash.write_number("P4", int(last_days), fmt_ctrl_val)
+    ws_dash.write("Q4", "Days Sale", fmt_ctrl_lbl)
+    ws_dash.write_formula("R4", "=TODAY()-P4", fmt_cutoff_date)
+
+    # Row 7 Banner
+    ws_dash.merge_range("C7:AG7", '="Inventory Forecasting (based on last "&P4&" days Sales)"', fmt_banner)
+
+    # Row 8 & Row 9 Matrix Headers
+    ws_dash.merge_range("B8:B9", "Color", fmt_color_hdr)
+    for idx, clar in enumerate(DASH_CLARITIES):
+        start_c = 2 + idx * 4
+        end_c = start_c + 3
+        ws_dash.merge_range(7, start_c, 7, end_c, clar, fmt_clar_hdr)
+        ws_dash.write(8, start_c, "Inventory\nPcs", fmt_subhdr_left)
+        ws_dash.write(8, start_c + 1, "Inventory Age (Avg.)", fmt_subhdr_mid)
+        ws_dash.write(8, start_c + 2, "Cost Amount $", fmt_subhdr_mid)
+        ws_dash.write(8, start_c + 3, " Inventry Days", fmt_subhdr_right)
+
+    ws_dash.merge_range("AE8:AG8", "Total", fmt_clar_hdr)
+    ws_dash.write("AE9", "Inventory\nPcs", fmt_subhdr_left)
+    ws_dash.write("AF9", "Inventory Age", fmt_subhdr_mid)
+    ws_dash.write("AG9", "Cost Amount $", fmt_subhdr_right)
+
+    # Rows 10 to 22 (Color x Clarity Data)
+    for r_i, color_val in enumerate(DASH_COLORS):
+        excel_r = 10 + r_i
+        py_r = excel_r - 1
+        ws_dash.write(py_r, 1, color_val, fmt_row_color)
+
+        pcs_refs, age_refs, cost_refs = [], [], []
+        for idx in range(len(DASH_CLARITIES)):
+            start_c = 2 + idx * 4
+            c_pcs = xlsxwriter.utility.xl_col_to_name(start_c)
+            c_age = xlsxwriter.utility.xl_col_to_name(start_c + 1)
+            c_cost = xlsxwriter.utility.xl_col_to_name(start_c + 2)
+            c_days = xlsxwriter.utility.xl_col_to_name(start_c + 3)
+
+            pcs_refs.append(f"{c_pcs}{excel_r}")
+            age_refs.append(f"{c_age}{excel_r}")
+            cost_refs.append(f"{c_cost}{excel_r}")
+
+            f_pcs = f"=SUMIFS(Table3[Stock.Pcs],Table3[Shape],$H$4,Table3[Size],$L$4,Table3[Color],$B{excel_r},Table3[Clarity],{c_pcs}$8)"
+            f_age = f'=IFERROR(ROUNDUP(AVERAGEIFS(Table3[Age],Table3[Shape],$H$4,Table3[Size],$L$4,Table3[Color],$B{excel_r},Table3[Clarity],{c_pcs}$8),0),"")'
+            f_cost = f'=IFERROR(SUMIFS(Table3[Stock.Cost Amt$],Table3[Shape],$H$4,Table3[Size],$L$4,Table3[Color],$B{excel_r},Table3[Clarity],{c_pcs}$8),"")'
+            f_days = (
+                f'=IFERROR(IF(OR({c_cost}{excel_r}=0,{c_cost}{excel_r}=""),"No Stock",'
+                f'ROUNDUP({c_cost}{excel_r}/(SUMIFS(Table1[Sale.Cost Amt$],Table1[Shape],$H$4,Table1[Size],$L$4,'
+                f'Table1[Color],$B{excel_r},Table1[Clarity],{c_pcs}$8,Table1[Date],">"&$R$4)/$P$4),0)),"No Sale")'
+            )
+
+            ws_dash.write_formula(py_r, start_c, f_pcs, fmt_data_pcs)
+            ws_dash.write_formula(py_r, start_c + 1, f_age, fmt_data_age)
+            ws_dash.write_formula(py_r, start_c + 2, f_cost, fmt_data_cost)
+            ws_dash.write_formula(py_r, start_c + 3, f_days, fmt_data_days)
+
+        # Row Totals AE:AG
+        ws_dash.write_formula(py_r, 30, f"=SUM({','.join(pcs_refs)})", fmt_rtot_pcs)
+        ws_dash.write_formula(py_r, 31, f'=IFERROR(AVERAGE({",".join(age_refs)}),"")', fmt_rtot_age)
+        ws_dash.write_formula(py_r, 32, f"=SUM({','.join(cost_refs)})", fmt_rtot_cost)
+
+    # Row 23 (Bottom Totals)
+    ws_dash.write(22, 1, "Total", fmt_btot_lbl)
+    for idx in range(len(DASH_CLARITIES)):
+        start_c = 2 + idx * 4
+        c_pcs = xlsxwriter.utility.xl_col_to_name(start_c)
+        c_age = xlsxwriter.utility.xl_col_to_name(start_c + 1)
+        c_cost = xlsxwriter.utility.xl_col_to_name(start_c + 2)
+        ws_dash.write_formula(22, start_c, f"=SUM({c_pcs}10:{c_pcs}22)", fmt_btot_pcs)
+        ws_dash.write_formula(22, start_c + 1, f'=IFERROR(AVERAGE({c_age}10:{c_age}22),"")', fmt_btot_age)
+        ws_dash.write_formula(22, start_c + 2, f"=SUM({c_cost}10:{c_cost}22)", fmt_btot_cost)
+        ws_dash.write_blank(22, start_c + 3, None, fmt_btot_blank)
+
+    ws_dash.write_formula(22, 30, "=SUM(AE10:AE22)", fmt_btot_pcs)
+    ws_dash.write_formula(22, 31, '=IFERROR(AVERAGE(AF10:AF22),"")', fmt_btot_age)
+    ws_dash.write_formula(22, 32, "=SUM(AG10:AG22)", fmt_btot_cost)
+
+    # Conditional Formatting on Main Inventory Days Columns
+    cf_green = wb.add_format({"bold": True, "font_color": "#00B050"})
+    cf_red = wb.add_format({"bold": True, "font_color": "#FF0000"})
+    cf_nostock = wb.add_format({"bold": True, "font_color": "#806000"})
+    cf_nosale = wb.add_format({"bold": True, "font_color": "#7030A0"})
+
+    for idx in range(len(DASH_CLARITIES)):
+        c_days = xlsxwriter.utility.xl_col_to_name(2 + idx * 4 + 3)
+        rng = f"{c_days}10:{c_days}22"
+        ws_dash.conditional_format(rng, {"type": "formula", "criteria": f'={c_days}10="No Stock"', "format": cf_nostock})
+        ws_dash.conditional_format(rng, {"type": "formula", "criteria": f'={c_days}10="No Sale"', "format": cf_nosale})
+        ws_dash.conditional_format(rng, {"type": "formula", "criteria": f"={c_days}10>90", "format": cf_red})
+        ws_dash.conditional_format(rng, {"type": "formula", "criteria": f"={c_days}10<=90", "format": cf_green})
+
+    # -----------------------------------------------------
+    # GROUP SUMMARY MATRIX (ROWS 25 TO 31)
+    # -----------------------------------------------------
+    fmt_grp_size = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "bold": True,
+        "bg_color": "#FFFF00", "align": "center", "valign": "vcenter",
+        "left": 2, "right": 1, "top": 2, "bottom": 1
+    })
+    fmt_grp_title = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 14, "bold": True,
+        "bg_color": "#FFFF00", "align": "center", "valign": "vcenter",
+        "left": 1, "right": 2, "top": 2, "bottom": 1
+    })
+    fmt_grp_chdr = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "bold": True,
+        "bg_color": "#D9D9D9", "align": "center", "valign": "vcenter",
+        "border": 1
+    })
+    fmt_grp_rhdr = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 10, "bold": True,
+        "bg_color": "#D9D9D9", "align": "center", "valign": "vcenter",
+        "left": 2, "right": 1, "top": 1, "bottom": 1
+    })
+    fmt_grp_cell = wb.add_format({
+        "font_name": "Century Gothic", "font_size": 11, "bold": False,
+        "bg_color": "#FDE9D9", "align": "center", "valign": "vcenter",
+        "border": 1
+    })
+
+    ws_dash.merge_range("C25:C26", "=VLOOKUP($L$4,List!$B:$C,2,0)", fmt_grp_size)
+    ws_dash.merge_range("D25:G25", "Inventory Days", fmt_grp_title)
+    for idx, g_clar in enumerate(GROUP_CLARITIES):
+        ws_dash.write(25, 3 + idx, g_clar, fmt_grp_chdr)
+
+    for r_i, g_col in enumerate(GROUP_COLORS):
+        excel_r = 27 + r_i
+        py_r = excel_r - 1
+        ws_dash.write(py_r, 2, g_col, fmt_grp_rhdr)
+        for c_i in range(len(GROUP_CLARITIES)):
+            col_let = xlsxwriter.utility.xl_col_to_name(3 + c_i)
+            f_grp = (
+                f'=IFERROR(ROUNDUP(SUMIFS(Stock!$H:$H,Stock!$D:$D,$H$4,Stock!$L:$L,$C$25,'
+                f'Stock!$M:$M,$C{excel_r},Stock!$N:$N,{col_let}$26)/'
+                f'(SUMIFS(Table1[Sale.Cost Amt$],Table1[Shape],$H$4,Table1[Size Group],$C$25,'
+                f'Table1[Color Group],$C{excel_r},Table1[Clarity Croup],{col_let}$26,'
+                f'Table1[Date],">"&$R$4)/$P$4),0),"")'
+            )
+            ws_dash.write_formula(py_r, 3 + c_i, f_grp, fmt_grp_cell)
+
+    ws_dash.conditional_format("D27:G31", {"type": "cell", "criteria": "<=", "value": 90, "format": cf_green})
+    ws_dash.conditional_format("D27:G31", {"type": "cell", "criteria": ">", "value": 90, "format": cf_red})
+
+    wb.close()
+    return output.getvalue()
+
+
+# ---------------------------------------------------------
+# STREAMLIT UI
+# ---------------------------------------------------------
+st.title("💎 Inventory Forecasting & Stock Age Generator")
+st.caption("Appends new Sales rows, replaces Stock snapshot, and generates the exact 4-sheet Excel report with lookup formulas.")
+
+with st.sidebar:
+    st.header("Report Settings")
+    default_shape = st.selectbox("Default Shape (H4)", SHAPE_LIST, index=0)
+    default_size = st.selectbox("Default Size (L4)", [s[1] for s in SIZE_TABLE_DATA], index=16)
+    last_days = st.number_input("Last N Days Sale (P4)", min_value=1, max_value=365, value=60, step=1)
+    report_date = st.date_input("Report File Date", value=date.today())
+    dedup_sales = st.checkbox("Skip duplicate Sales (Stone No + Date)", value=True)
+
+col1, col2, col3 = st.columns(3)
+with col1:
+    master_file = st.file_uploader(
+        "1. Existing Master File (Optional - keeps prior Sales)",
+        type=["xlsx", "xlsb"],
+        key="master_up"
+    )
+with col2:
+    new_sales_file = st.file_uploader(
+        "2. New Sales File (Append to 'sales ')",
+        type=["xlsx", "xlsb", "csv"],
+        key="sales_up"
+    )
+with col3:
+    new_stock_file = st.file_uploader(
+        "3. New Stock File (Replace 'Stock')",
+        type=["xlsx", "xlsb", "csv"],
+        key="stock_up"
+    )
+
+if master_file or new_sales_file or new_stock_file:
+    try:
+        with st.spinner("Processing Sales & Stock data..."):
+            existing_sales = pd.DataFrame(columns=RAW_COLS)
+            if master_file is not None:
+                existing_sales = load_uploaded_file(master_file, preferred_sheet="sales ")
+
+            added_sales = pd.DataFrame(columns=RAW_COLS)
+            if new_sales_file is not None:
+                added_sales = load_uploaded_file(new_sales_file, preferred_sheet="sales ")
+
+            combined_sales = pd.concat([existing_sales, added_sales], ignore_index=True)
+            if dedup_sales and not combined_sales.empty:
+                combined_sales = combined_sales.drop_duplicates(subset=["Stone No", "Date"], keep="last").reset_index(drop=True)
+
+            if new_stock_file is not None:
+                final_stock = load_uploaded_file(new_stock_file, preferred_sheet="Stock")
+            elif master_file is not None:
+                final_stock = load_uploaded_file(master_file, preferred_sheet="Stock")
+            else:
+                final_stock = pd.DataFrame(columns=RAW_COLS)
+
+        # KPI Cards
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Existing Sales Rows", f"{len(existing_sales):,}")
+        m2.metric("Total Sales Rows (After Append)", f"{len(combined_sales):,}", delta=f"+{len(combined_sales) - len(existing_sales):,}")
+        m3.metric("Active Stock Pcs (Replaced)", f"{int(final_stock['Pcs'].sum()) if not final_stock.empty else 0:,}")
+        avg_age = round(final_stock["Age"].mean(), 1) if not final_stock.empty else 0
+        m4.metric("Avg. Stock Age (Days)", f"{avg_age}")
+
+        # Generate Excel Deliverable
+        excel_bytes = build_forecasting_workbook(
+            sales_df=combined_sales,
+            stock_df=final_stock,
+            default_shape=default_shape,
+            default_size=default_size,
+            last_days=int(last_days),
+        )
+        out_filename = f"Inventory Forcasting updated on {report_date.strftime('%d-%m-%Y')}.xlsx"
+
+        st.download_button(
+            label=f"⬇️ Download {out_filename}",
+            data=excel_bytes,
+            file_name=out_filename,
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+
+        # Live Matrix Preview in Streamlit
+        st.subheader(f"Live Preview: {default_shape} | {default_size} (Last {last_days} Days Sale)")
+        if not final_stock.empty:
+            st_mapped = map_groups_for_preview(final_stock)
+            sl_mapped = map_groups_for_preview(combined_sales) if not combined_sales.empty else pd.DataFrame()
+            cutoff_dt = pd.Timestamp.today().date() - pd.Timedelta(days=int(last_days))
+
+            preview_rows = []
+            for clr in DASH_COLORS:
+                row_dict = {"Color": clr}
+                for clar in DASH_CLARITIES:
+                    sub_st = st_mapped[
+                        (st_mapped["Shape"] == default_shape)
+                        & (st_mapped["Size"] == default_size)
+                        & (st_mapped["Color"] == clr)
+                        & (st_mapped["Clarity"] == clar)
+                    ]
+                    pcs = int(sub_st["Pcs"].sum())
+                    cost = float(sub_st["Cost Amt$"].sum())
+                    age = int(-(-sub_st["Age"].mean() // 1)) if pcs > 0 else ""
+
+                    if cost == 0:
+                        inv_days = "No Stock"
+                    elif sl_mapped.empty:
+                        inv_days = "No Sale"
+                    else:
+                        sub_sl = sl_mapped[
+                            (sl_mapped["Shape"] == default_shape)
+                            & (sl_mapped["Size"] == default_size)
+                            & (sl_mapped["Color"] == clr)
+                            & (sl_mapped["Clarity"] == clar)
+                            & (sl_mapped["Date"].notna())
+                            & (sl_mapped["Date"] > cutoff_dt)
+                        ]
+                        sl_cost = float(sub_sl["Cost Amt$"].sum())
+                        if sl_cost <= 0:
+                            inv_days = "No Sale"
+                        else:
+                            daily_rate = sl_cost / float(last_days)
+                            inv_days = int(-(-cost // daily_rate))
+
+                    row_dict[f"{clar} Pcs"] = pcs
+                    row_dict[f"{clar} Age"] = age
+                    row_dict[f"{clar} Cost$"] = round(cost, 2)
+                    row_dict[f"{clar} Days"] = inv_days
+                preview_rows.append(row_dict)
+
+            st.dataframe(pd.DataFrame(preview_rows), use_container_width=True, hide_index=True)
+
+    except Exception as e:
+        st.error(f"Error processing files: {e}")
+else:
+    st.info("Upload your Existing Master file, New Sales file, and/or New Stock file above to generate the updated workbook.")
