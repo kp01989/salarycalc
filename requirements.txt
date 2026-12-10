@@ -7,3 +7,8 @@ requests
 xlsxwriter
 fpdf
 xlrd
+streamlit>=1.38.0
+pandas>=2.2.0
+openpyxl>=3.1.2
+XlsxWriter>=3.2.0
+pyxlsb>=1.0.10
