@@ -277,7 +277,7 @@ def load_uploaded_file(uploaded_file, preferred_sheet: str = None) -> pd.DataFra
 
 
 # ---------------------------------------------------------
-# PREVIEW HELPER (COMPUTES DASHBOARD IN STREAMLIT)
+# PREVIEW HELPER (COMPUTES MERGED-HEADER DASHBOARD IN STREAMLIT)
 # ---------------------------------------------------------
 def map_groups_for_preview(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
@@ -304,6 +304,18 @@ def map_groups_for_preview(df: pd.DataFrame) -> pd.DataFrame:
     out["Color Group"] = out["Color"].map(c_dict).fillna("Fancy Color")
     out["Clarity Group"] = out["Clarity"].map(cl_dict).fillna("")
     return out
+
+
+def style_inventory_days(val):
+    if isinstance(val, (int, float)):
+        if val > 90:
+            return "color: #ff7b72; font-weight: 600;"
+        return "color: #79c0ff; font-weight: 600;"
+    if val == "No Stock":
+        return "color: #8b949e;"
+    if val == "No Sale":
+        return "color: #d2a8ff;"
+    return ""
 
 
 # ---------------------------------------------------------
@@ -342,13 +354,7 @@ def build_forecasting_workbook(
     # -----------------------------------------------------
     # SHEET 2: 'List' (Master Lookup Tables)
     # -----------------------------------------------------
-    list_hdr_fmt = wb.add_format({
-        "bold": True, "font_name": "Calibri", "font_size": 11,
-        "bg_color": "#4F81BD", "font_color": "#FFFFFF", "border": 1
-    })
-    list_row_even = wb.add_format({"font_name": "Calibri", "font_size": 11, "bg_color": "#DCE6F1", "border": 1})
     list_row_odd = wb.add_format({"font_name": "Calibri", "font_size": 11, "bg_color": "#FFFFFF", "border": 1})
-    list_cts_even = wb.add_format({"font_name": "Calibri", "font_size": 11, "num_format": "0.00", "bg_color": "#DCE6F1", "border": 1})
     list_cts_odd = wb.add_format({"font_name": "Calibri", "font_size": 11, "num_format": "0.00", "bg_color": "#FFFFFF", "border": 1})
 
     ws_list.set_column("A:A", 7.5)
@@ -369,7 +375,6 @@ def build_forecasting_workbook(
         ws_list.write(f"J{i}", cl_code)
         ws_list.write(f"K{i}", cl_grp)
 
-    # Table2 at A1:C31
     table2_rows = [[c, s1, s2] for c, s1, s2 in SIZE_TABLE_DATA]
     ws_list.add_table("A1:C31", {
         "name": "Table2",
@@ -408,7 +413,6 @@ def build_forecasting_workbook(
             "Clarity Croup" if is_sales else "Clarity Group",
         ]
 
-        # Ensure at least 1 data row so Excel Table remains valid even if empty
         if df.empty:
             records = [[None, 0, "", "", 0.0, "", "", 0.0, "", 0]]
         else:
@@ -467,25 +471,22 @@ def build_forecasting_workbook(
     # -----------------------------------------------------
     # SHEET 4: 'Avg. Inventory Days' (EXACT DASHBOARD)
     # -----------------------------------------------------
-    # Column Widths (A to AG)
     ws_dash.set_column("A:A", 1.8)
     ws_dash.set_column("B:B", 13.0)
-    clarity_col_starts = ["C", "G", "K", "O", "S", "W", "AA"]
-    for idx in range(2, 30):  # C to AD
+    for idx in range(2, 30):
         mod = (idx - 2) % 4
         if mod == 0:
-            ws_dash.set_column(idx, idx, 11.5)   # Pcs
+            ws_dash.set_column(idx, idx, 11.5)
         elif mod == 1:
-            ws_dash.set_column(idx, idx, 11.0)   # Age
+            ws_dash.set_column(idx, idx, 11.0)
         elif mod == 2:
-            ws_dash.set_column(idx, idx, 14.8)   # Cost Amt$
+            ws_dash.set_column(idx, idx, 14.8)
         else:
-            ws_dash.set_column(idx, idx, 11.2)   # Inventory Days
+            ws_dash.set_column(idx, idx, 11.2)
     ws_dash.set_column("AE:AE", 11.0)
     ws_dash.set_column("AF:AF", 11.0)
     ws_dash.set_column("AG:AG", 17.5)
 
-    # Row Heights
     ws_dash.set_row(0, 9)
     ws_dash.set_row(1, 8.25)
     ws_dash.set_row(2, 16)
@@ -504,7 +505,6 @@ def build_forecasting_workbook(
     for r in range(26, 31):
         ws_dash.set_row(r, 19)
 
-    # Formats for Dashboard (Century Gothic)
     fmt_ctrl_lbl = wb.add_format({
         "font_name": "Century Gothic", "font_size": 12, "bold": True,
         "bg_color": "#FFFF00", "font_color": "#000000",
@@ -562,7 +562,6 @@ def build_forecasting_workbook(
         "left": 2, "right": 2, "top": 1, "bottom": 1
     })
 
-    # Data cells (Soft Peach #FDE9D9)
     fmt_data_pcs = wb.add_format({
         "font_name": "Century Gothic", "font_size": 11, "num_format": "#,##0",
         "bg_color": "#FDE9D9", "align": "right", "valign": "vcenter",
@@ -584,7 +583,6 @@ def build_forecasting_workbook(
         "left": 1, "right": 2, "top": 1, "bottom": 1
     })
 
-    # Row Totals AE:AG (Soft Lavender #E4DFEC)
     fmt_rtot_pcs = wb.add_format({
         "font_name": "Century Gothic", "font_size": 11, "bold": True, "num_format": "#,##0",
         "bg_color": "#E4DFEC", "align": "right", "valign": "vcenter",
@@ -601,7 +599,6 @@ def build_forecasting_workbook(
         "left": 1, "right": 2, "top": 1, "bottom": 1
     })
 
-    # Bottom Total Row 23 (Yellow #FFFF00)
     fmt_btot_lbl = wb.add_format({
         "font_name": "Century Gothic", "font_size": 14, "bold": True,
         "bg_color": "#FFFF00", "align": "center", "valign": "vcenter",
@@ -673,7 +670,6 @@ def build_forecasting_workbook(
             c_pcs = xlsxwriter.utility.xl_col_to_name(start_c)
             c_age = xlsxwriter.utility.xl_col_to_name(start_c + 1)
             c_cost = xlsxwriter.utility.xl_col_to_name(start_c + 2)
-            c_days = xlsxwriter.utility.xl_col_to_name(start_c + 3)
 
             pcs_refs.append(f"{c_pcs}{excel_r}")
             age_refs.append(f"{c_age}{excel_r}")
@@ -693,7 +689,6 @@ def build_forecasting_workbook(
             ws_dash.write_formula(py_r, start_c + 2, f_cost, fmt_data_cost)
             ws_dash.write_formula(py_r, start_c + 3, f_days, fmt_data_days)
 
-        # Row Totals AE:AG
         ws_dash.write_formula(py_r, 30, f"=SUM({','.join(pcs_refs)})", fmt_rtot_pcs)
         ws_dash.write_formula(py_r, 31, f'=IFERROR(AVERAGE({",".join(age_refs)}),"")', fmt_rtot_age)
         ws_dash.write_formula(py_r, 32, f"=SUM({','.join(cost_refs)})", fmt_rtot_cost)
@@ -714,7 +709,6 @@ def build_forecasting_workbook(
     ws_dash.write_formula(22, 31, '=IFERROR(AVERAGE(AF10:AF22),"")', fmt_btot_age)
     ws_dash.write_formula(22, 32, "=SUM(AG10:AG22)", fmt_btot_cost)
 
-    # Conditional Formatting on Main Inventory Days Columns
     cf_green = wb.add_format({"bold": True, "font_color": "#00B050"})
     cf_red = wb.add_format({"bold": True, "font_color": "#FF0000"})
     cf_nostock = wb.add_format({"bold": True, "font_color": "#806000"})
@@ -865,16 +859,32 @@ if master_file or new_sales_file or new_stock_file:
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
 
-        # Live Matrix Preview in Streamlit
-        st.subheader(f"Live Preview: {default_shape} | {default_size} (Last {last_days} Days Sale)")
+        # Live Matrix Preview in Streamlit (WITH MERGED CLARITY HEADERS)
+        st.subheader(f"Inventory Forecasting (based on last {last_days} days Sales) — {default_shape} | {default_size}")
         if not final_stock.empty:
             st_mapped = map_groups_for_preview(final_stock)
             sl_mapped = map_groups_for_preview(combined_sales) if not combined_sales.empty else pd.DataFrame()
             cutoff_dt = pd.Timestamp.today().date() - pd.Timedelta(days=int(last_days))
 
-            preview_rows = []
+            col_tuples = []
+            for clar in DASH_CLARITIES:
+                col_tuples.extend([
+                    (clar, "Inventory Pcs"),
+                    (clar, "Inventory Age"),
+                    (clar, "Cost Amount $"),
+                    (clar, "Inventory Days"),
+                ])
+            col_tuples.extend([
+                ("Total", "Inventory Pcs"),
+                ("Total", "Inventory Age"),
+                ("Total", "Cost Amount $"),
+            ])
+            multi_cols = pd.MultiIndex.from_tuples(col_tuples)
+
+            matrix_rows = []
             for clr in DASH_COLORS:
-                row_dict = {"Color": clr}
+                row_vals = []
+                row_pcs_list, row_age_list, row_cost_list = [], [], []
                 for clar in DASH_CLARITIES:
                     sub_st = st_mapped[
                         (st_mapped["Shape"] == default_shape)
@@ -884,7 +894,7 @@ if master_file or new_sales_file or new_stock_file:
                     ]
                     pcs = int(sub_st["Pcs"].sum())
                     cost = float(sub_st["Cost Amt$"].sum())
-                    age = int(-(-sub_st["Age"].mean() // 1)) if pcs > 0 else ""
+                    age = int(-(-sub_st["Age"].mean() // 1)) if pcs > 0 else None
 
                     if cost == 0:
                         inv_days = "No Stock"
@@ -906,13 +916,86 @@ if master_file or new_sales_file or new_stock_file:
                             daily_rate = sl_cost / float(last_days)
                             inv_days = int(-(-cost // daily_rate))
 
-                    row_dict[f"{clar} Pcs"] = pcs
-                    row_dict[f"{clar} Age"] = age
-                    row_dict[f"{clar} Cost$"] = round(cost, 2)
-                    row_dict[f"{clar} Days"] = inv_days
-                preview_rows.append(row_dict)
+                    row_vals.extend([pcs, "" if age is None else age, round(cost, 2), inv_days])
+                    row_pcs_list.append(pcs)
+                    if age is not None:
+                        row_age_list.append(age)
+                    row_cost_list.append(cost)
 
-            st.dataframe(pd.DataFrame(preview_rows), use_container_width=True, hide_index=True)
+                tot_pcs = sum(row_pcs_list)
+                tot_age = round(sum(row_age_list) / len(row_age_list), 1) if row_age_list else ""
+                tot_cost = round(sum(row_cost_list), 2)
+                row_vals.extend([tot_pcs, tot_age, tot_cost])
+                matrix_rows.append(row_vals)
+
+            # Bottom Total Row
+            tot_row = []
+            for idx in range(len(DASH_CLARITIES)):
+                base = idx * 4
+                c_pcs_sum = sum(r[base] for r in matrix_rows)
+                c_ages = [r[base + 1] for r in matrix_rows if r[base + 1] != ""]
+                c_age_avg = round(sum(c_ages) / len(c_ages), 1) if c_ages else ""
+                c_cost_sum = round(sum(r[base + 2] for r in matrix_rows), 2)
+                tot_row.extend([c_pcs_sum, c_age_avg, c_cost_sum, ""])
+
+            grand_pcs = sum(r[28] for r in matrix_rows)
+            grand_ages = [r[29] for r in matrix_rows if r[29] != ""]
+            grand_age_avg = round(sum(grand_ages) / len(grand_ages), 1) if grand_ages else ""
+            grand_cost = round(sum(r[30] for r in matrix_rows), 2)
+            tot_row.extend([grand_pcs, grand_age_avg, grand_cost])
+            matrix_rows.append(tot_row)
+
+            df_preview = pd.DataFrame(
+                matrix_rows,
+                index=pd.Index(DASH_COLORS + ["Total"], name="Color"),
+                columns=multi_cols,
+            )
+
+            days_subset = [(c, "Inventory Days") for c in DASH_CLARITIES]
+            styler = df_preview.style
+            map_fn = getattr(styler, "map", styler.applymap)
+            styled_preview = map_fn(style_inventory_days, subset=days_subset)
+
+            st.dataframe(styled_preview, use_container_width=True)
+
+            # Group Summary Matrix Preview
+            active_size_grp = dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
+            st.subheader(f"Inventory Days by Group — {active_size_grp}")
+            grp_rows = []
+            for g_col in GROUP_COLORS:
+                g_row = {"Color Group": g_col}
+                g_col_match = "LMN & Down" if g_col == "LMN & DOWN" else g_col
+                for g_clar in GROUP_CLARITIES:
+                    sub_st_g = st_mapped[
+                        (st_mapped["Shape"] == default_shape)
+                        & (st_mapped["Size Group"] == active_size_grp)
+                        & (st_mapped["Color Group"] == g_col_match)
+                        & (st_mapped["Clarity Group"] == g_clar)
+                    ]
+                    g_cost = float(sub_st_g["Cost Amt$"].sum())
+                    if g_cost <= 0 or sl_mapped.empty:
+                        g_row[g_clar] = ""
+                    else:
+                        sub_sl_g = sl_mapped[
+                            (sl_mapped["Shape"] == default_shape)
+                            & (sl_mapped["Size Group"] == active_size_grp)
+                            & (sl_mapped["Color Group"] == g_col_match)
+                            & (sl_mapped["Clarity Group"] == g_clar)
+                            & (sl_mapped["Date"].notna())
+                            & (sl_mapped["Date"] > cutoff_dt)
+                        ]
+                        g_sl_cost = float(sub_sl_g["Cost Amt$"].sum())
+                        if g_sl_cost <= 0:
+                            g_row[g_clar] = ""
+                        else:
+                            g_row[g_clar] = int(-(-g_cost // (g_sl_cost / float(last_days))))
+                grp_rows.append(g_row)
+
+            df_grp_preview = pd.DataFrame(grp_rows).set_index("Color Group")
+            grp_styler = df_grp_preview.style
+            grp_map_fn = getattr(grp_styler, "map", grp_styler.applymap)
+            styled_grp = grp_map_fn(style_inventory_days)
+            st.dataframe(styled_grp, use_container_width=True)
 
     except Exception as e:
         st.error(f"Error processing files: {e}")
