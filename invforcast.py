@@ -13,7 +13,7 @@ st.set_page_config(
     page_title="Inventory Forecasting & Stock Age Builder",
     page_icon="💎",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 st.markdown(
@@ -36,6 +36,13 @@ st.markdown(
     div[data-testid="stMetricValue"] {
         color: #58a6ff;
         font-weight: 700;
+    }
+    .control-bar {
+        background-color: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        padding: 14px 18px;
+        margin-bottom: 14px;
     }
     .stDownloadButton > button {
         background-color: #c00000 !important;
@@ -129,6 +136,17 @@ RAW_COLS = [
     "Date", "Age", "Stone No", "Shape", "Cts",
     "Color", "Clarity", "Cost Amt$", "Handler", "Pcs"
 ]
+
+# ---------------------------------------------------------
+# SESSION STATE FOR DYNAMIC SALE DAYS
+# ---------------------------------------------------------
+if "last_days_input" not in st.session_state:
+    st.session_state["last_days_input"] = 60
+
+
+def set_preset_days(days_val: int):
+    st.session_state["last_days_input"] = int(days_val)
+
 
 # ---------------------------------------------------------
 # FAST DATA LOADERS & NORMALIZERS
@@ -252,16 +270,14 @@ def fast_read_xlsx_sheet(file_bytes: bytes, target_sheet_name: str) -> pd.DataFr
         return normalize_raw_df(df)
 
 
-def load_uploaded_file(uploaded_file, preferred_sheet: str = None) -> pd.DataFrame:
-    name = uploaded_file.name.lower()
-    raw_bytes = uploaded_file.getvalue()
+@st.cache_data(show_spinner=False)
+def load_uploaded_file_cached(file_name: str, raw_bytes: bytes, preferred_sheet: str = None) -> pd.DataFrame:
+    name = file_name.lower()
     if name.endswith(".csv"):
         df = pd.read_csv(io.BytesIO(raw_bytes))
         return normalize_raw_df(df)
     elif name.endswith(".xlsx"):
-        if preferred_sheet:
-            return fast_read_xlsx_sheet(raw_bytes, preferred_sheet)
-        return fast_read_xlsx_sheet(raw_bytes, "")
+        return fast_read_xlsx_sheet(raw_bytes, preferred_sheet or "")
     elif name.endswith(".xlsb"):
         xls = pd.ExcelFile(io.BytesIO(raw_bytes), engine="pyxlsb")
         sheet_to_use = xls.sheet_names[0]
@@ -335,6 +351,8 @@ def build_forecasting_workbook(
     default_shape: str = "RBC",
     default_size: str = "1.00 UP",
     last_days: int = 60,
+    ref_date: date = None,
+    use_live_today: bool = True,
 ) -> bytes:
     output = io.BytesIO()
     wb = xlsxwriter.Workbook(output, {"in_memory": True})
@@ -633,7 +651,7 @@ def build_forecasting_workbook(
         "left": 1, "right": 2, "top": 2, "bottom": 2
     })
 
-    # Row 4 Controls
+    # Row 4 Controls (Shape, Size, Dynamic Last N Days Sale)
     ws_dash.write("G4", "Shape", fmt_ctrl_lbl)
     ws_dash.merge_range("H4:I4", default_shape, fmt_ctrl_val)
     ws_dash.data_validation("H4:I4", {"validate": "list", "source": "=List!$E$2:$E$15"})
@@ -644,10 +662,22 @@ def build_forecasting_workbook(
 
     ws_dash.write("O4", "Last", fmt_ctrl_lbl)
     ws_dash.write_number("P4", int(last_days), fmt_ctrl_val)
+    # Dropdown presets on P4 + allows typing ANY custom number of days directly in Excel
+    ws_dash.data_validation("P4", {
+        "validate": "list",
+        "source": ["15", "30", "45", "60", "90", "120", "180", "365"],
+        "error_type": "information",
+        "error_title": "Custom Sale Days",
+        "error_message": "Any custom positive integer number of days is accepted.",
+    })
     ws_dash.write("Q4", "Days Sale", fmt_ctrl_lbl)
-    ws_dash.write_formula("R4", "=TODAY()-P4", fmt_cutoff_date)
 
-    # Row 7 Banner
+    if use_live_today or ref_date is None:
+        ws_dash.write_formula("R4", "=TODAY()-P4", fmt_cutoff_date)
+    else:
+        ws_dash.write_formula("R4", f"=DATE({ref_date.year},{ref_date.month},{ref_date.day})-P4", fmt_cutoff_date)
+
+    # Row 7 Dynamic Banner (updates automatically whenever P4 changes)
     ws_dash.merge_range("C7:AG7", '="Inventory Forecasting (based on last "&P4&" days Sales)"', fmt_banner)
 
     # Row 8 & Row 9 Matrix Headers
@@ -790,14 +820,11 @@ def build_forecasting_workbook(
 # STREAMLIT UI
 # ---------------------------------------------------------
 st.title("💎 Inventory Forecasting & Stock Age Generator")
-st.caption("Appends new Sales rows, replaces Stock snapshot, and generates the exact 4-sheet Excel report with lookup formulas.")
+st.caption("Appends new Sales rows, replaces Stock snapshot, and generates the exact 4-sheet Excel report with dynamic Sale Days.")
 
 with st.sidebar:
-    st.header("Report Settings")
-    default_shape = st.selectbox("Default Shape (H4)", SHAPE_LIST, index=0)
-    default_size = st.selectbox("Default Size (L4)", [s[1] for s in SIZE_TABLE_DATA], index=16)
-    last_days = st.number_input("Last N Days Sale (P4)", min_value=1, max_value=365, value=60, step=1)
-    report_date = st.date_input("Report File Date", value=date.today())
+    st.header("Export & Deduplication Options")
+    report_date = st.date_input("Output Filename Date", value=date.today())
     dedup_sales = st.checkbox("Skip duplicate Sales (Stone No + Date)", value=True)
 
 col1, col2, col3 = st.columns(3)
@@ -822,41 +849,115 @@ with col3:
 
 if master_file or new_sales_file or new_stock_file:
     try:
-        with st.spinner("Processing Sales & Stock data..."):
+        with st.spinner("Loading & merging Sales and Stock data..."):
             existing_sales = pd.DataFrame(columns=RAW_COLS)
             if master_file is not None:
-                existing_sales = load_uploaded_file(master_file, preferred_sheet="sales ")
+                existing_sales = load_uploaded_file_cached(
+                    master_file.name, master_file.getvalue(), preferred_sheet="sales "
+                )
 
             added_sales = pd.DataFrame(columns=RAW_COLS)
             if new_sales_file is not None:
-                added_sales = load_uploaded_file(new_sales_file, preferred_sheet="sales ")
+                added_sales = load_uploaded_file_cached(
+                    new_sales_file.name, new_sales_file.getvalue(), preferred_sheet="sales "
+                )
 
             combined_sales = pd.concat([existing_sales, added_sales], ignore_index=True)
             if dedup_sales and not combined_sales.empty:
-                combined_sales = combined_sales.drop_duplicates(subset=["Stone No", "Date"], keep="last").reset_index(drop=True)
+                combined_sales = combined_sales.drop_duplicates(
+                    subset=["Stone No", "Date"], keep="last"
+                ).reset_index(drop=True)
 
             if new_stock_file is not None:
-                final_stock = load_uploaded_file(new_stock_file, preferred_sheet="Stock")
+                final_stock = load_uploaded_file_cached(
+                    new_stock_file.name, new_stock_file.getvalue(), preferred_sheet="Stock"
+                )
             elif master_file is not None:
-                final_stock = load_uploaded_file(master_file, preferred_sheet="Stock")
+                final_stock = load_uploaded_file_cached(
+                    master_file.name, master_file.getvalue(), preferred_sheet="Stock"
+                )
             else:
                 final_stock = pd.DataFrame(columns=RAW_COLS)
+
+        # -------------------------------------------------
+        # DYNAMIC CONTROL BAR (MIRRORS EXCEL ROW 4: H4, L4, P4, R4)
+        # -------------------------------------------------
+        st.markdown('<div class="control-bar">', unsafe_allow_html=True)
+        c_shp, c_siz, c_days, c_ref = st.columns([1.2, 1.2, 1.5, 1.6])
+
+        with c_shp:
+            default_shape = st.selectbox("Shape (H4)", SHAPE_LIST, index=0)
+
+        with c_siz:
+            default_size = st.selectbox("Size (L4)", [s[1] for s in SIZE_TABLE_DATA], index=16)
+
+        with c_days:
+            last_days = st.number_input(
+                "Last N Days Sale (P4)",
+                min_value=1,
+                max_value=3650,
+                step=1,
+                key="last_days_input",
+            )
+
+        with c_ref:
+            valid_sales_dates = combined_sales["Date"].dropna() if not combined_sales.empty else pd.Series(dtype="object")
+            latest_sale_dt = max(valid_sales_dates) if len(valid_sales_dates) > 0 else date.today()
+            ref_mode = st.selectbox(
+                "Cutoff Reference Date (R4)",
+                [
+                    "Today (Live =TODAY()-P4)",
+                    f"Latest Sales Date ({latest_sale_dt.strftime('%d-%b-%Y')})",
+                    "Custom Date",
+                ],
+                index=0,
+            )
+            if ref_mode == "Custom Date":
+                active_ref_date = st.date_input("Select Reference Date", value=latest_sale_dt, label_visibility="collapsed")
+                use_live_today = False
+            elif ref_mode.startswith("Latest Sales Date"):
+                active_ref_date = latest_sale_dt
+                use_live_today = False
+            else:
+                active_ref_date = date.today()
+                use_live_today = True
+
+        # Quick Preset Pills for Instant Dynamic Days Switching
+        p_cols = st.columns([1.2, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 3.0])
+        p_cols[0].markdown("**Quick Sale Days:**")
+        for idx_p, preset_d in enumerate([15, 30, 45, 60, 90, 180, 365], start=1):
+            p_cols[idx_p].button(
+                f"{preset_d}d",
+                key=f"preset_{preset_d}",
+                on_click=set_preset_days,
+                args=(preset_d,),
+                use_container_width=True,
+            )
+        cutoff_dt = active_ref_date - pd.Timedelta(days=int(last_days))
+        p_cols[8].markdown(f"**Cutoff Date (`R4`):** `{cutoff_dt.strftime('%d-%b-%Y')}`")
+        st.markdown("</div>", unsafe_allow_html=True)
 
         # KPI Cards
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Existing Sales Rows", f"{len(existing_sales):,}")
-        m2.metric("Total Sales Rows (After Append)", f"{len(combined_sales):,}", delta=f"+{len(combined_sales) - len(existing_sales):,}")
+        m2.metric(
+            "Total Sales Rows (After Append)",
+            f"{len(combined_sales):,}",
+            delta=f"+{len(combined_sales) - len(existing_sales):,}",
+        )
         m3.metric("Active Stock Pcs (Replaced)", f"{int(final_stock['Pcs'].sum()) if not final_stock.empty else 0:,}")
         avg_age = round(final_stock["Age"].mean(), 1) if not final_stock.empty else 0
         m4.metric("Avg. Stock Age (Days)", f"{avg_age}")
 
-        # Generate Excel Deliverable
+        # Generate Excel Deliverable with Dynamic P4 & R4
         excel_bytes = build_forecasting_workbook(
             sales_df=combined_sales,
             stock_df=final_stock,
             default_shape=default_shape,
             default_size=default_size,
             last_days=int(last_days),
+            ref_date=active_ref_date,
+            use_live_today=use_live_today,
         )
         out_filename = f"Inventory Forcasting updated on {report_date.strftime('%d-%m-%Y')}.xlsx"
 
@@ -868,11 +969,10 @@ if master_file or new_sales_file or new_stock_file:
         )
 
         # Live Matrix Preview in Streamlit (WITH MERGED CLARITY HEADERS)
-        st.subheader(f"Inventory Forecasting (based on last {last_days} days Sales) — {default_shape} | {default_size}")
+        st.subheader(f"Inventory Forecasting (based on last {int(last_days)} days Sales) — {default_shape} | {default_size}")
         if not final_stock.empty:
             st_mapped = map_groups_for_preview(final_stock)
             sl_mapped = map_groups_for_preview(combined_sales) if not combined_sales.empty else pd.DataFrame()
-            cutoff_dt = pd.Timestamp.today().date() - pd.Timedelta(days=int(last_days))
 
             col_tuples = []
             for clar in DASH_CLARITIES:
@@ -965,7 +1065,7 @@ if master_file or new_sales_file or new_stock_file:
 
             # Group Summary Matrix Preview
             active_size_grp = dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
-            st.subheader(f"Inventory Days by Group — {active_size_grp}")
+            st.subheader(f"Inventory Days by Group — {active_size_grp} (Last {int(last_days)} Days Sale)")
             grp_rows = []
             for g_col in GROUP_COLORS:
                 g_row = {"Color Group": g_col}
