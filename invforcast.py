@@ -318,6 +318,14 @@ def style_inventory_days(val):
     return ""
 
 
+def apply_cell_style(styler, func, subset=None):
+    """Compatible with both Pandas >= 2.1 (Styler.map) and older Pandas (Styler.applymap)."""
+    if hasattr(styler, "map"):
+        return styler.map(func, subset=subset) if subset is not None else styler.map(func)
+    legacy_fn = getattr(styler, "applymap")
+    return legacy_fn(func, subset=subset) if subset is not None else legacy_fn(func)
+
+
 # ---------------------------------------------------------
 # EXACT EXCEL WORKBOOK GENERATOR ('DITTO' REPLICA)
 # ---------------------------------------------------------
@@ -952,10 +960,7 @@ if master_file or new_sales_file or new_stock_file:
             )
 
             days_subset = [(c, "Inventory Days") for c in DASH_CLARITIES]
-            styler = df_preview.style
-            map_fn = getattr(styler, "map", styler.applymap)
-            styled_preview = map_fn(style_inventory_days, subset=days_subset)
-
+            styled_preview = apply_cell_style(df_preview.style, style_inventory_days, subset=days_subset)
             st.dataframe(styled_preview, use_container_width=True)
 
             # Group Summary Matrix Preview
@@ -992,9 +997,7 @@ if master_file or new_sales_file or new_stock_file:
                 grp_rows.append(g_row)
 
             df_grp_preview = pd.DataFrame(grp_rows).set_index("Color Group")
-            grp_styler = df_grp_preview.style
-            grp_map_fn = getattr(grp_styler, "map", grp_styler.applymap)
-            styled_grp = grp_map_fn(style_inventory_days)
+            styled_grp = apply_cell_style(df_grp_preview.style, style_inventory_days)
             st.dataframe(styled_grp, use_container_width=True)
 
     except Exception as e:
