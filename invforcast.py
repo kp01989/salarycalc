@@ -191,18 +191,20 @@ RAW_COLS = [
     "Color", "Clarity", "Cost Amt$", "Handler", "Pcs"
 ]
 
+MAPPED_COLS = ["Date_ord", "Size", "Size Group", "Color Group", "Clarity Group"]
+
 SALES_PARQUET_PATH = "data/sales.parquet"
 STOCK_PARQUET_PATH = "data/stock.parquet"
 LOG_JSON_PATH = "data/upload_log.json"
 
 
 # ---------------------------------------------------------
-# VECTORIZED MAPPING & FAST DATE HANDLING
+# VECTORIZED MAPPING & SELF-HEALING SCHEMA GUARD
 # ---------------------------------------------------------
 def add_mapped_columns_fast(df: pd.DataFrame) -> pd.DataFrame:
     """Vectorized Size/Color/Clarity group mapping (~15ms for 200,000 rows)."""
     if df is None or df.empty:
-        return pd.DataFrame(columns=RAW_COLS + ["Date_ord", "Size", "Size Group", "Color Group", "Clarity Group"])
+        return pd.DataFrame(columns=RAW_COLS + MAPPED_COLS)
     out = df.copy()
     cts_vals = pd.to_numeric(out["Cts"], errors="coerce").fillna(0.0).to_numpy()
     idx = np.clip(np.searchsorted(CTS_BINS, cts_vals, side="right") - 1, 0, len(CTS_BINS) - 1)
@@ -210,17 +212,23 @@ def add_mapped_columns_fast(df: pd.DataFrame) -> pd.DataFrame:
     out["Size Group"] = GROUP_LABELS[idx]
     out["Color Group"] = out["Color"].map(dict(COLOR_MAP_DATA)).fillna("Fancy Color")
     out["Clarity Group"] = out["Clarity"].map(dict(CLARITY_MAP_DATA)).fillna("")
-    # Fast integer date ordinal for sub-millisecond range filtering
     out["Date_ord"] = out["Date"].apply(lambda d: d.toordinal() if isinstance(d, (date, datetime)) else -1).astype(np.int32)
     return out
 
 
+def ensure_mapped_schema(df: pd.DataFrame) -> pd.DataFrame:
+    """Upgrades stale session_state DataFrames automatically so KeyError never occurs."""
+    if df is None or df.empty:
+        return add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+    if not set(MAPPED_COLS).issubset(df.columns):
+        return add_mapped_columns_fast(df)
+    return df
+
+
 def parse_smart_date_series(series: pd.Series) -> pd.Series:
-    """Vectorized date parser supporting Excel serial numbers, ISO, and DD-MM-YYYY."""
     if series.empty:
         return pd.Series(dtype="object")
     s_clean = series.copy()
-    # Check if already date/datetime
     if pd.api.types.is_datetime64_any_dtype(s_clean):
         return s_clean.dt.date
 
@@ -395,7 +403,6 @@ def parse_uploaded_bytes_cached(file_name: str, raw_bytes: bytes, preferred_shee
         df = pd.read_csv(io.BytesIO(raw_bytes))
         return normalize_raw_df(df)
 
-    # Try Rust-based python-calamine first (reads 186k rows in ~0.5s!)
     try:
         xls = pd.ExcelFile(io.BytesIO(raw_bytes), engine="calamine")
         sheet_to_use = xls.sheet_names[0]
@@ -425,6 +432,7 @@ def parse_uploaded_bytes_cached(file_name: str, raw_bytes: bytes, preferred_shee
 def deduplicate_sales(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return df
+    df = ensure_mapped_schema(df)
     has_stone = df["Stone No"].astype(str).str.strip() != ""
     with_stone = df[has_stone].drop_duplicates(subset=["Stone No", "Date"], keep="last")
     without_stone = df[~has_stone]
@@ -689,7 +697,6 @@ def build_forecasting_workbook(
             "columns": [{"header": h} for h in headers],
         })
 
-        # Bulk column writes (fast C-level loop, zero per-cell formula overhead)
         dates_list = [
             datetime(d.year, d.month, d.day) if isinstance(d, (datetime, date, pd.Timestamp)) else None
             for d in df["Date"].tolist()
@@ -1019,7 +1026,6 @@ def build_forecasting_workbook(
     txt_xf = txt_fmt.xf_index
     wb.close()
 
-    # Fast-inject K:N VLOOKUP formulas into sheet1.xml (sales) and sheet3.xml (Stock)
     final_output = io.BytesIO()
     with zipfile.ZipFile(raw_output, "r") as zin, zipfile.ZipFile(final_output, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
@@ -1058,6 +1064,10 @@ if gh_cfg["enabled"] and not st.session_state["db_loaded"]:
         st.session_state["upload_logs"] = u_logs
         st.session_state["db_loaded"] = True
         st.session_state["last_sync_ist"] = datetime.now(IST).strftime("%d-%b-%Y %I:%M %p IST")
+
+# Auto-heal stale session state DataFrames if code was updated mid-session
+st.session_state["sales_df"] = ensure_mapped_schema(st.session_state["sales_df"])
+st.session_state["stock_df"] = ensure_mapped_schema(st.session_state["stock_df"])
 
 
 def set_preset_days(days_val: int):
@@ -1120,8 +1130,8 @@ with st.sidebar:
             with st.spinner("Syncing from GitHub DB..."):
                 cached_download_cloud_db.clear()
                 s_df, st_df, u_logs = load_all_from_cloud_db(gh_cfg)
-                st.session_state["sales_df"] = s_df
-                st.session_state["stock_df"] = st_df
+                st.session_state["sales_df"] = ensure_mapped_schema(s_df)
+                st.session_state["stock_df"] = ensure_mapped_schema(st_df)
                 st.session_state["upload_logs"] = u_logs
                 st.session_state["ready_excel_bytes"] = None
                 st.session_state["last_sync_ist"] = datetime.now(IST).strftime("%d-%b-%Y %I:%M %p IST")
@@ -1478,10 +1488,10 @@ with tab_upload:
                     merged = pd.concat([st.session_state["sales_df"], parsed_sales], ignore_index=True)
                     if dedup_sales:
                         merged = deduplicate_sales(merged)
-                    st.session_state["sales_df"] = merged
-                    added_net = len(merged) - before_cnt
+                    st.session_state["sales_df"] = ensure_mapped_schema(merged)
+                    added_net = len(st.session_state["sales_df"]) - before_cnt
                     if save_state_to_cloud("Append Sales", new_sales_up.name, added_net, save_sales=True, save_stock=False):
-                        st.success(f"Done! Added {added_net:,} net rows. Total Sales DB: {len(merged):,} rows.")
+                        st.success(f"Done! Added {added_net:,} net rows. Total Sales DB: {len(st.session_state['sales_df']):,} rows.")
                         st.rerun()
 
     with up_c2:
@@ -1493,7 +1503,7 @@ with tab_upload:
             st.write(f"Detected **{len(parsed_stock):,} rows** | Total Cost Amt$: **${parsed_stock['Cost Amt$'].sum():,.2f}**")
             if st.button("🔄 Replace & Save Stock to Cloud DB", type="primary", use_container_width=True):
                 with st.spinner("Replacing Stock in Cloud DB..."):
-                    st.session_state["stock_df"] = parsed_stock
+                    st.session_state["stock_df"] = ensure_mapped_schema(parsed_stock)
                     if save_state_to_cloud("Replace Stock", new_stock_up.name, len(parsed_stock), save_sales=False, save_stock=True):
                         st.success(f"Done! Stock replaced with {len(parsed_stock):,} rows.")
                         st.rerun()
@@ -1511,8 +1521,8 @@ with tab_upload:
             with st.spinner("Uploading Master Sales & Stock Parquet files to Cloud DB..."):
                 if dedup_sales:
                     seed_sales = deduplicate_sales(seed_sales)
-                st.session_state["sales_df"] = seed_sales
-                st.session_state["stock_df"] = seed_stock
+                st.session_state["sales_df"] = ensure_mapped_schema(seed_sales)
+                st.session_state["stock_df"] = ensure_mapped_schema(seed_stock)
                 if save_state_to_cloud("Seed Master Workbook", master_seed_up.name, len(seed_sales) + len(seed_stock), save_sales=True, save_stock=True):
                     st.success("Master Workbook successfully saved to Cloud DB!")
                     st.rerun()
@@ -1547,9 +1557,9 @@ with tab_backup:
                 with st.spinner("Restoring backup to Cloud DB..."):
                     with zipfile.ZipFile(io.BytesIO(restore_zip.getvalue()), "r") as zf:
                         if "sales.parquet" in zf.namelist():
-                            st.session_state["sales_df"] = parquet_bytes_to_df(zf.read("sales.parquet"))
+                            st.session_state["sales_df"] = ensure_mapped_schema(parquet_bytes_to_df(zf.read("sales.parquet")))
                         if "stock.parquet" in zf.namelist():
-                            st.session_state["stock_df"] = parquet_bytes_to_df(zf.read("stock.parquet"))
+                            st.session_state["stock_df"] = ensure_mapped_schema(parquet_bytes_to_df(zf.read("stock.parquet")))
                         if "upload_log.json" in zf.namelist():
                             st.session_state["upload_logs"] = json.loads(zf.read("upload_log.json").decode("utf-8"))
                     if save_state_to_cloud("Zip Restore", restore_zip.name, len(st.session_state["sales_df"]), save_sales=True, save_stock=True):
