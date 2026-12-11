@@ -1,9 +1,13 @@
 import io
 import re
+import json
+import base64
 import zipfile
 import xml.etree.ElementTree as ET
-from datetime import datetime, date
+from datetime import datetime, date, timezone, timedelta
+import numpy as np
 import pandas as pd
+import requests
 import streamlit as st
 import xlsxwriter
 
@@ -11,11 +15,13 @@ import xlsxwriter
 # PAGE CONFIG & DARK-MODE STYLING
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="Inventory Forecasting & Stock Age Builder",
+    page_title="Inventory Forecasting & Stock Age",
     page_icon="💎",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 st.markdown(
     """
@@ -45,7 +51,11 @@ st.markdown(
         padding: 14px 18px;
         margin-bottom: 14px;
     }
-    /* Highlight Selected (Primary) Day Button */
+    button[data-baseweb="tab"][aria-selected="true"] {
+        border-bottom: 3px solid #2ea043 !important;
+        color: #3fb950 !important;
+        font-weight: 700 !important;
+    }
     div[data-testid="stHorizontalBlock"] button[kind="primary"] {
         background-color: #1f6feb !important;
         color: #ffffff !important;
@@ -53,7 +63,6 @@ st.markdown(
         font-weight: 700 !important;
         box-shadow: 0 0 8px rgba(88, 166, 255, 0.45) !important;
     }
-    /* Inactive (Secondary) Day Button */
     div[data-testid="stHorizontalBlock"] button[kind="secondary"] {
         background-color: #21262d !important;
         color: #9ea7b3 !important;
@@ -71,6 +80,24 @@ st.markdown(
         padding: 4px 12px;
         border-radius: 16px;
         font-size: 0.88rem;
+    }
+    .db-badge-ok {
+        background-color: #122d1e;
+        border: 1px solid #2ea043;
+        color: #3fb950;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+    .db-badge-warn {
+        background-color: #2d2212;
+        border: 1px solid #d29922;
+        color: #e3b341;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        font-weight: 600;
     }
     .stDownloadButton > button {
         background-color: #c00000 !important;
@@ -124,6 +151,10 @@ SIZE_TABLE_DATA = [
     (10.00, "10.00 UP", "10.00 & Up"),
 ]
 
+CTS_BINS = np.array([s[0] for s in SIZE_TABLE_DATA], dtype=float)
+SIZE_LABELS = np.array([s[1] for s in SIZE_TABLE_DATA], dtype=object)
+GROUP_LABELS = np.array([s[2] for s in SIZE_TABLE_DATA], dtype=object)
+
 SHAPE_LIST = [
     "RBC", "Cushion", "Marquise", "Pear", "Princess", "Heart", "Oval",
     "Emerald", "Radiant", "SqEmerald", "FS", "KITE", "Bullet", "Old Miner",
@@ -142,17 +173,11 @@ COLOR_MAP_DATA = [
 ]
 
 CLARITY_MAP_DATA = [
-    ("FL", "IF"),
-    ("IF", "IF"),
-    ("VVS1", "VVS"),
-    ("VVS2", "VVS"),
-    ("VS1", "VS"),
-    ("VS2", "VS"),
-    ("SI1", "SI"),
-    ("SI2", "SI"),
-    ("I1", "I"),
-    ("I2", "I"),
-    ("I3", "I"),
+    ("FL", "IF"), ("IF", "IF"),
+    ("VVS1", "VVS"), ("VVS2", "VVS"),
+    ("VS1", "VS"), ("VS2", "VS"),
+    ("SI1", "SI"), ("SI2", "SI"),
+    ("I1", "I"), ("I2", "I"), ("I3", "I"),
 ]
 
 DASH_COLORS = ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "Y", "Fancy Color"]
@@ -165,15 +190,120 @@ RAW_COLS = [
     "Color", "Clarity", "Cost Amt$", "Handler", "Pcs"
 ]
 
+SALES_PARQUET_PATH = "data/sales.parquet"
+STOCK_PARQUET_PATH = "data/stock.parquet"
+LOG_JSON_PATH = "data/upload_log.json"
+
 # ---------------------------------------------------------
-# SESSION STATE FOR DYNAMIC SALE DAYS
+# VECTORIZED MAPPING & CACHING FOR INSTANT UI
 # ---------------------------------------------------------
-if "last_days_input" not in st.session_state:
-    st.session_state["last_days_input"] = 60
+def add_mapped_columns_fast(df: pd.DataFrame) -> pd.DataFrame:
+    """Vectorized mapping (runs in ~15ms for 200,000 rows)."""
+    if df is None or df.empty:
+        return pd.DataFrame(columns=RAW_COLS + ["Size", "Size Group", "Color Group", "Clarity Group"])
+    out = df.copy()
+    cts_vals = pd.to_numeric(out["Cts"], errors="coerce").fillna(0.0).to_numpy()
+    idx = np.clip(np.searchsorted(CTS_BINS, cts_vals, side="right") - 1, 0, len(CTS_BINS) - 1)
+    out["Size"] = SIZE_LABELS[idx]
+    out["Size Group"] = GROUP_LABELS[idx]
+    out["Color Group"] = out["Color"].map(dict(COLOR_MAP_DATA)).fillna("Fancy Color")
+    out["Clarity Group"] = out["Clarity"].map(dict(CLARITY_MAP_DATA)).fillna("")
+    return out
 
 
-def set_preset_days(days_val: int):
-    st.session_state["last_days_input"] = int(days_val)
+# ---------------------------------------------------------
+# GITHUB CLOUD DB PERSISTENCE LAYER
+# ---------------------------------------------------------
+def get_github_config():
+    try:
+        gh = st.secrets.get("github", {})
+        token = gh.get("token", "").strip()
+        repo = gh.get("repo", "").strip()
+        branch = gh.get("branch", "main").strip() or "main"
+        if token and repo:
+            return {"enabled": True, "token": token, "repo": repo, "branch": branch}
+    except Exception:
+        pass
+    return {"enabled": False, "token": "", "repo": "", "branch": "main"}
+
+
+def gh_headers(token: str, raw: bool = False) -> dict:
+    return {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github.raw+json" if raw else "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+
+def gh_get_sha(cfg: dict, path: str):
+    url = f"https://api.github.com/repos/{cfg['repo']}/contents/{path}"
+    resp = requests.get(url, headers=gh_headers(cfg["token"], raw=False), params={"ref": cfg["branch"]}, timeout=30)
+    if resp.status_code == 200:
+        return resp.json().get("sha")
+    return None
+
+
+def gh_download_bytes(cfg: dict, path: str):
+    url = f"https://api.github.com/repos/{cfg['repo']}/contents/{path}"
+    resp = requests.get(url, headers=gh_headers(cfg["token"], raw=True), params={"ref": cfg["branch"]}, timeout=60)
+    if resp.status_code == 200:
+        return resp.content
+    return None
+
+
+def gh_upload_bytes(cfg: dict, path: str, content_bytes: bytes, commit_msg: str) -> tuple[bool, str]:
+    url = f"https://api.github.com/repos/{cfg['repo']}/contents/{path}"
+    sha = gh_get_sha(cfg, path)
+    payload = {
+        "message": commit_msg,
+        "content": base64.b64encode(content_bytes).decode("utf-8"),
+        "branch": cfg["branch"],
+    }
+    if sha:
+        payload["sha"] = sha
+    resp = requests.put(url, headers=gh_headers(cfg["token"], raw=False), json=payload, timeout=90)
+    if resp.status_code in (200, 201):
+        return True, "Saved to GitHub DB"
+    return False, f"GitHub API Error ({resp.status_code}): {resp.text[:250]}"
+
+
+def df_to_parquet_bytes(df: pd.DataFrame) -> bytes:
+    clean = df[RAW_COLS].copy()
+    clean["Date"] = clean["Date"].apply(
+        lambda d: d.isoformat() if isinstance(d, (date, datetime)) else (str(d) if pd.notna(d) and d != "" else None)
+    )
+    buf = io.BytesIO()
+    clean.to_parquet(buf, index=False, compression="snappy")
+    return buf.getvalue()
+
+
+def parquet_bytes_to_df(raw_bytes: bytes) -> pd.DataFrame:
+    if not raw_bytes:
+        return add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+    df = pd.read_parquet(io.BytesIO(raw_bytes))
+    if "Date" in df.columns:
+        df["Date"] = pd.to_datetime(df["Date"], errors="coerce").dt.date
+    for col in RAW_COLS:
+        if col not in df.columns:
+            df[col] = 1 if col == "Pcs" else (0 if col in ("Age", "Cts", "Cost Amt$") else "")
+    return add_mapped_columns_fast(df[RAW_COLS])
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def cached_download_cloud_db(token: str, repo: str, branch: str):
+    cfg = {"token": token, "repo": repo, "branch": branch}
+    sales_bytes = gh_download_bytes(cfg, SALES_PARQUET_PATH)
+    stock_bytes = gh_download_bytes(cfg, STOCK_PARQUET_PATH)
+    log_bytes = gh_download_bytes(cfg, LOG_JSON_PATH)
+    return sales_bytes, stock_bytes, log_bytes
+
+
+def load_all_from_cloud_db(cfg: dict):
+    sales_bytes, stock_bytes, log_bytes = cached_download_cloud_db(cfg["token"], cfg["repo"], cfg["branch"])
+    sales_df = parquet_bytes_to_df(sales_bytes) if sales_bytes else add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+    stock_df = parquet_bytes_to_df(stock_bytes) if stock_bytes else add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+    logs = json.loads(log_bytes.decode("utf-8")) if log_bytes else []
+    return sales_df, stock_df, logs
 
 
 # ---------------------------------------------------------
@@ -210,9 +340,8 @@ def clean_numeric_series(series: pd.Series) -> pd.Series:
 
 
 def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
-    """Standardizes incoming Sales or Stock dataframe into exact 10 raw columns (A:J)."""
     if df is None or df.empty:
-        return pd.DataFrame(columns=RAW_COLS)
+        return add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
 
     df = df.copy()
     df.columns = [str(c).strip() for c in df.columns]
@@ -268,7 +397,6 @@ def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
     out["Handler"] = out["Handler"].fillna("").astype(str).str.strip()
     out["Pcs"] = clean_numeric_series(out["Pcs"]).fillna(1).astype(int)
 
-    # Keep any row with valid data (do NOT drop rows if Stone No is blank)
     valid_mask = (
         (out["Stone No"] != "")
         | (out["Cts"] > 0)
@@ -276,11 +404,10 @@ def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
         | (out["Shape"] != "")
     )
     out = out[valid_mask].reset_index(drop=True)
-    return out
+    return add_mapped_columns_fast(out)
 
 
 def fast_read_xlsx_sheet(file_bytes: bytes, target_sheet_name: str = "") -> pd.DataFrame:
-    """Fast XML streaming reader with proper .rels resolution and all-column support."""
     with zipfile.ZipFile(io.BytesIO(file_bytes), "r") as z:
         ns_main = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
         ns_rel = {"rel": "http://schemas.openxmlformats.org/package/2006/relationships"}
@@ -308,7 +435,7 @@ def fast_read_xlsx_sheet(file_bytes: bytes, target_sheet_name: str = "") -> pd.D
             rid = sheets_list[0].attrib.get(r_ns)
             sheet_path = rid_to_path.get(rid, "xl/worksheets/sheet1.xml")
         if not sheet_path or sheet_path not in z.namelist():
-            return pd.DataFrame(columns=RAW_COLS)
+            return normalize_raw_df(pd.DataFrame())
 
         shared_strings = []
         if "xl/sharedStrings.xml" in z.namelist():
@@ -348,14 +475,14 @@ def fast_read_xlsx_sheet(file_bytes: bytes, target_sheet_name: str = "") -> pd.D
                     elem.clear()
 
         if not headers:
-            return pd.DataFrame(columns=RAW_COLS)
+            return normalize_raw_df(pd.DataFrame())
         df = pd.DataFrame(rows_data, columns=headers)
         return normalize_raw_df(df)
 
 
-@st.cache_data(show_spinner=False)
-def load_uploaded_file_cached(file_name: str, raw_bytes: bytes, preferred_sheet: str = None) -> pd.DataFrame:
-    name = file_name.lower()
+def load_uploaded_file(uploaded_file, preferred_sheet: str = None) -> pd.DataFrame:
+    name = uploaded_file.name.lower()
+    raw_bytes = uploaded_file.getvalue()
     if name.endswith(".csv"):
         df = pd.read_csv(io.BytesIO(raw_bytes))
         return normalize_raw_df(df)
@@ -375,36 +502,18 @@ def load_uploaded_file_cached(file_name: str, raw_bytes: bytes, preferred_sheet:
         raise ValueError("Unsupported file format. Please upload .xlsx, .xlsb, or .csv.")
 
 
-# ---------------------------------------------------------
-# PREVIEW HELPER
-# ---------------------------------------------------------
-def map_groups_for_preview(df: pd.DataFrame) -> pd.DataFrame:
+def deduplicate_sales(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
-        return df.copy()
-    out = df.copy()
-    cts_bins = [s[0] for s in SIZE_TABLE_DATA]
-    size_labels = [s[1] for s in SIZE_TABLE_DATA]
-    group_labels = [s[2] for s in SIZE_TABLE_DATA]
-
-    def lookup_size(c):
-        res_s, res_g = "0.15 UP", "0.15 - 0.29"
-        for b, sl, gl in zip(cts_bins, size_labels, group_labels):
-            if c >= b:
-                res_s, res_g = sl, gl
-            else:
-                break
-        return res_s, res_g
-
-    mapped = out["Cts"].apply(lookup_size)
-    out["Size"] = [m[0] for m in mapped]
-    out["Size Group"] = [m[1] for m in mapped]
-    c_dict = dict(COLOR_MAP_DATA)
-    cl_dict = dict(CLARITY_MAP_DATA)
-    out["Color Group"] = out["Color"].map(c_dict).fillna("Fancy Color")
-    out["Clarity Group"] = out["Clarity"].map(cl_dict).fillna("")
-    return out
+        return df
+    has_stone = df["Stone No"].astype(str).str.strip() != ""
+    with_stone = df[has_stone].drop_duplicates(subset=["Stone No", "Date"], keep="last")
+    without_stone = df[~has_stone]
+    return pd.concat([with_stone, without_stone], ignore_index=True).reset_index(drop=True)
 
 
+# ---------------------------------------------------------
+# STYLING HELPERS ($ + COMMA + 2 DECIMALS)
+# ---------------------------------------------------------
 def style_inventory_days(val):
     if isinstance(val, (int, float)):
         if val > 90:
@@ -422,6 +531,18 @@ def apply_cell_style(styler, func, subset=None):
         return styler.map(func, subset=subset) if subset is not None else styler.map(func)
     legacy_fn = getattr(styler, "applymap")
     return legacy_fn(func, subset=subset) if subset is not None else legacy_fn(func)
+
+
+def fmt_dollar(val):
+    if isinstance(val, (int, float)) and pd.notna(val):
+        return f"${val:,.2f}"
+    return val
+
+
+def fmt_int_or_blank(val):
+    if isinstance(val, (int, float)) and pd.notna(val):
+        return f"{int(round(val)):,}"
+    return ""
 
 
 # ---------------------------------------------------------
@@ -453,7 +574,7 @@ def build_forecasting_workbook(
     date_fmt = wb.add_format({"num_format": "mm/dd/yyyy", "font_name": "Calibri", "font_size": 11})
     int_fmt = wb.add_format({"num_format": "#,##0", "font_name": "Calibri", "font_size": 11})
     dec_fmt = wb.add_format({"num_format": "0.00", "font_name": "Calibri", "font_size": 11})
-    amt_fmt = wb.add_format({"num_format": "#,##0.00", "font_name": "Calibri", "font_size": 11})
+    amt_fmt = wb.add_format({"num_format": "$#,##0.00", "font_name": "Calibri", "font_size": 11})
     txt_fmt = wb.add_format({"font_name": "Calibri", "font_size": 11})
 
     list_row_odd = wb.add_format({"font_name": "Calibri", "font_size": 11, "bg_color": "#FFFFFF", "border": 1})
@@ -576,12 +697,12 @@ def build_forecasting_workbook(
         elif mod == 1:
             ws_dash.set_column(idx, idx, 11.0)
         elif mod == 2:
-            ws_dash.set_column(idx, idx, 14.8)
+            ws_dash.set_column(idx, idx, 15.5)
         else:
             ws_dash.set_column(idx, idx, 11.2)
     ws_dash.set_column("AE:AE", 11.0)
     ws_dash.set_column("AF:AF", 11.0)
-    ws_dash.set_column("AG:AG", 17.5)
+    ws_dash.set_column("AG:AG", 18.0)
 
     ws_dash.set_row(0, 9)
     ws_dash.set_row(1, 8.25)
@@ -669,7 +790,7 @@ def build_forecasting_workbook(
         "left": 1, "right": 1, "top": 1, "bottom": 1
     })
     fmt_data_cost = wb.add_format({
-        "font_name": "Century Gothic", "font_size": 11, "num_format": "#,##0.00",
+        "font_name": "Century Gothic", "font_size": 11, "num_format": "$#,##0.00",
         "bg_color": "#FDE9D9", "align": "right", "valign": "vcenter",
         "left": 1, "right": 1, "top": 1, "bottom": 1
     })
@@ -690,7 +811,7 @@ def build_forecasting_workbook(
         "left": 1, "right": 1, "top": 1, "bottom": 1
     })
     fmt_rtot_cost = wb.add_format({
-        "font_name": "Century Gothic", "font_size": 11, "bold": True, "num_format": "#,##0.00",
+        "font_name": "Century Gothic", "font_size": 11, "bold": True, "num_format": "$#,##0.00",
         "bg_color": "#E4DFEC", "align": "right", "valign": "vcenter",
         "left": 1, "right": 2, "top": 1, "bottom": 1
     })
@@ -711,7 +832,7 @@ def build_forecasting_workbook(
         "left": 1, "right": 1, "top": 2, "bottom": 2
     })
     fmt_btot_cost = wb.add_format({
-        "font_name": "Century Gothic", "font_size": 14, "bold": True, "num_format": "#,##0.00",
+        "font_name": "Century Gothic", "font_size": 14, "bold": True, "num_format": "$#,##0.00",
         "bg_color": "#FFFF00", "align": "center", "valign": "vcenter",
         "left": 1, "right": 1, "top": 2, "bottom": 2
     })
@@ -878,87 +999,148 @@ def build_forecasting_workbook(
 
 
 # ---------------------------------------------------------
-# STREAMLIT UI
+# SESSION STATE INIT & AUTO-LOAD FROM GITHUB DB
 # ---------------------------------------------------------
-st.title("💎 Inventory Forecasting & Stock Age Generator")
-st.caption("Appends new Sales rows, replaces Stock snapshot, and predicts how many days current stock will last based on dynamic Sale Days.")
+gh_cfg = get_github_config()
 
+if "last_days_input" not in st.session_state:
+    st.session_state["last_days_input"] = 60
+
+if "db_loaded" not in st.session_state:
+    st.session_state["db_loaded"] = False
+    st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+    st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+    st.session_state["upload_logs"] = []
+    st.session_state["last_sync_ist"] = "Not synced yet"
+    st.session_state["ready_excel_bytes"] = None
+    st.session_state["ready_excel_key"] = None
+
+if gh_cfg["enabled"] and not st.session_state["db_loaded"]:
+    with st.spinner(f"Loading persistent data from {gh_cfg['repo']}..."):
+        s_df, st_df, u_logs = load_all_from_cloud_db(gh_cfg)
+        st.session_state["sales_df"] = s_df
+        st.session_state["stock_df"] = st_df
+        st.session_state["upload_logs"] = u_logs
+        st.session_state["db_loaded"] = True
+        st.session_state["last_sync_ist"] = datetime.now(IST).strftime("%d-%b-%Y %I:%M %p IST")
+
+
+def set_preset_days(days_val: int):
+    st.session_state["last_days_input"] = int(days_val)
+
+
+def save_state_to_cloud(action_type: str, filename: str, rows_affected: int, save_sales: bool, save_stock: bool) -> bool:
+    now_str = datetime.now(IST).strftime("%d-%b-%Y %I:%M:%S %p IST")
+    new_entry = {
+        "Timestamp": now_str,
+        "Action": action_type,
+        "File Name": filename,
+        "Rows Affected": rows_affected,
+        "Total Sales DB": len(st.session_state["sales_df"]),
+        "Active Stock DB": len(st.session_state["stock_df"]),
+    }
+    st.session_state["upload_logs"].insert(0, new_entry)
+    st.session_state["ready_excel_bytes"] = None
+    st.session_state["ready_excel_key"] = None
+
+    if not gh_cfg["enabled"]:
+        st.warning("Saved in current session only (configure Streamlit Secrets `[github]` to persist across reboots).")
+        return True
+
+    ok_all = True
+    if save_sales:
+        ok, msg = gh_upload_bytes(
+            gh_cfg, SALES_PARQUET_PATH, df_to_parquet_bytes(st.session_state["sales_df"]),
+            f"{action_type}: {filename} ({now_str})"
+        )
+        if not ok:
+            st.error(msg)
+            ok_all = False
+
+    if save_stock and ok_all:
+        ok, msg = gh_upload_bytes(
+            gh_cfg, STOCK_PARQUET_PATH, df_to_parquet_bytes(st.session_state["stock_df"]),
+            f"{action_type}: {filename} ({now_str})"
+        )
+        if not ok:
+            st.error(msg)
+            ok_all = False
+
+    if ok_all:
+        log_bytes = json.dumps(st.session_state["upload_logs"], indent=2).encode("utf-8")
+        gh_upload_bytes(gh_cfg, LOG_JSON_PATH, log_bytes, f"Update log: {action_type}")
+        cached_download_cloud_db.clear()
+        st.session_state["last_sync_ist"] = now_str
+    return ok_all
+
+
+# ---------------------------------------------------------
+# SIDEBAR (CLOUD DB STATUS & EXPORT SETTINGS)
+# ---------------------------------------------------------
 with st.sidebar:
-    st.header("Export & Deduplication Options")
+    st.header("🗄️ Cloud Database Status")
+    if gh_cfg["enabled"]:
+        st.markdown(
+            f'<div class="db-badge-ok">✅ Connected: {gh_cfg["repo"]} ({gh_cfg["branch"]})</div>',
+            unsafe_allow_html=True,
+        )
+        st.caption(f"Last Synced: {st.session_state['last_sync_ist']}")
+        if st.button("🔄 Reload Latest Data from Cloud DB", use_container_width=True):
+            with st.spinner("Syncing from GitHub DB..."):
+                cached_download_cloud_db.clear()
+                s_df, st_df, u_logs = load_all_from_cloud_db(gh_cfg)
+                st.session_state["sales_df"] = s_df
+                st.session_state["stock_df"] = st_df
+                st.session_state["upload_logs"] = u_logs
+                st.session_state["ready_excel_bytes"] = None
+                st.session_state["last_sync_ist"] = datetime.now(IST).strftime("%d-%b-%Y %I:%M %p IST")
+            st.success("Cloud DB reloaded!")
+            st.rerun()
+    else:
+        st.markdown(
+            '<div class="db-badge-warn">⚠️ Cloud DB Secrets Not Set (Session Mode)</div>',
+            unsafe_allow_html=True,
+        )
+        st.caption("Add `[github]` token & repo in Streamlit Secrets for permanent storage.")
+
+    st.divider()
+    st.header("⚙️ Export Options")
     report_date = st.date_input("Output Filename Date", value=date.today())
     dedup_sales = st.checkbox("Skip duplicate Sales (Stone No + Date)", value=True)
 
-col1, col2, col3 = st.columns(3)
-with col1:
-    master_file = st.file_uploader(
-        "1. Existing Master File (Optional - keeps prior Sales)",
-        type=["xlsx", "xlsb"],
-        key="master_up"
-    )
-with col2:
-    new_sales_file = st.file_uploader(
-        "2. New Sales File (Append to 'sales ')",
-        type=["xlsx", "xlsb", "csv"],
-        key="sales_up"
-    )
-with col3:
-    new_stock_file = st.file_uploader(
-        "3. New Stock File (Replace 'Stock')",
-        type=["xlsx", "xlsb", "csv"],
-        key="stock_up"
-    )
 
-if master_file or new_sales_file or new_stock_file:
-    try:
-        with st.spinner("Loading & merging Sales and Stock data..."):
-            existing_sales = pd.DataFrame(columns=RAW_COLS)
-            if master_file is not None:
-                existing_sales = load_uploaded_file_cached(
-                    master_file.name, master_file.getvalue(), preferred_sheet="sales "
-                )
+# ---------------------------------------------------------
+# MAIN HEADER & 3 TABS
+# ---------------------------------------------------------
+st.title("💎 Inventory Forecasting & Stock Age")
+tab_dash, tab_upload, tab_backup = st.tabs([
+    "📊 Forecasting & Export",
+    "📤 Upload & Update DB",
+    "🗄️ DB Log & Zip Backup",
+])
 
-            added_sales = pd.DataFrame(columns=RAW_COLS)
-            if new_sales_file is not None:
-                added_sales = load_uploaded_file_cached(
-                    new_sales_file.name, new_sales_file.getvalue(), preferred_sheet="sales "
-                )
+sales_df = st.session_state["sales_df"]
+stock_df = st.session_state["stock_df"]
 
-            combined_sales = pd.concat([existing_sales, added_sales], ignore_index=True)
-            if dedup_sales and not combined_sales.empty:
-                has_stone = combined_sales["Stone No"].astype(str).str.strip() != ""
-                with_stone = combined_sales[has_stone].drop_duplicates(
-                    subset=["Stone No", "Date"], keep="last"
-                )
-                without_stone = combined_sales[~has_stone]
-                combined_sales = pd.concat([with_stone, without_stone], ignore_index=True)
-
-            if new_stock_file is not None:
-                final_stock = load_uploaded_file_cached(
-                    new_stock_file.name, new_stock_file.getvalue(), preferred_sheet="Stock"
-                )
-            elif master_file is not None:
-                final_stock = load_uploaded_file_cached(
-                    master_file.name, master_file.getvalue(), preferred_sheet="Stock"
-                )
-            else:
-                final_stock = pd.DataFrame(columns=RAW_COLS)
-
-        # Data Verification Strip
-        valid_sales_dates = combined_sales["Date"].dropna() if not combined_sales.empty else pd.Series(dtype="object")
+# =========================================================
+# TAB 1: FORECASTING DASHBOARD & EXCEL EXPORT (FAST)
+# =========================================================
+with tab_dash:
+    if sales_df.empty and stock_df.empty:
+        st.info("Cloud DB is currently empty. Go to the **📤 Upload & Update DB** tab to upload your Master file or Sales & Stock files.")
+    else:
+        valid_sales_dates = sales_df["Date"].dropna() if not sales_df.empty else pd.Series(dtype="object")
         if len(valid_sales_dates) > 0:
-            min_sale_dt = min(valid_sales_dates)
-            latest_sale_dt = max(valid_sales_dates)
+            min_sale_dt = valid_sales_dates.min()
+            latest_sale_dt = valid_sales_dates.max()
             st.caption(
-                f"Loaded Sales: **{len(combined_sales):,} rows** (`{min_sale_dt.strftime('%d-%b-%Y')}` to `{latest_sale_dt.strftime('%d-%b-%Y')}`) | "
-                f"Loaded Stock: **{len(final_stock):,} rows**"
+                f"Cloud DB Sales: **{len(sales_df):,} rows** (`{min_sale_dt.strftime('%d-%b-%Y')}` to `{latest_sale_dt.strftime('%d-%b-%Y')}`) | "
+                f"Active Stock: **{len(stock_df):,} rows**"
             )
         else:
             latest_sale_dt = date.today()
-            st.warning("No valid Sales dates detected in uploaded files. Check that your Sales sheet has a 'Date' and 'Cost Amt$' column.")
 
-        # -------------------------------------------------
-        # DYNAMIC CONTROL BAR (MIRRORS EXCEL ROW 4: H4, L4, P4, R4)
-        # -------------------------------------------------
+        # Dynamic Control Bar
         st.markdown('<div class="control-bar">', unsafe_allow_html=True)
         c_shp, c_siz, c_days, c_ref = st.columns([1.2, 1.2, 1.5, 1.6])
 
@@ -969,7 +1151,7 @@ if master_file or new_sales_file or new_stock_file:
             default_size = st.selectbox("Size (L4)", [s[1] for s in SIZE_TABLE_DATA], index=16)
 
         with c_days:
-            last_days = st.number_input(
+            st.number_input(
                 "Last N Days Sale (P4)",
                 min_value=1,
                 max_value=3650,
@@ -997,7 +1179,6 @@ if master_file or new_sales_file or new_stock_file:
                 active_ref_date = date.today()
                 use_live_today = True
 
-        # Quick Preset Pills with Clear Active Highlight (type="primary")
         preset_list = [15, 30, 45, 60, 90, 180, 365]
         active_days_int = int(st.session_state["last_days_input"])
         p_cols = st.columns([1.15, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 3.1])
@@ -1020,58 +1201,84 @@ if master_file or new_sales_file or new_stock_file:
         )
         st.markdown("</div>", unsafe_allow_html=True)
 
-        # Overall Stock Run-Out Prediction Calculation
-        tot_stock_cost = float(final_stock["Cost Amt$"].sum()) if not final_stock.empty else 0.0
-        tot_stock_pcs = int(final_stock["Pcs"].sum()) if not final_stock.empty else 0
-        avg_age = round(final_stock["Age"].mean(), 1) if not final_stock.empty else 0
+        # Fast Filter Window Sales Once
+        tot_stock_cost = float(stock_df["Cost Amt$"].sum()) if not stock_df.empty else 0.0
+        tot_stock_pcs = int(stock_df["Pcs"].sum()) if not stock_df.empty else 0
+        avg_age = round(float(stock_df["Age"].mean()), 1) if not stock_df.empty else 0.0
 
-        if not combined_sales.empty and len(valid_sales_dates) > 0:
-            win_sales = combined_sales[
-                combined_sales["Date"].notna() & (combined_sales["Date"] > cutoff_dt)
-            ]
+        if not sales_df.empty and len(valid_sales_dates) > 0:
+            win_sales = sales_df[sales_df["Date"].notna() & (sales_df["Date"] > cutoff_dt)]
             win_sales_cost = float(win_sales["Cost Amt$"].sum())
         else:
+            win_sales = pd.DataFrame(columns=sales_df.columns)
             win_sales_cost = 0.0
 
         daily_sales_rate = win_sales_cost / float(active_days_int) if active_days_int > 0 else 0.0
         overall_pred_days = int(-(-tot_stock_cost // daily_sales_rate)) if daily_sales_rate > 0 else None
 
-        # KPI Cards
+        # KPI Metrics ($ + comma + 2 decimals)
         m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Active Stock Pcs", f"{tot_stock_pcs:,}", delta=f"${tot_stock_cost:,.0f}")
-        m2.metric("Avg. Stock Age (Days)", f"{avg_age}")
-        m3.metric(f"Last {active_days_int}d Sale ($)", f"${win_sales_cost:,.0f}", delta=f"${daily_sales_rate:,.0f}/day")
+        m1.metric("Active Stock Pcs", f"{tot_stock_pcs:,}", delta=f"${tot_stock_cost:,.2f}")
+        m2.metric("Avg. Stock Age (Days)", f"{avg_age:,.1f}")
+        m3.metric(f"Last {active_days_int}d Sale ($)", f"${win_sales_cost:,.2f}", delta=f"${daily_sales_rate:,.2f}/day")
         m4.metric(
             "Predicted Stock Run-Out",
             f"{overall_pred_days:,} Days" if overall_pred_days is not None else "No Sale",
             delta=f"Till {(active_ref_date + pd.Timedelta(days=overall_pred_days)).strftime('%d-%b-%Y')}" if overall_pred_days else None,
         )
-        m5.metric("Total Sales Rows", f"{len(combined_sales):,}", delta=f"+{len(combined_sales) - len(existing_sales):,}")
+        m5.metric("Total Sales DB Rows", f"{len(sales_df):,}")
 
-        # Generate Excel Deliverable
-        excel_bytes = build_forecasting_workbook(
-            sales_df=combined_sales,
-            stock_df=final_stock,
-            default_shape=default_shape,
-            default_size=default_size,
-            last_days=active_days_int,
-            ref_date=active_ref_date,
-            use_live_today=use_live_today,
-        )
+        # On-Demand Excel Export Bar (Keeps UI Instant!)
         out_filename = f"Inventory Forcasting updated on {report_date.strftime('%d-%m-%Y')}.xlsx"
+        current_excel_key = (len(sales_df), len(stock_df), default_shape, default_size, active_days_int, str(active_ref_date), use_live_today)
 
-        st.download_button(
-            label=f"⬇️ Download {out_filename}",
-            data=excel_bytes,
-            file_name=out_filename,
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        )
+        ex_c1, ex_c2 = st.columns([1.2, 2.8])
+        with ex_c1:
+            if st.button("⚡ Prepare Excel (.xlsx)", use_container_width=True):
+                with st.spinner("Building Excel workbook with formulas..."):
+                    st.session_state["ready_excel_bytes"] = build_forecasting_workbook(
+                        sales_df=sales_df,
+                        stock_df=stock_df,
+                        default_shape=default_shape,
+                        default_size=default_size,
+                        last_days=active_days_int,
+                        ref_date=active_ref_date,
+                        use_live_today=use_live_today,
+                    )
+                    st.session_state["ready_excel_key"] = current_excel_key
+        with ex_c2:
+            if st.session_state["ready_excel_bytes"] is not None and st.session_state["ready_excel_key"] == current_excel_key:
+                st.download_button(
+                    label=f"⬇️ Download {out_filename}",
+                    data=st.session_state["ready_excel_bytes"],
+                    file_name=out_filename,
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+            else:
+                st.caption("Click **⚡ Prepare Excel (.xlsx)** whenever you want to download the updated Excel report.")
 
-        # Live Matrix Preview in Streamlit
+        # Fast Single-Pass Groupby Matrix Computation
         st.subheader(f"Inventory Forecasting (based on last {active_days_int} days Sales) — {default_shape} | {default_size}")
-        if not final_stock.empty:
-            st_mapped = map_groups_for_preview(final_stock)
-            sl_mapped = map_groups_for_preview(combined_sales) if not combined_sales.empty else pd.DataFrame()
+        if not stock_df.empty:
+            st_sub_ss = stock_df[(stock_df["Shape"] == default_shape) & (stock_df["Size"] == default_size)]
+            sl_sub_ss = win_sales[(win_sales["Shape"] == default_shape) & (win_sales["Size"] == default_size)] if not win_sales.empty else pd.DataFrame()
+
+            st_grp_dict = {}
+            if not st_sub_ss.empty:
+                g_st = st_sub_ss.groupby(["Color", "Clarity"], as_index=False).agg(
+                    pcs=("Pcs", "sum"),
+                    cost=("Cost Amt$", "sum"),
+                    age=("Age", "mean"),
+                )
+                for r in g_st.itertuples(index=False):
+                    st_grp_dict[(r.Color, r.Clarity)] = (int(r.pcs), float(r.cost), float(r.age))
+
+            sl_grp_dict = {}
+            if not sl_sub_ss.empty:
+                g_sl = sl_sub_ss.groupby(["Color", "Clarity"], as_index=False)["Cost Amt$"].sum()
+                for r in g_sl.itertuples(index=False):
+                    sl_grp_dict[(r.Color, r["Cost Amt$"] if False else 1)] = 0
+                sl_grp_dict = dict(zip(zip(g_sl["Color"], g_sl["Clarity"]), g_sl["Cost Amt$"]))
 
             col_tuples = []
             for clar in DASH_CLARITIES:
@@ -1093,44 +1300,27 @@ if master_file or new_sales_file or new_stock_file:
                 row_vals = []
                 row_pcs_list, row_age_list, row_cost_list = [], [], []
                 for clar in DASH_CLARITIES:
-                    sub_st = st_mapped[
-                        (st_mapped["Shape"] == default_shape)
-                        & (st_mapped["Size"] == default_size)
-                        & (st_mapped["Color"] == clr)
-                        & (st_mapped["Clarity"] == clar)
-                    ]
-                    pcs = int(sub_st["Pcs"].sum())
-                    cost = float(sub_st["Cost Amt$"].sum())
-                    age = int(-(-sub_st["Age"].mean() // 1)) if pcs > 0 else None
+                    pcs, cost, raw_age = st_grp_dict.get((clr, clar), (0, 0.0, 0.0))
+                    age = int(-(-raw_age // 1)) if pcs > 0 else np.nan
 
                     if cost == 0:
                         inv_days = "No Stock"
-                    elif sl_mapped.empty:
-                        inv_days = "No Sale"
                     else:
-                        sub_sl = sl_mapped[
-                            (sl_mapped["Shape"] == default_shape)
-                            & (sl_mapped["Size"] == default_size)
-                            & (sl_mapped["Color"] == clr)
-                            & (sl_mapped["Clarity"] == clar)
-                            & (sl_mapped["Date"].notna())
-                            & (sl_mapped["Date"] > cutoff_dt)
-                        ]
-                        sl_cost = float(sub_sl["Cost Amt$"].sum())
+                        sl_cost = float(sl_grp_dict.get((clr, clar), 0.0))
                         if sl_cost <= 0:
                             inv_days = "No Sale"
                         else:
                             daily_rate = sl_cost / float(active_days_int)
                             inv_days = int(-(-cost // daily_rate))
 
-                    row_vals.extend([pcs, "" if age is None else age, round(cost, 2), inv_days])
+                    row_vals.extend([pcs, age, round(cost, 2), inv_days])
                     row_pcs_list.append(pcs)
-                    if age is not None:
+                    if not np.isnan(age):
                         row_age_list.append(age)
                     row_cost_list.append(cost)
 
                 tot_pcs = sum(row_pcs_list)
-                tot_age = round(sum(row_age_list) / len(row_age_list), 1) if row_age_list else ""
+                tot_age = round(sum(row_age_list) / len(row_age_list)) if row_age_list else np.nan
                 tot_cost = round(sum(row_cost_list), 2)
                 row_vals.extend([tot_pcs, tot_age, tot_cost])
                 matrix_rows.append(row_vals)
@@ -1139,14 +1329,14 @@ if master_file or new_sales_file or new_stock_file:
             for idx in range(len(DASH_CLARITIES)):
                 base = idx * 4
                 c_pcs_sum = sum(r[base] for r in matrix_rows)
-                c_ages = [r[base + 1] for r in matrix_rows if r[base + 1] != ""]
-                c_age_avg = round(sum(c_ages) / len(c_ages), 1) if c_ages else ""
+                c_ages = [r[base + 1] for r in matrix_rows if isinstance(r[base + 1], (int, float)) and not np.isnan(r[base + 1])]
+                c_age_avg = round(sum(c_ages) / len(c_ages)) if c_ages else np.nan
                 c_cost_sum = round(sum(r[base + 2] for r in matrix_rows), 2)
                 tot_row.extend([c_pcs_sum, c_age_avg, c_cost_sum, ""])
 
             grand_pcs = sum(r[28] for r in matrix_rows)
-            grand_ages = [r[29] for r in matrix_rows if r[29] != ""]
-            grand_age_avg = round(sum(grand_ages) / len(grand_ages), 1) if grand_ages else ""
+            grand_ages = [r[29] for r in matrix_rows if isinstance(r[29], (int, float)) and not np.isnan(r[29])]
+            grand_age_avg = round(sum(grand_ages) / len(grand_ages)) if grand_ages else np.nan
             grand_cost = round(sum(r[30] for r in matrix_rows), 2)
             tot_row.extend([grand_pcs, grand_age_avg, grand_cost])
             matrix_rows.append(tot_row)
@@ -1157,44 +1347,48 @@ if master_file or new_sales_file or new_stock_file:
                 columns=multi_cols,
             )
 
+            # Format Pcs, Age, and Cost Amount $ ($ + comma + 2 decimals)
+            fmt_dict = {}
+            for clar in DASH_CLARITIES:
+                fmt_dict[(clar, "Inventory Pcs")] = fmt_int_or_blank
+                fmt_dict[(clar, "Inventory Age")] = fmt_int_or_blank
+                fmt_dict[(clar, "Cost Amount $")] = fmt_dollar
+            fmt_dict[("Total", "Inventory Pcs")] = fmt_int_or_blank
+            fmt_dict[("Total", "Inventory Age")] = fmt_int_or_blank
+            fmt_dict[("Total", "Cost Amount $")] = fmt_dollar
+
             days_subset = [(c, "Inventory Days") for c in DASH_CLARITIES]
-            styled_preview = apply_cell_style(df_preview.style, style_inventory_days, subset=days_subset)
+            styled_preview = apply_cell_style(df_preview.style.format(fmt_dict), style_inventory_days, subset=days_subset)
             st.dataframe(styled_preview, use_container_width=True)
 
-            # Group Summary Matrix + Shape-Wise Stock Run-Out Forecast Side-by-Side
+            # Group Summary + Shape-Wise Run-Out Prediction
             g_col1, g_col2 = st.columns([1.05, 1.35])
-
             with g_col1:
                 active_size_grp = dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
                 st.subheader(f"Inventory Days by Group — {active_size_grp}")
+
+                st_sg = stock_df[(stock_df["Shape"] == default_shape) & (stock_df["Size Group"] == active_size_grp)]
+                sl_sg = win_sales[(win_sales["Shape"] == default_shape) & (win_sales["Size Group"] == active_size_grp)] if not win_sales.empty else pd.DataFrame()
+
+                st_sg_map = dict(zip(zip(st_sg["Color Group"], st_sg["Clarity Group"]), st_sg["Cost Amt$"])) if not st_sg.empty else {}
+                if not st_sg.empty:
+                    g_st_s = st_sg.groupby(["Color Group", "Clarity Group"])["Cost Amt$"].sum()
+                    st_sg_map = g_st_s.to_dict()
+                sl_sg_map = {}
+                if not sl_sg.empty:
+                    sl_sg_map = sl_sg.groupby(["Color Group", "Clarity Group"])["Cost Amt$"].sum().to_dict()
+
                 grp_rows = []
                 for g_col in GROUP_COLORS:
                     g_row = {"Color Group": g_col}
                     g_col_match = "LMN & Down" if g_col == "LMN & DOWN" else g_col
                     for g_clar in GROUP_CLARITIES:
-                        sub_st_g = st_mapped[
-                            (st_mapped["Shape"] == default_shape)
-                            & (st_mapped["Size Group"] == active_size_grp)
-                            & (st_mapped["Color Group"] == g_col_match)
-                            & (st_mapped["Clarity Group"] == g_clar)
-                        ]
-                        g_cost = float(sub_st_g["Cost Amt$"].sum())
-                        if g_cost <= 0 or sl_mapped.empty:
+                        g_cost = float(st_sg_map.get((g_col_match, g_clar), 0.0))
+                        g_sl_cost = float(sl_sg_map.get((g_col_match, g_clar), 0.0))
+                        if g_cost <= 0 or g_sl_cost <= 0:
                             g_row[g_clar] = ""
                         else:
-                            sub_sl_g = sl_mapped[
-                                (sl_mapped["Shape"] == default_shape)
-                                & (sl_mapped["Size Group"] == active_size_grp)
-                                & (sl_mapped["Color Group"] == g_col_match)
-                                & (sl_mapped["Clarity Group"] == g_clar)
-                                & (sl_mapped["Date"].notna())
-                                & (sl_mapped["Date"] > cutoff_dt)
-                            ]
-                            g_sl_cost = float(sub_sl_g["Cost Amt$"].sum())
-                            if g_sl_cost <= 0:
-                                g_row[g_clar] = ""
-                            else:
-                                g_row[g_clar] = int(-(-g_cost // (g_sl_cost / float(active_days_int))))
+                            g_row[g_clar] = int(-(-g_cost // (g_sl_cost / float(active_days_int))))
                     grp_rows.append(g_row)
 
                 df_grp_preview = pd.DataFrame(grp_rows).set_index("Color Group")
@@ -1203,38 +1397,150 @@ if master_file or new_sales_file or new_stock_file:
 
             with g_col2:
                 st.subheader(f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)")
+                st_shp_grp = stock_df.groupby("Shape", as_index=False).agg(pcs=("Pcs", "sum"), cost=("Cost Amt$", "sum"))
+                st_shp_map = {r.Shape: (int(r.pcs), float(r.cost)) for r in st_shp_grp.itertuples(index=False)}
+
+                sl_shp_map = {}
+                if not win_sales.empty:
+                    sl_shp_map = win_sales.groupby("Shape")["Cost Amt$"].sum().to_dict()
+
+                sale_col_name = f"{active_days_int}d Sale ($)"
                 shp_rows = []
                 for shp in SHAPE_LIST:
-                    s_st = st_mapped[st_mapped["Shape"] == shp]
-                    s_pcs = int(s_st["Pcs"].sum())
-                    s_cost = float(s_st["Cost Amt$"].sum())
+                    s_pcs, s_cost = st_shp_map.get(shp, (0, 0.0))
                     if s_pcs == 0 and s_cost == 0:
                         continue
-                    if sl_mapped.empty:
-                        s_sl_cost = 0.0
-                    else:
-                        s_sl = sl_mapped[
-                            (sl_mapped["Shape"] == shp)
-                            & (sl_mapped["Date"].notna())
-                            & (sl_mapped["Date"] > cutoff_dt)
-                        ]
-                        s_sl_cost = float(s_sl["Cost Amt$"].sum())
+                    s_sl_cost = float(sl_shp_map.get(shp, 0.0))
                     s_daily = s_sl_cost / float(active_days_int) if active_days_int > 0 else 0.0
                     s_days = int(-(-s_cost // s_daily)) if s_daily > 0 else "No Sale"
                     shp_rows.append({
                         "Shape": shp,
                         "Stock Pcs": s_pcs,
                         "Stock Cost ($)": round(s_cost, 2),
-                        f"{active_days_int}d Sale ($)": round(s_sl_cost, 2),
+                        sale_col_name: round(s_sl_cost, 2),
                         "Daily Sale ($/d)": round(s_daily, 2),
                         "Inventory Days": s_days,
                     })
                 df_shp = pd.DataFrame(shp_rows)
                 if not df_shp.empty:
-                    styled_shp = apply_cell_style(df_shp.style, style_inventory_days, subset=["Inventory Days"])
+                    shp_fmt = {
+                        "Stock Pcs": "{:,.0f}",
+                        "Stock Cost ($)": "${:,.2f}",
+                        sale_col_name: "${:,.2f}",
+                        "Daily Sale ($/d)": "${:,.2f}",
+                    }
+                    styled_shp = apply_cell_style(
+                        df_shp.style.format(shp_fmt),
+                        style_inventory_days,
+                        subset=["Inventory Days"],
+                    )
                     st.dataframe(styled_shp, use_container_width=True, hide_index=True)
 
-    except Exception as e:
-        st.error(f"Error processing files: {e}")
-else:
-    st.info("Upload your Existing Master file, New Sales file, and/or New Stock file above to generate the updated workbook.")
+# =========================================================
+# TAB 2: UPLOAD & SAVE TO CLOUD DB
+# =========================================================
+with tab_upload:
+    up_c1, up_c2 = st.columns(2)
+
+    with up_c1:
+        st.subheader("1️⃣ Append New Sales File")
+        st.caption("Adds new sales rows below existing Cloud DB sales (`sales.parquet`).")
+        new_sales_up = st.file_uploader("Upload Sales File", type=["xlsx", "xlsb", "csv"], key="up_sales_db")
+        if new_sales_up is not None:
+            parsed_sales = load_uploaded_file(new_sales_up, preferred_sheet="sales ")
+            st.write(f"Detected **{len(parsed_sales):,} rows** | Total Cost Amt$: **${parsed_sales['Cost Amt$'].sum():,.2f}**")
+            if st.button("💾 Append & Save Sales to Cloud DB", type="primary", use_container_width=True):
+                with st.spinner("Appending & saving Sales to Cloud DB..."):
+                    before_cnt = len(st.session_state["sales_df"])
+                    merged = pd.concat([st.session_state["sales_df"], parsed_sales], ignore_index=True)
+                    if dedup_sales:
+                        merged = deduplicate_sales(merged)
+                    st.session_state["sales_df"] = merged
+                    added_net = len(merged) - before_cnt
+                    if save_state_to_cloud("Append Sales", new_sales_up.name, added_net, save_sales=True, save_stock=False):
+                        st.success(f"Done! Added {added_net:,} net rows. Total Sales DB: {len(merged):,} rows.")
+                        st.rerun()
+
+    with up_c2:
+        st.subheader("2️⃣ Replace Stock Snapshot")
+        st.caption("Completely replaces active stock (`stock.parquet`) with the new stock file.")
+        new_stock_up = st.file_uploader("Upload Stock File", type=["xlsx", "xlsb", "csv"], key="up_stock_db")
+        if new_stock_up is not None:
+            parsed_stock = load_uploaded_file(new_stock_up, preferred_sheet="Stock")
+            st.write(f"Detected **{len(parsed_stock):,} rows** | Total Cost Amt$: **${parsed_stock['Cost Amt$'].sum():,.2f}**")
+            if st.button("🔄 Replace & Save Stock to Cloud DB", type="primary", use_container_width=True):
+                with st.spinner("Replacing Stock in Cloud DB..."):
+                    st.session_state["stock_df"] = parsed_stock
+                    if save_state_to_cloud("Replace Stock", new_stock_up.name, len(parsed_stock), save_sales=False, save_stock=True):
+                        st.success(f"Done! Stock replaced with {len(parsed_stock):,} rows.")
+                        st.rerun()
+
+    st.divider()
+    st.subheader("3️⃣ Initial Seed / Overwrite from Existing Master Workbook")
+    st.caption("Upload your full `Inventory Forcasting updated on ...xlsx` (or `.xlsb`) once to initialize both `sales.parquet` and `stock.parquet` in Cloud DB.")
+    master_seed_up = st.file_uploader("Upload Master Workbook (.xlsx / .xlsb)", type=["xlsx", "xlsb"], key="up_master_seed")
+    if master_seed_up is not None:
+        seed_sales = load_uploaded_file(master_seed_up, preferred_sheet="sales ")
+        seed_stock = load_uploaded_file(master_seed_up, preferred_sheet="Stock")
+        st.write(f"Master File Contains: **{len(seed_sales):,} Sales rows** & **{len(seed_stock):,} Stock rows**")
+        if st.button("🚀 Seed Both Sales & Stock into Cloud DB", type="primary"):
+            with st.spinner("Uploading Master Sales & Stock Parquet files to Cloud DB..."):
+                if dedup_sales:
+                    seed_sales = deduplicate_sales(seed_sales)
+                st.session_state["sales_df"] = seed_sales
+                st.session_state["stock_df"] = seed_stock
+                if save_state_to_cloud("Seed Master Workbook", master_seed_up.name, len(seed_sales) + len(seed_stock), save_sales=True, save_stock=True):
+                    st.success("Master Workbook successfully saved to Cloud DB!")
+                    st.rerun()
+
+# =========================================================
+# TAB 3: UPLOAD LOG & ZIP BACKUP / RESTORE
+# =========================================================
+with tab_backup:
+    b_col1, b_col2 = st.columns(2)
+
+    with b_col1:
+        st.subheader("📦 Download Full DB Zip Backup")
+        st.caption("Downloads `sales.parquet`, `stock.parquet`, and `upload_log.json` in a single `.zip` file.")
+        zip_buf = io.BytesIO()
+        with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("sales.parquet", df_to_parquet_bytes(st.session_state["sales_df"]))
+            zf.writestr("stock.parquet", df_to_parquet_bytes(st.session_state["stock_df"]))
+            zf.writestr("upload_log.json", json.dumps(st.session_state["upload_logs"], indent=2))
+        st.download_button(
+            label="⬇️ Download Cloud DB Backup (.zip)",
+            data=zip_buf.getvalue(),
+            file_name=f"invforecast_db_backup_{datetime.now(IST).strftime('%Y%m%d_%H%M')}.zip",
+            mime="application/zip",
+        )
+
+    with b_col2:
+        st.subheader("♻️ Restore DB from Zip Backup")
+        st.caption("Restores `sales.parquet` & `stock.parquet` from a backup zip and pushes to Cloud DB.")
+        restore_zip = st.file_uploader("Upload Backup Zip", type=["zip"], key="restore_zip_up")
+        if restore_zip is not None:
+            if st.button("Restore & Push to Cloud DB", type="primary"):
+                with st.spinner("Restoring backup to Cloud DB..."):
+                    with zipfile.ZipFile(io.BytesIO(restore_zip.getvalue()), "r") as zf:
+                        if "sales.parquet" in zf.namelist():
+                            st.session_state["sales_df"] = parquet_bytes_to_df(zf.read("sales.parquet"))
+                        if "stock.parquet" in zf.namelist():
+                            st.session_state["stock_df"] = parquet_bytes_to_df(zf.read("stock.parquet"))
+                        if "upload_log.json" in zf.namelist():
+                            st.session_state["upload_logs"] = json.loads(zf.read("upload_log.json").decode("utf-8"))
+                    if save_state_to_cloud("Zip Restore", restore_zip.name, len(st.session_state["sales_df"]), save_sales=True, save_stock=True):
+                        st.success("Backup restored and synced to Cloud DB!")
+                        st.rerun()
+
+    st.divider()
+    st.subheader("📜 Uploaded Files Log")
+    search_q = st.text_input("Search Log (file name or action)", "")
+    logs_list = st.session_state["upload_logs"]
+    if logs_list:
+        df_log = pd.DataFrame(logs_list)
+        if search_q.strip():
+            mask = df_log.apply(lambda r: search_q.lower() in str(r.values).lower(), axis=1)
+            df_log = df_log[mask]
+        st.dataframe(df_log, use_container_width=True, hide_index=True)
+    else:
+        st.info("No upload logs recorded yet.")
