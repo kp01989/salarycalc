@@ -219,7 +219,7 @@ def add_mapped_columns_fast(df: pd.DataFrame) -> pd.DataFrame:
     out["Size Group"] = GROUP_LABELS[idx]
     out["Color Group"] = out["Color"].map(dict(COLOR_MAP_DATA)).fillna("Fancy Color")
     out["Clarity Group"] = out["Clarity"].map(dict(CLARITY_MAP_DATA)).fillna("")
-    out["Date_ord"] = out["Date"].apply(lambda d: d.toordinal() if isinstance(d, (date, datetime)) else -1).astype(np.int32)
+    out["Date_ord"] = out["Date"].apply(lambda d: d.toordinal() if pd.notna(d) and isinstance(d, (date, datetime)) else -1).astype(np.int32)
     if (out["Age"] == 0).all() and (out["Date_ord"] > 0).any():
         today_ord = date.today().toordinal()
         out["Age"] = np.where(out["Date_ord"] > 0, np.maximum(today_ord - out["Date_ord"], 0), 0).astype(int)
@@ -530,7 +530,7 @@ def gh_upload_bytes(cfg: dict, path: str, content_bytes: bytes, commit_msg: str)
 def df_to_parquet_bytes(df: pd.DataFrame) -> bytes:
     clean = df[RAW_COLS].copy()
     clean["Date"] = clean["Date"].apply(
-        lambda d: d.isoformat() if isinstance(d, (date, datetime)) else (str(d) if pd.notna(d) and d != "" else None)
+        lambda d: d.isoformat() if pd.notna(d) and isinstance(d, (date, datetime)) else (str(d) if pd.notna(d) and str(d).strip() not in ("", "NaT", "None") else None)
     )
     buf = io.BytesIO()
     clean.to_parquet(buf, index=False, compression="snappy")
@@ -542,7 +542,8 @@ def parquet_bytes_to_df(raw_bytes: bytes) -> pd.DataFrame:
         return add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
     df = pd.read_parquet(io.BytesIO(raw_bytes))
     if "Date" in df.columns:
-        df["Date"] = pd.to_datetime(df["Date"], errors="coerce").dt.date
+        parsed_dt = pd.to_datetime(df["Date"], errors="coerce")
+        df["Date"] = [d.date() if pd.notna(d) else None for d in parsed_dt]
     for col in RAW_COLS:
         if col not in df.columns:
             df[col] = 1 if col == "Pcs" else (0 if col in ("Age", "Cts", "Cost Amt$") else "")
@@ -730,7 +731,7 @@ def build_forecasting_workbook(
         })
 
         dates_list = [
-            datetime(d.year, d.month, d.day) if isinstance(d, (datetime, date, pd.Timestamp)) else None
+            datetime(d.year, d.month, d.day) if pd.notna(d) and isinstance(d, (datetime, date, pd.Timestamp)) else None
             for d in df["Date"].tolist()
         ]
         ws.write_column(1, 0, dates_list, date_fmt)
