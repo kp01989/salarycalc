@@ -39,11 +39,18 @@ st.markdown(
         background-color: #161b22;
         border: 1px solid #30363d;
         border-radius: 10px;
-        padding: 14px 18px;
+        padding: 12px 14px;
     }
     div[data-testid="stMetricValue"] {
         color: #58a6ff;
         font-weight: 700;
+        font-size: clamp(1.1rem, 1.45vw, 1.55rem) !important;
+        line-height: 1.3 !important;
+    }
+    div[data-testid="stMetricValue"] > div {
+        overflow: visible !important;
+        text-overflow: clip !important;
+        white-space: nowrap !important;
     }
     .control-bar {
         background-color: #161b22;
@@ -272,7 +279,7 @@ def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
             "date", "sale date", "sales date", "invoice date", "bill date",
             "inv date", "inward date", "stock date", "tran date", "vch date"
         ],
-        "Age": ["age", "stock age", "days", "aging"],
+        "Age": ["age", "stock age", "stock.age", "sale.age", "days", "age days", "age(days)", "stock days", "inv age", "aging", "aging days"],
         "Stone No": [
             "stone no", "stone_no", "stoneno", "stone id", "stoneid",
             "packet no", "packet", "lot no", "lot", "stock id", "id",
@@ -309,6 +316,11 @@ def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
     out = pd.DataFrame(selected)
     out["Date"] = parse_smart_date_series(out["Date"])
     out["Age"] = clean_numeric_series(out["Age"]).fillna(0).astype(int)
+    if (out["Age"] == 0).all() and out["Date"].notna().any():
+        today_dt = date.today()
+        out["Age"] = out["Date"].apply(
+            lambda d: max((today_dt - d).days, 0) if isinstance(d, date) else 0
+        ).astype(int)
     out["Stone No"] = out["Stone No"].fillna("").astype(str).str.strip()
     out["Shape"] = out["Shape"].fillna("").astype(str).str.strip()
     out["Cts"] = clean_numeric_series(out["Cts"]).fillna(0.0).round(4)
@@ -1261,14 +1273,15 @@ with tab_dash:
         overall_pred_days = int(-(-tot_stock_cost // daily_sales_rate)) if daily_sales_rate > 0 else None
 
         # KPI Metrics ($ + comma + 2 decimals)
-        m1, m2, m3, m4, m5 = st.columns(5)
-        m1.metric("Active Stock Pcs", f"{tot_stock_pcs:,}", delta=f"${tot_stock_cost:,.2f}")
+        m1, m2, m3, m4, m5 = st.columns([1.05, 0.85, 1.45, 1.05, 0.90])
+        m1.metric("Active Stock Pcs", f"{tot_stock_pcs:,}", delta=f"${tot_stock_cost:,.2f}", delta_color="off")
         m2.metric("Avg. Stock Age (Days)", f"{avg_age:,.1f}")
-        m3.metric(f"Last {active_days_int}d Sale ($)", f"${win_sales_cost:,.2f}", delta=f"${daily_sales_rate:,.2f}/day")
+        m3.metric(f"Last {active_days_int}d Sale ($)", f"${win_sales_cost:,.2f}", delta=f"${daily_sales_rate:,.2f}/day", delta_color="off")
         m4.metric(
             "Predicted Stock Run-Out",
             f"{overall_pred_days:,} Days" if overall_pred_days is not None else "No Sale",
             delta=f"Till {(active_ref_date + pd.Timedelta(days=overall_pred_days)).strftime('%d-%b-%Y')}" if overall_pred_days else None,
+            delta_color="off",
         )
         m5.metric("Total Sales DB Rows", f"{len(sales_df):,}")
 
