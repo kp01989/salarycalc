@@ -2,7 +2,7 @@ name: Keep Streamlit Apps Awake
 
 on:
   schedule:
-    - cron: '17 */4 * * *' # Runs every 4 hours at minute 17 (avoids :00 peak queue drops)
+    - cron: '30 */2 * * *' # Runs every 4 hours at minute 17 (avoids :00 peak queue drops)
   workflow_dispatch:
 
 jobs:
