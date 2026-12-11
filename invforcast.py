@@ -219,16 +219,24 @@ def add_mapped_columns_fast(df: pd.DataFrame) -> pd.DataFrame:
     out["Size Group"] = GROUP_LABELS[idx]
     out["Color Group"] = out["Color"].map(dict(COLOR_MAP_DATA)).fillna("Fancy Color")
     out["Clarity Group"] = out["Clarity"].map(dict(CLARITY_MAP_DATA)).fillna("")
-    out["Date_ord"] = out["Date"].apply(lambda d: d.toordinal() if isinstance(d, (date, datetime)) else -1).astype(np.int32)
+        out["Date_ord"] = out["Date"].apply(lambda d: d.toordinal() if isinstance(d, (date, datetime)) else -1).astype(np.int32)
+    if (out["Age"] == 0).all() and (out["Date_ord"] > 0).any():
+        today_ord = date.today().toordinal()
+        out["Age"] = np.where(out["Date_ord"] > 0, np.maximum(today_ord - out["Date_ord"], 0), 0).astype(int)
     return out
 
 
 def ensure_mapped_schema(df: pd.DataFrame) -> pd.DataFrame:
-    """Upgrades stale session_state DataFrames automatically so KeyError never occurs."""
+    """Upgrades stale session_state DataFrames and auto-heals missing Age from Date."""
     if df is None or df.empty:
         return add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
     if not set(MAPPED_COLS).issubset(df.columns):
         return add_mapped_columns_fast(df)
+    if (df["Age"] == 0).all() and (df["Date_ord"] > 0).any():
+        out = df.copy()
+        today_ord = date.today().toordinal()
+        out["Age"] = np.where(out["Date_ord"] > 0, np.maximum(today_ord - out["Date_ord"], 0), 0).astype(int)
+        return out
     return df
 
 
@@ -277,9 +285,14 @@ def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
     col_aliases = {
         "Date": [
             "date", "sale date", "sales date", "invoice date", "bill date",
-            "inv date", "inward date", "stock date", "tran date", "vch date"
+            "inv date", "inward date", "stock date", "tran date", "vch date",
+            "receive date", "rec date", "purchase date", "pur date", "entry date", "lab date"
         ],
-        "Age": ["age", "stock age", "stock.age", "sale.age", "days", "age days", "age(days)", "stock days", "inv age", "aging", "aging days"],
+        "Age": [
+            "age", "stock age", "stock.age", "sale.age", "days", "age days",
+            "age(days)", "stock days", "inv age", "aging", "aging days",
+            "ageing", "days in stock", "stock_age"
+        ],
         "Stone No": [
             "stone no", "stone_no", "stoneno", "stone id", "stoneid",
             "packet no", "packet", "lot no", "lot", "stock id", "id",
@@ -1412,7 +1425,7 @@ with tab_dash:
             fmt_dict[("Total", "Cost Amount $")] = fmt_dollar
 
             days_subset = [(c, "Inventory Days") for c in DASH_CLARITIES]
-            styled_preview = apply_cell_style(df_preview.style.format(fmt_dict), style_inventory_days, subset=days_subset)
+            styled_preview = apply_cell_style(df_preview.style.format(fmt_dict, na_rep=""), style_inventory_days, subset=days_subset)
             st.dataframe(styled_preview, use_container_width=True)
 
             # Group Summary + Shape-Wise Run-Out Prediction
