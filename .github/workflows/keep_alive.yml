@@ -2,8 +2,8 @@ name: Keep Streamlit Apps Awake
 
 on:
   schedule:
-    - cron: '0 */6 * * *' # Runs every 6 hours
-  workflow_dispatch: # Allows manual run from GitHub Actions tab
+    - cron: '17 */4 * * *' # Runs every 4 hours at minute 17 (avoids :00 peak queue drops)
+  workflow_dispatch:
 
 jobs:
   wake-up:
@@ -40,13 +40,19 @@ jobs:
                       page.goto(url, wait_until="domcontentloaded", timeout=60000)
                       time.sleep(15)
 
-                      wake_btn = page.locator("button:has-text('Yes, get this app back up!')")
-                      if wake_btn.count() > 0:
-                          wake_btn.first.click()
-                          print(f"{url}: App was sleeping — clicked wake-up button! Waiting to boot...")
-                          time.sleep(45)
-                      else:
-                          print(f"{url}: App is awake and WebSocket loaded!")
+                      clicked = False
+                      # Check main page AND all nested iframes for the wake-up button
+                      for frame in page.frames:
+                          btn = frame.locator("button:has-text('Yes, get this app back up!')")
+                          if btn.count() > 0:
+                              btn.first.click()
+                              print(f"{url}: Sleeping button clicked! Waiting 45s to boot...")
+                              time.sleep(45)
+                              clicked = True
+                              break
+
+                      if not clicked:
+                          print(f"{url}: App is already awake!")
                   except Exception as e:
                       print(f"{url}: Error -> {e}")
                   finally:
