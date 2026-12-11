@@ -218,7 +218,7 @@ def add_mapped_columns_fast(df: pd.DataFrame) -> pd.DataFrame:
     out["Size"] = SIZE_LABELS[idx]
     out["Size Group"] = GROUP_LABELS[idx]
     out["Color Group"] = out["Color"].map(dict(COLOR_MAP_DATA)).fillna("Fancy Color")
-    out["Clarity Group"] = out["Clarity"].map(dict(CLARITY_MAP_DATA)).fillna("")
+        out["Clarity Group"] = out["Clarity"].map(dict(CLARITY_MAP_DATA)).fillna("")
         out["Date_ord"] = out["Date"].apply(lambda d: d.toordinal() if isinstance(d, (date, datetime)) else -1).astype(np.int32)
     if (out["Age"] == 0).all() and (out["Date_ord"] > 0).any():
         today_ord = date.today().toordinal()
