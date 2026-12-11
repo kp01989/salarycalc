@@ -505,19 +505,26 @@ def gh_download_bytes(cfg: dict, path: str):
 
 
 def gh_upload_bytes(cfg: dict, path: str, content_bytes: bytes, commit_msg: str) -> tuple[bool, str]:
+    import time
     url = f"https://api.github.com/repos/{cfg['repo']}/contents/{path}"
-    sha = gh_get_sha(cfg, path)
-    payload = {
-        "message": commit_msg,
-        "content": base64.b64encode(content_bytes).decode("utf-8"),
-        "branch": cfg["branch"],
-    }
-    if sha:
-        payload["sha"] = sha
-    resp = requests.put(url, headers=gh_headers(cfg["token"], raw=False), json=payload, timeout=90)
-    if resp.status_code in (200, 201):
-        return True, "Saved to GitHub DB"
-    return False, f"GitHub API Error ({resp.status_code}): {resp.text[:250]}"
+    b64_data = base64.b64encode(content_bytes).decode("utf-8")
+    for attempt in range(3):
+        sha = gh_get_sha(cfg, path)
+        payload = {
+            "message": commit_msg,
+            "content": b64_data,
+            "branch": cfg["branch"],
+        }
+        if sha:
+            payload["sha"] = sha
+        resp = requests.put(url, headers=gh_headers(cfg["token"], raw=False), json=payload, timeout=90)
+        if resp.status_code in (200, 201):
+            return True, "Saved to GitHub DB"
+        if resp.status_code == 409 and attempt < 2:
+            time.sleep(1.5)
+            continue
+        return False, f"GitHub API Error ({resp.status_code}): {resp.text[:250]}"
+    return False, "GitHub API Error (409): Conflict after retries"
 
 
 def df_to_parquet_bytes(df: pd.DataFrame) -> bytes:
@@ -1124,13 +1131,12 @@ def save_state_to_cloud(action_type: str, filename: str, rows_affected: int, sav
         tasks.append((STOCK_PARQUET_PATH, df_to_parquet_bytes(st.session_state["stock_df"]), f"{action_type}: {filename} ({now_str})"))
 
     ok_all = True
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        futures = [ex.submit(gh_upload_bytes, gh_cfg, p, b, m) for p, b, m in tasks]
-        for fut in futures:
-            ok, msg = fut.result()
-            if not ok:
-                st.error(msg)
-                ok_all = False
+    for p, b, m in tasks:
+        ok, msg = gh_upload_bytes(gh_cfg, p, b, m)
+        if not ok:
+            st.error(msg)
+            ok_all = False
+            break
 
     if ok_all:
         log_bytes = json.dumps(st.session_state["upload_logs"], indent=2).encode("utf-8")
