@@ -15,11 +15,20 @@ st.markdown("""
 <style>
     .stTabs [data-baseweb="tab-list"] { gap: 16px; }
     .stTabs [aria-selected="true"] { border-bottom: 3px solid #22c55e !important; color: #22c55e !important; }
-    div[data-testid="metric-container"] {
+    div[data-testid="stMetric"] {
         background-color: #161b22;
         border: 1px solid #30363d;
+        border-radius: 12px;
         padding: 14px 16px;
-        border-radius: 10px;
+        min-height: 118px;
+    }
+    div[data-testid="stMetricLabel"] p {
+        font-size: 0.85rem !important;
+        color: #9ca3af;
+    }
+    div[data-testid="stMetricValue"] {
+        font-size: clamp(1.05rem, 1.4vw, 1.55rem) !important;
+        white-space: nowrap;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -240,7 +249,8 @@ with tab1:
         tot_net = f_df["Final Net Amount$"].sum()
         tot_pl = f_df["P/L Amount$"].sum()
         pl_pct = (tot_pl / tot_cost * 100) if tot_cost > 0 else 0.0
-        avg_age = f_df["Age (In Days)"].mean()
+        raw_age = f_df["Age (In Days)"].mean()
+        avg_age = 0 if pd.isna(raw_age) else abs(round(raw_age))
 
         c1, c2, c3, c4, c5, c6 = st.columns(6)
         c1.metric("Stones (Pcs)", f"{tot_pcs:,.0f}")
@@ -248,7 +258,7 @@ with tab1:
         c3.metric("Cost Amount", f"${tot_cost:,.2f}")
         c4.metric("Final Net Sales", f"${tot_net:,.2f}")
         c5.metric("P/L Amount", f"${tot_pl:,.2f}", f"{pl_pct:+.2f}%")
-        c6.metric("Avg Age", f"{avg_age:.1f} Days")
+        c6.metric("Avg Age", f"≈ {avg_age:,} Days")
 
         st.markdown("---")
         m_df = f_df.dropna(subset=["Inv Date"]).copy()
