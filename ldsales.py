@@ -204,6 +204,73 @@ def export_excel(summary_df, sheet_name="Summary"):
                 ws.set_column(col_idx, col_idx, 24)
     return buf.getvalue()
 
+def get_year_monthly_df(df_src, year_label, mode):
+    d = df_src.dropna(subset=["Inv Date"]).copy()
+    if mode == "Calendar Year":
+        d = d[d["Inv Date"].dt.year == int(year_label)]
+        month_order = list(range(1, 13))
+    elif mode == "Financial Year (Apr–Mar)":
+        fy_start = np.where(d["Inv Date"].dt.month >= 4, d["Inv Date"].dt.year, d["Inv Date"].dt.year - 1)
+        d["FY"] = [f"{int(y)}-{str(int(y)+1)[-2:]}" for y in fy_start]
+        d = d[d["FY"] == str(year_label)]
+        month_order = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3]
+    else:
+        fy_start = np.where(d["Inv Date"].dt.month >= 10, d["Inv Date"].dt.year, d["Inv Date"].dt.year - 1)
+        d["FY"] = [f"{int(y)}-{str(int(y)+1)[-2:]}" for y in fy_start]
+        d = d[d["FY"] == str(year_label)]
+        month_order = [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+    month_names = {
+        1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "May", 6: "Jun",
+        7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec"
+    }
+    d["M_Num"] = d["Inv Date"].dt.month
+    grp = d.groupby("M_Num", as_index=False).agg(
+        Net_Sales=("Final Net Amount$", "sum"),
+        PL=("P/L Amount$", "sum"),
+        Cost=("Cost Amount$", "sum"),
+    )
+    base = pd.DataFrame({"M_Num": month_order, "Month_Lbl": [month_names[m] for m in month_order]})
+    out = base.merge(grp, on="M_Num", how="left").fillna(0.0)
+    out["PL_Pct"] = np.where(out["Cost"] > 0, (out["PL"] / out["Cost"]) * 100, 0.0)
+    return out
+
+
+def make_yoy_chart(m_df, title_text, bar_color="#3b82f6", line_color="#22c55e", y1_max=None, y2_bounds=None):
+    pl_plot = np.where((m_df["Net_Sales"] == 0) & (m_df["PL"] == 0), np.nan, m_df["PL"])
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=m_df["Month_Lbl"],
+        y=m_df["Net_Sales"],
+        name="Net Sales ($)",
+        marker_color=bar_color,
+        hovertemplate="%{x}<br>Net Sales: $%{y:,.2f}<extra></extra>"
+    ))
+    fig.add_trace(go.Scatter(
+        x=m_df["Month_Lbl"],
+        y=pl_plot,
+        name="P/L ($)",
+        yaxis="y2",
+        mode="lines+markers",
+        line=dict(color=line_color, width=3),
+        hovertemplate="%{x}<br>P/L: $%{y:,.2f}<extra></extra>"
+    ))
+    y1_cfg = dict(title="Net Sales ($)", range=[0, y1_max]) if (y1_max and y1_max > 0) else dict(title="Net Sales ($)")
+    y2_cfg = dict(title="P/L ($)", overlaying="y", side="right")
+    if y2_bounds and y2_bounds[0] < y2_bounds[1]:
+        y2_cfg["range"] = list(y2_bounds)
+
+    fig.update_layout(
+        title=dict(text=title_text, x=0.5, xanchor="center"),
+        template="plotly_dark",
+        height=320,
+        margin=dict(t=60, b=30, l=50, r=50),
+        xaxis=dict(type="category"),
+        yaxis=y1_cfg,
+        yaxis2=y2_cfg,
+        legend=dict(orientation="h", x=0.5, xanchor="center", y=1.15)
+    )
+    return fig
 
 # --- Load Data ---
 st.title("💎 Diamond Sales Analytics & Reports")
@@ -211,14 +278,17 @@ df_db, db_sha = load_db()
 
 # --- Sidebar Filters ---
 st.sidebar.header("Filters")
+enable_yoy = False
+yoy_mode = "Calendar Year"
+year_1, year_2 = None, None
+sync_yaxis = True
+
 if not df_db.empty:
-    f_df = df_db.copy()
     valid_dates = df_db["Inv Date"].dropna()
+    date_range = []
     if not valid_dates.empty:
         min_d, max_d = valid_dates.min().date(), valid_dates.max().date()
         date_range = st.sidebar.date_input("Invoice Date Range", [min_d, max_d])
-        if len(date_range) == 2:
-            f_df = f_df[(f_df["Inv Date"].dt.date >= date_range[0]) & (f_df["Inv Date"].dt.date <= date_range[1])]
 
     sel_handler = st.sidebar.multiselect("Handler", sorted(df_db["Handler"].unique()))
     sel_htype = st.sidebar.multiselect("Handlers Type", sorted(df_db["Handlers Type"].unique()))
@@ -227,15 +297,46 @@ if not df_db.empty:
     sel_country = st.sidebar.multiselect("Customer Country", sorted(df_db["Customer Country"].unique()))
     sel_sp = st.sidebar.multiselect("Sales Person", sorted(df_db["Sales Person"].unique()))
 
-    if sel_handler: f_df = f_df[f_df["Handler"].isin(sel_handler)]
-    if sel_htype: f_df = f_df[f_df["Handlers Type"].isin(sel_htype)]
-    if sel_stype: f_df = f_df[f_df["Sales Type"].isin(sel_stype)]
-    if sel_shape: f_df = f_df[f_df["Shape Type"].isin(sel_shape)]
-    if sel_country: f_df = f_df[f_df["Customer Country"].isin(sel_country)]
-    if sel_sp: f_df = f_df[f_df["Sales Person"].isin(sel_sp)]
+    # Base filtered df (without date range, used for Year Comparison)
+    comp_df = df_db.copy()
+    if sel_handler: comp_df = comp_df[comp_df["Handler"].isin(sel_handler)]
+    if sel_htype: comp_df = comp_df[comp_df["Handlers Type"].isin(sel_htype)]
+    if sel_stype: comp_df = comp_df[comp_df["Sales Type"].isin(sel_stype)]
+    if sel_shape: comp_df = comp_df[comp_df["Shape Type"].isin(sel_shape)]
+    if sel_country: comp_df = comp_df[comp_df["Customer Country"].isin(sel_country)]
+    if sel_sp: comp_df = comp_df[comp_df["Sales Person"].isin(sel_sp)]
+
+    f_df = comp_df.copy()
+    if len(date_range) == 2:
+        f_df = f_df[(f_df["Inv Date"].dt.date >= date_range[0]) & (f_df["Inv Date"].dt.date <= date_range[1])]
+
+    # --- Sidebar Year Comparison Controls ---
+    st.sidebar.markdown("---")
+    st.sidebar.subheader("📅 Year Comparison")
+    enable_yoy = st.sidebar.toggle("Month-wise Year Comparison", value=False)
+    if enable_yoy and not comp_df.empty:
+        yoy_mode = st.sidebar.radio(
+            "Year Mode",
+            ["Calendar Year", "Financial Year (Apr–Mar)", "Business FY (Oct–Sep)"],
+            index=0
+        )
+        v_dt = comp_df["Inv Date"].dropna()
+        if yoy_mode == "Calendar Year":
+            avail_years = sorted(v_dt.dt.year.unique().tolist())
+        elif yoy_mode == "Financial Year (Apr–Mar)":
+            fy_s = np.where(v_dt.dt.month >= 4, v_dt.dt.year, v_dt.dt.year - 1)
+            avail_years = sorted({f"{int(y)}-{str(int(y)+1)[-2:]}" for y in fy_s})
+        else:
+            fy_s = np.where(v_dt.dt.month >= 10, v_dt.dt.year, v_dt.dt.year - 1)
+            avail_years = sorted({f"{int(y)}-{str(int(y)+1)[-2:]}" for y in fy_s})
+
+        if avail_years:
+            year_1 = st.sidebar.selectbox("Year 1 (Top)", avail_years, index=0)
+            year_2 = st.sidebar.selectbox("Year 2 (Bottom)", avail_years, index=len(avail_years) - 1)
+            sync_yaxis = st.sidebar.checkbox("Sync Y-Axis Scale", value=True)
 else:
     f_df = df_db
-
+    comp_df = df_db
 tab1, tab2, tab3 = st.tabs(["📊 Executive Dashboard", "📑 Pivot Reports & Age Analysis", "☁️ Upload & GitHub DB"])
 
 # --- TAB 1: DASHBOARD ---
@@ -261,22 +362,73 @@ with tab1:
         c6.metric("Avg Age", f"≈ {avg_age:,} Days")
 
         st.markdown("---")
-        m_df = f_df.dropna(subset=["Inv Date"]).copy()
-        if not m_df.empty:
-            m_df["YearMonth"] = m_df["Inv Date"].dt.to_period("M").astype(str)
-            m_grp = m_df.groupby("YearMonth", as_index=False).agg(
-                Net_Sales=("Final Net Amount$", "sum"),
-                PL=("P/L Amount$", "sum")
+        if enable_yoy and year_1 is not None and year_2 is not None:
+            y1_df = get_year_monthly_df(comp_df, year_1, yoy_mode)
+            y2_df = get_year_monthly_df(comp_df, year_2, yoy_mode)
+
+            y1_max, y2_bounds = None, None
+            if sync_yaxis:
+                y1_max = max(y1_df["Net_Sales"].max(), y2_df["Net_Sales"].max()) * 1.15
+                all_pl = pd.concat([y1_df["PL"], y2_df["PL"]])
+                y2_min = min(all_pl.min(), 0) * 1.15
+                y2_max = max(all_pl.max(), 0) * 1.15
+                if y2_min < y2_max:
+                    y2_bounds = (y2_min, y2_max)
+
+            t1 = f"Year 1: {year_1} — Net Sales: ${y1_df['Net_Sales'].sum():,.2f} | P/L: ${y1_df['PL'].sum():,.2f}"
+            t2 = f"Year 2: {year_2} — Net Sales: ${y2_df['Net_Sales'].sum():,.2f} | P/L: ${y2_df['PL'].sum():,.2f}"
+
+            st.plotly_chart(
+                make_yoy_chart(y1_df, t1, bar_color="#3b82f6", line_color="#22c55e", y1_max=y1_max, y2_bounds=y2_bounds),
+                use_container_width=True
             )
-            fig_m = go.Figure()
-            fig_m.add_trace(go.Bar(x=m_grp["YearMonth"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
-            fig_m.add_trace(go.Scatter(x=m_grp["YearMonth"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#22c55e", width=3)))
-            fig_m.update_layout(
-                title="Monthly Net Sales vs P/L Trend", template="plotly_dark", height=380,
-                yaxis=dict(title="Net Sales ($)"), yaxis2=dict(title="P/L ($)", overlaying="y", side="right"),
-                legend=dict(orientation="h", y=1.12)
+            st.plotly_chart(
+                make_yoy_chart(y2_df, t2, bar_color="#0ea5e9", line_color="#22c55e", y1_max=y1_max, y2_bounds=y2_bounds),
+                use_container_width=True
             )
-            st.plotly_chart(fig_m, use_container_width=True)
+
+            with st.expander(f"📋 Month-wise Variance Table ({year_1} vs {year_2})", expanded=False):
+                cmp_tbl = pd.DataFrame({
+                    "Month": y1_df["Month_Lbl"],
+                    f"{year_1} Sales": y1_df["Net_Sales"],
+                    f"{year_2} Sales": y2_df["Net_Sales"],
+                    "Sales Diff $": y2_df["Net_Sales"] - y1_df["Net_Sales"],
+                    "Sales Diff %": np.where(y1_df["Net_Sales"] > 0, ((y2_df["Net_Sales"] - y1_df["Net_Sales"]) / y1_df["Net_Sales"]) * 100, 0.0),
+                    f"{year_1} P/L": y1_df["PL"],
+                    f"{year_2} P/L": y2_df["PL"],
+                    "P/L Diff $": y2_df["PL"] - y1_df["PL"],
+                })
+                st.dataframe(
+                    cmp_tbl.style.format({
+                        f"{year_1} Sales": "${:,.2f}",
+                        f"{year_2} Sales": "${:,.2f}",
+                        "Sales Diff $": "${:+,.2f}",
+                        "Sales Diff %": "{:+.2f}%",
+                        f"{year_1} P/L": "${:,.2f}",
+                        f"{year_2} P/L": "${:,.2f}",
+                        "P/L Diff $": "${:+,.2f}",
+                    }).map(style_pl, subset=["Sales Diff $", "Sales Diff %", "P/L Diff $"]),
+                    use_container_width=True,
+                    hide_index=True
+                )
+        else:
+            m_df = f_df.dropna(subset=["Inv Date"]).copy()
+            if not m_df.empty:
+                m_df["YearMonth"] = m_df["Inv Date"].dt.to_period("M").astype(str)
+                m_grp = m_df.groupby("YearMonth", as_index=False).agg(
+                    Net_Sales=("Final Net Amount$", "sum"),
+                    PL=("P/L Amount$", "sum")
+                )
+                fig_m = go.Figure()
+                fig_m.add_trace(go.Bar(x=m_grp["YearMonth"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
+                fig_m.add_trace(go.Scatter(x=m_grp["YearMonth"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#22c55e", width=3)))
+                fig_m.update_layout(
+                    title=dict(text="Monthly Net Sales vs P/L Trend", x=0.5, xanchor="center"),
+                    template="plotly_dark", height=380,
+                    yaxis=dict(title="Net Sales ($)"), yaxis2=dict(title="P/L ($)", overlaying="y", side="right"),
+                    legend=dict(orientation="h", x=0.5, xanchor="center", y=1.12)
+                )
+                st.plotly_chart(fig_m, use_container_width=True)
 
         col_l, col_r = st.columns(2)
         with col_l:
