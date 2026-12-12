@@ -27,7 +27,6 @@ jobs:
 
           URLS = [
               "https://attendtrack.streamlit.app",
-              "https://all-handlers-report.streamlit.app",
               "https://invforcast.streamlit.app/",
           ]
 
