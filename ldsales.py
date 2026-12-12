@@ -25,9 +25,10 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # --- GitHub DB Config (Streamlit Secrets) ---
-GH_TOKEN = st.secrets.get("GITHUB_TOKEN", "").strip()
-GH_REPO = st.secrets.get("GITHUB_REPO", "").strip().replace("https://github.com/", "").removesuffix(".git").strip("/")
-GH_BRANCH = st.secrets.get("GITHUB_BRANCH", "main").strip()
+_gh = st.secrets.get("github", {})
+GH_TOKEN = str(_gh.get("token") or st.secrets.get("GITHUB_TOKEN", "")).strip()
+GH_REPO = str(_gh.get("repo") or st.secrets.get("GITHUB_REPO", "")).strip().replace("https://github.com/", "").removesuffix(".git").strip("/")
+GH_BRANCH = str(_gh.get("branch") or st.secrets.get("GITHUB_BRANCH", "main")).strip()
 DATA_PATH = "sales_data.parquet"
 LOG_PATH = "upload_log.json"
 
