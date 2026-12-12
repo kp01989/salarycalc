@@ -25,9 +25,9 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # --- GitHub DB Config (Streamlit Secrets) ---
-GH_TOKEN = st.secrets.get("GITHUB_TOKEN", "")
-GH_REPO = st.secrets.get("GITHUB_REPO", "")       # e.g., "username/sales-db"
-GH_BRANCH = st.secrets.get("GITHUB_BRANCH", "main")
+GH_TOKEN = st.secrets.get("GITHUB_TOKEN", "").strip()
+GH_REPO = st.secrets.get("GITHUB_REPO", "").strip().replace("https://github.com/", "").removesuffix(".git").strip("/")
+GH_BRANCH = st.secrets.get("GITHUB_BRANCH", "main").strip()
 DATA_PATH = "sales_data.parquet"
 LOG_PATH = "upload_log.json"
 
@@ -39,34 +39,65 @@ KEEP_COLS = [
     "Sales Type", "Source", "Handler", "Handlers Type", "Line of Business"
 ]
 
-def gh_headers():
-    return {"Authorization": f"token {GH_TOKEN}", "Accept": "application/vnd.github.v3+json"}
+NUM_COLS = [
+    "Cts", "Pcs", "Age (In Days)", "Cost Amount$", "Invoice Amount$",
+    "Final Net Amount$", "P/L Amount$", "Invoice Disc %", "Cost Disc %"
+]
+
+
+def gh_headers(raw=False):
+    return {
+        "Authorization": f"Bearer {GH_TOKEN}",
+        "Accept": "application/vnd.github.raw" if raw else "application/vnd.github+json",
+    }
+
+
+def gh_get_sha(path):
+    """Fetch file SHA via directory listing (supports files > 1 MB)."""
+    if not (GH_TOKEN and GH_REPO):
+        return None
+    parent = path.rsplit("/", 1)[0] if "/" in path else ""
+    url = f"https://api.github.com/repos/{GH_REPO}/contents/{parent}?ref={GH_BRANCH}"
+    r = requests.get(url, headers=gh_headers(), timeout=30)
+    if r.status_code == 200 and isinstance(r.json(), list):
+        for item in r.json():
+            if item.get("path") == path:
+                return item.get("sha")
+    return None
+
 
 def gh_get_file(path):
     if not (GH_TOKEN and GH_REPO):
         return None, None
+    sha = gh_get_sha(path)
+    if not sha:
+        return None, None
     url = f"https://api.github.com/repos/{GH_REPO}/contents/{path}?ref={GH_BRANCH}"
-    r = requests.get(url, headers=gh_headers(), timeout=30)
+    r = requests.get(url, headers=gh_headers(raw=True), timeout=60)
     if r.status_code == 200:
-        data = r.json()
-        raw_url = data.get("download_url")
-        raw = requests.get(raw_url, headers=gh_headers(), timeout=60).content
-        return raw, data["sha"]
+        return r.content, sha
     return None, None
+
 
 def gh_put_file(path, content_bytes, message, sha=None):
     url = f"https://api.github.com/repos/{GH_REPO}/contents/{path}"
+    fresh_sha = gh_get_sha(path) or sha
     payload = {
         "message": message,
         "content": base64.b64encode(content_bytes).decode("utf-8"),
         "branch": GH_BRANCH,
     }
-    if sha:
-        payload["sha"] = sha
-    r = requests.put(url, headers=gh_headers(), json=payload, timeout=60)
+    if fresh_sha:
+        payload["sha"] = fresh_sha
+    r = requests.put(url, headers=gh_headers(), json=payload, timeout=90)
     if r.status_code not in (200, 201):
-        raise RuntimeError(f"GitHub API Error ({r.status_code}): {r.text}")
-    return r.json()
+        try:
+            err_msg = r.json().get("message", r.text)
+        except Exception:
+            err_msg = r.text
+        return False, f"GitHub API Error ({r.status_code}): {err_msg}"
+    return True, "OK"
+
 
 @st.cache_data(ttl=300, show_spinner="Loading Sales DB from GitHub...")
 def load_db():
@@ -74,34 +105,35 @@ def load_db():
     if raw is None:
         return pd.DataFrame(columns=KEEP_COLS), None
     df = pd.read_parquet(io.BytesIO(raw))
-    return df, sha
-
-def clean_sales_df(df):
-    cols = [c for c in KEEP_COLS if c in df.columns]
-    df = df[cols].copy()
     if "Inv Date" in df.columns:
         df["Inv Date"] = pd.to_datetime(df["Inv Date"], errors="coerce")
-    num_cols = ["Cts", "Pcs", "Age (In Days)", "Cost Amount$", "Invoice Amount$",
-                "Final Net Amount$", "P/L Amount$", "Invoice Disc %", "Cost Disc %"]
-    for c in num_cols:
-        if c in df.columns:
-            df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
-    if "Pcs" not in df.columns:
-        df["Pcs"] = 1.0
-    else:
-        df["Pcs"] = df["Pcs"].replace(0, 1.0)
-    str_cols = [c for c in df.columns if c not in num_cols + ["Inv Date"]]
+    return df, sha
+
+
+def clean_sales_df(df):
+    df = df.copy()
+    for c in KEEP_COLS:
+        if c not in df.columns:
+            df[c] = 1.0 if c == "Pcs" else (0.0 if c in NUM_COLS else (pd.NaT if c == "Inv Date" else "Unknown"))
+    df = df[KEEP_COLS].copy()
+    df["Inv Date"] = pd.to_datetime(df["Inv Date"], errors="coerce")
+    for c in NUM_COLS:
+        df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
+    df["Pcs"] = df["Pcs"].replace(0, 1.0)
+    str_cols = [c for c in KEEP_COLS if c not in NUM_COLS + ["Inv Date"]]
     for c in str_cols:
         df[c] = df[c].fillna("Unknown").astype(str).str.strip()
     return df
+
 
 def style_pl(val):
     if isinstance(val, (int, float)):
         if val > 0:
             return "color: #22c55e; font-weight: 600;"
-        elif val < 0:
+        if val < 0:
             return "color: #ef4444; font-weight: 600;"
     return ""
+
 
 def build_summary(df, group_col):
     g = df.groupby(group_col, dropna=False).agg(
@@ -127,11 +159,12 @@ def build_summary(df, group_col):
         "Cost": tot_cost,
         "Net_Sales": tot_net,
         "PL": tot_pl,
-        "Avg_Age": df["Age (In Days)"].mean(),
+        "Avg_Age": df["Age (In Days)"].mean() if len(df) else 0.0,
         "Avg $/Ct": tot_net / tot_cts if tot_cts > 0 else 0.0,
         "P/L %": (tot_pl / tot_cost) * 100 if tot_cost > 0 else 0.0,
     }])
     return pd.concat([g, total_row], ignore_index=True)
+
 
 def export_excel(summary_df, sheet_name="Summary"):
     buf = io.BytesIO()
@@ -161,6 +194,7 @@ def export_excel(summary_df, sheet_name="Summary"):
                 ws.set_column(col_idx, col_idx, 24)
     return buf.getvalue()
 
+
 # --- Load Data ---
 st.title("💎 Diamond Sales Analytics & Reports")
 df_db, db_sha = load_db()
@@ -168,8 +202,14 @@ df_db, db_sha = load_db()
 # --- Sidebar Filters ---
 st.sidebar.header("Filters")
 if not df_db.empty:
-    min_d, max_d = df_db["Inv Date"].min().date(), df_db["Inv Date"].max().date()
-    date_range = st.sidebar.date_input("Invoice Date Range", [min_d, max_d])
+    f_df = df_db.copy()
+    valid_dates = df_db["Inv Date"].dropna()
+    if not valid_dates.empty:
+        min_d, max_d = valid_dates.min().date(), valid_dates.max().date()
+        date_range = st.sidebar.date_input("Invoice Date Range", [min_d, max_d])
+        if len(date_range) == 2:
+            f_df = f_df[(f_df["Inv Date"].dt.date >= date_range[0]) & (f_df["Inv Date"].dt.date <= date_range[1])]
+
     sel_handler = st.sidebar.multiselect("Handler", sorted(df_db["Handler"].unique()))
     sel_htype = st.sidebar.multiselect("Handlers Type", sorted(df_db["Handlers Type"].unique()))
     sel_stype = st.sidebar.multiselect("Sales Type", sorted(df_db["Sales Type"].unique()))
@@ -177,9 +217,6 @@ if not df_db.empty:
     sel_country = st.sidebar.multiselect("Customer Country", sorted(df_db["Customer Country"].unique()))
     sel_sp = st.sidebar.multiselect("Sales Person", sorted(df_db["Sales Person"].unique()))
 
-    f_df = df_db.copy()
-    if len(date_range) == 2:
-        f_df = f_df[(f_df["Inv Date"].dt.date >= date_range[0]) & (f_df["Inv Date"].dt.date <= date_range[1])]
     if sel_handler: f_df = f_df[f_df["Handler"].isin(sel_handler)]
     if sel_htype: f_df = f_df[f_df["Handlers Type"].isin(sel_htype)]
     if sel_stype: f_df = f_df[f_df["Sales Type"].isin(sel_stype)]
@@ -213,22 +250,22 @@ with tab1:
         c6.metric("Avg Age", f"{avg_age:.1f} Days")
 
         st.markdown("---")
-        # Monthly Trend
-        m_df = f_df.copy()
-        m_df["YearMonth"] = m_df["Inv Date"].dt.to_period("M").astype(str)
-        m_grp = m_df.groupby("YearMonth", as_index=False).agg(
-            Net_Sales=("Final Net Amount$", "sum"),
-            PL=("P/L Amount$", "sum")
-        )
-        fig_m = go.Figure()
-        fig_m.add_trace(go.Bar(x=m_grp["YearMonth"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
-        fig_m.add_trace(go.Scatter(x=m_grp["YearMonth"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#22c55e", width=3)))
-        fig_m.update_layout(
-            title="Monthly Net Sales vs P/L Trend", template="plotly_dark", height=380,
-            yaxis=dict(title="Net Sales ($)"), yaxis2=dict(title="P/L ($)", overlaying="y", side="right"),
-            legend=dict(orientation="h", y=1.12)
-        )
-        st.plotly_chart(fig_m, use_container_width=True)
+        m_df = f_df.dropna(subset=["Inv Date"]).copy()
+        if not m_df.empty:
+            m_df["YearMonth"] = m_df["Inv Date"].dt.to_period("M").astype(str)
+            m_grp = m_df.groupby("YearMonth", as_index=False).agg(
+                Net_Sales=("Final Net Amount$", "sum"),
+                PL=("P/L Amount$", "sum")
+            )
+            fig_m = go.Figure()
+            fig_m.add_trace(go.Bar(x=m_grp["YearMonth"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
+            fig_m.add_trace(go.Scatter(x=m_grp["YearMonth"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#22c55e", width=3)))
+            fig_m.update_layout(
+                title="Monthly Net Sales vs P/L Trend", template="plotly_dark", height=380,
+                yaxis=dict(title="Net Sales ($)"), yaxis2=dict(title="P/L ($)", overlaying="y", side="right"),
+                legend=dict(orientation="h", y=1.12)
+            )
+            st.plotly_chart(fig_m, use_container_width=True)
 
         col_l, col_r = st.columns(2)
         with col_l:
@@ -262,12 +299,16 @@ with tab2:
             ["Handler", "Month", "Size Group", "Shape Type", "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source"]
         )
         rep_df = build_summary(f_df, dim)
-        styled = rep_df.style.format({
+        fmt_dict = {
             "Pcs": "{:,.0f}", "Cts": "{:,.2f}", "Cost": "${:,.2f}",
             "Net_Sales": "${:,.2f}", "PL": "${:,.2f}", "Avg_Age": "{:.1f}",
             "Avg $/Ct": "${:,.2f}", "P/L %": "{:+.2f}%"
-        }).map(style_pl, subset=["PL", "P/L %"])
-        st.dataframe(styled, use_container_width=True, height=420)
+        }
+        st.dataframe(
+            rep_df.style.format(fmt_dict).map(style_pl, subset=["PL", "P/L %"]),
+            use_container_width=True,
+            height=420
+        )
 
         st.download_button(
             f"⬇️ Download {dim} Report (.xlsx)",
@@ -279,16 +320,12 @@ with tab2:
         st.markdown("---")
         st.subheader("Inventory Age Bucket Analysis")
         age_df = f_df.copy()
-        bins = [-1, 30, 60, 90, 180, 365, 99999]
+        bins = [-1, 30, 60, 90, 180, 365, 999999]
         labels = ["0-30 Days", "31-60 Days", "61-90 Days", "91-180 Days", "181-365 Days", "365+ Days"]
         age_df["Age Bucket"] = pd.cut(age_df["Age (In Days)"], bins=bins, labels=labels).astype(str)
         age_rep = build_summary(age_df, "Age Bucket")
         st.dataframe(
-            age_rep.style.format({
-                "Pcs": "{:,.0f}", "Cts": "{:,.2f}", "Cost": "${:,.2f}",
-                "Net_Sales": "${:,.2f}", "PL": "${:,.2f}", "Avg_Age": "{:.1f}",
-                "Avg $/Ct": "${:,.2f}", "P/L %": "{:+.2f}%"
-            }).map(style_pl, subset=["PL", "P/L %"]),
+            age_rep.style.format(fmt_dict).map(style_pl, subset=["PL", "P/L %"]),
             use_container_width=True
         )
 
@@ -297,6 +334,15 @@ with tab3:
     st.subheader("Append New Sales Data to GitHub DB")
     if not (GH_TOKEN and GH_REPO):
         st.warning("Set `GITHUB_TOKEN` and `GITHUB_REPO` in Streamlit Secrets to enable GitHub persistence.")
+    else:
+        if st.button("🔌 Test GitHub Connection"):
+            r = requests.get(f"https://api.github.com/repos/{GH_REPO}", headers=gh_headers(), timeout=15)
+            if r.status_code == 200:
+                info = r.json()
+                perms = info.get("permissions", {})
+                st.success(f"Connected to `{GH_REPO}` | Default branch: `{info.get('default_branch')}` | Push access: `{perms.get('push')}`")
+            else:
+                st.error(f"Connection failed ({r.status_code}): {r.text}")
 
     uploaded = st.file_uploader("Upload Sales Excel (.xlsx) or CSV", type=["xlsx", "csv"])
     if uploaded:
@@ -313,16 +359,18 @@ with tab3:
 
         if st.button("🚀 Append & Save to GitHub DB", type="primary"):
             with st.spinner("Merging, deduplicating & pushing Parquet to GitHub..."):
-                combined = pd.concat([df_db, new_df], ignore_index=True)
+                combined = pd.concat([df_db, new_df], ignore_index=True) if not df_db.empty else new_df.copy()
                 if {"Inv No", "Stone No"}.issubset(combined.columns):
                     combined = combined.drop_duplicates(subset=["Inv No", "Stone No"], keep="last")
 
                 p_buf = io.BytesIO()
                 combined.to_parquet(p_buf, index=False, compression="gzip")
-                gh_put_file(DATA_PATH, p_buf.getvalue(), f"Append {uploaded.name} ({len(new_df)} rows)", sha=db_sha)
+                ok, msg = gh_put_file(DATA_PATH, p_buf.getvalue(), f"Append {uploaded.name} ({len(new_df)} rows)")
+                if not ok:
+                    st.error(msg)
+                    st.stop()
 
-                # Update upload log
-                log_raw, log_sha = gh_get_file(LOG_PATH)
+                log_raw, _ = gh_get_file(LOG_PATH)
                 logs = json.loads(log_raw.decode("utf-8")) if log_raw else []
                 logs.append({
                     "file": uploaded.name,
@@ -330,8 +378,18 @@ with tab3:
                     "total_db_rows": len(combined),
                     "timestamp": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S")
                 })
-                gh_put_file(LOG_PATH, json.dumps(logs, indent=2).encode("utf-8"), f"Log {uploaded.name}", sha=log_sha)
+                ok_log, msg_log = gh_put_file(LOG_PATH, json.dumps(logs, indent=2).encode("utf-8"), f"Log {uploaded.name}")
+                if not ok_log:
+                    st.warning(f"Data saved, but log failed: {msg_log}")
 
                 st.cache_data.clear()
                 st.success(f"Saved! Total DB rows: {len(combined):,}")
                 st.rerun()
+
+    st.markdown("---")
+    st.subheader("Upload History Log")
+    log_raw, _ = gh_get_file(LOG_PATH)
+    if log_raw:
+        st.dataframe(pd.DataFrame(json.loads(log_raw.decode("utf-8"))), use_container_width=True)
+    else:
+        st.caption("No uploads logged yet.")
