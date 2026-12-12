@@ -10,30 +10,71 @@ import streamlit as st
 
 st.set_page_config(page_title="Diamond Sales Analytics", layout="wide")
 
-# --- Custom Dark Theme Styling ---
+# --- Custom Dark Theme Styling (Middle-Center Headers & Rounded KPI Cards) ---
 st.markdown("""
 <style>
-    .stTabs [data-baseweb="tab-list"] { gap: 16px; }
-    .stTabs [aria-selected="true"] { border-bottom: 3px solid #22c55e !important; color: #22c55e !important; }
+    h1, h2, h3, h4,
+    div[data-testid="stHeadingWithActionElements"],
+    div[data-testid="stHeadingWithActionElements"] h1,
+    div[data-testid="stHeadingWithActionElements"] h2,
+    div[data-testid="stHeadingWithActionElements"] h3 {
+        text-align: center !important;
+        justify-content: center !important;
+        width: 100%;
+    }
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 16px;
+        justify-content: center;
+    }
+    .stTabs [data-baseweb="tab"] {
+        justify-content: center;
+        align-items: center;
+    }
+    .stTabs [aria-selected="true"] {
+        border-bottom: 3px solid #22c55e !important;
+        color: #22c55e !important;
+    }
     div[data-testid="stMetric"] {
         background-color: #161b22;
         border: 1px solid #30363d;
         border-radius: 12px;
         padding: 14px 16px;
-        min-height: 118px;
+        min-height: 122px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+    }
+    div[data-testid="stMetricLabel"] {
+        display: flex;
+        justify-content: center;
+        width: 100%;
     }
     div[data-testid="stMetricLabel"] p {
         font-size: 0.85rem !important;
         color: #9ca3af;
+        text-align: center !important;
+        width: 100%;
     }
     div[data-testid="stMetricValue"] {
         font-size: clamp(1.05rem, 1.4vw, 1.55rem) !important;
         white-space: nowrap;
+        width: 100%;
+        text-align: center !important;
+    }
+    div[data-testid="stMetricValue"] > div {
+        text-align: center !important;
+        width: 100%;
+    }
+    div[data-testid="stMetricDelta"] {
+        justify-content: center !important;
+        width: 100%;
     }
 </style>
 """, unsafe_allow_html=True)
 
-# --- GitHub DB Config (Streamlit Secrets) ---
+# --- GitHub DB Config (Supports both [github] section & top-level Secrets) ---
 _gh = st.secrets.get("github", {})
 GH_TOKEN = str(_gh.get("token") or st.secrets.get("GITHUB_TOKEN", "")).strip()
 GH_REPO = str(_gh.get("repo") or st.secrets.get("GITHUB_REPO", "")).strip().replace("https://github.com/", "").removesuffix(".git").strip("/")
@@ -42,7 +83,7 @@ DATA_PATH = "sales_data.parquet"
 LOG_PATH = "upload_log.json"
 
 KEEP_COLS = [
-    "Month", "Inv No", "Inv Date", "Age (In Days)", "Customer Name", "Customer Country",
+    "Year", "Month", "Inv No", "Inv Date", "Age (In Days)", "Customer Name", "Customer Country",
     "Sales Person", "Stone No", "Lab", "Shape", "Shape Type", "Cts", "Pcs", "Color",
     "Clarity", "Cut_G", "Size Group", "Size", "Cost Amount$", "Invoice Amount$",
     "Final Net Amount$", "P/L Amount$", "Invoice Disc %", "Cost Disc %",
@@ -54,6 +95,17 @@ NUM_COLS = [
     "Final Net Amount$", "P/L Amount$", "Invoice Disc %", "Cost Disc %"
 ]
 
+MONTH_ORDERS = {
+    "Oct–Sep": [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    "Apr–Mar": [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3],
+    "Jan–Dec": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+}
+MONTH_NAMES = {
+    1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "May", 6: "Jun",
+    7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec"
+}
+MONTH_ABBR_TO_NUM = {v.lower(): k for k, v in MONTH_NAMES.items()}
+
 
 def gh_headers(raw=False):
     return {
@@ -63,7 +115,7 @@ def gh_headers(raw=False):
 
 
 def gh_get_sha(path):
-    """Fetch file SHA via directory listing (supports files > 1 MB)."""
+    """Fetch file SHA via directory listing (works for files > 1 MB)."""
     if not (GH_TOKEN and GH_REPO):
         return None
     parent = path.rsplit("/", 1)[0] if "/" in path else ""
@@ -109,28 +161,73 @@ def gh_put_file(path, content_bytes, message, sha=None):
     return True, "OK"
 
 
+def normalize_year_series(df):
+    """Clean Year column; fallback to Month suffix or Inv Date year only if missing."""
+    if "Year" in df.columns:
+        s = df["Year"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
+        missing = df["Year"].isna() | s.str.lower().isin(["", "nan", "none", "unknown"])
+    else:
+        s = pd.Series("", index=df.index, dtype="object")
+        missing = pd.Series(True, index=df.index)
+
+    if missing.any():
+        if "Month" in df.columns:
+            m_yr = df.loc[missing, "Month"].astype(str).str.extract(r"'(\d{4}(?:-\d{2})?)", expand=False)
+            s.loc[missing] = m_yr.fillna("")
+            missing = s == ""
+        if missing.any() and "Inv Date" in df.columns:
+            dt_yr = pd.to_datetime(df.loc[missing, "Inv Date"], errors="coerce").dt.year
+            s.loc[missing] = dt_yr.apply(lambda x: str(int(x)) if pd.notna(x) else "Unknown")
+
+    return s.replace("", "Unknown")
+
+
 @st.cache_data(ttl=300, show_spinner="Loading Sales DB from GitHub...")
 def load_db():
     raw, sha = gh_get_file(DATA_PATH)
     if raw is None:
-        return pd.DataFrame(columns=KEEP_COLS), None
+        return pd.DataFrame(columns=KEEP_COLS), None, False
     df = pd.read_parquet(io.BytesIO(raw))
+    has_year_col = "Year" in df.columns
     if "Inv Date" in df.columns:
         df["Inv Date"] = pd.to_datetime(df["Inv Date"], errors="coerce")
-    return df, sha
+    df["Year"] = normalize_year_series(df)
+    return df, sha, has_year_col
 
 
 def clean_sales_df(df):
     df = df.copy()
+    df.columns = df.columns.astype(str).str.strip()
+
+    # Match Year column case-insensitively (e.g., Year / YEAR / year)
+    if "Year" not in df.columns:
+        for col in df.columns:
+            if col.lower() == "year":
+                df = df.rename(columns={col: "Year"})
+                break
+
     for c in KEEP_COLS:
         if c not in df.columns:
-            df[c] = 1.0 if c == "Pcs" else (0.0 if c in NUM_COLS else (pd.NaT if c == "Inv Date" else "Unknown"))
+            if c == "Pcs":
+                df[c] = 1.0
+            elif c in NUM_COLS:
+                df[c] = 0.0
+            elif c == "Inv Date":
+                df[c] = pd.NaT
+            elif c == "Year":
+                df[c] = np.nan
+            else:
+                df[c] = "Unknown"
+
     df = df[KEEP_COLS].copy()
     df["Inv Date"] = pd.to_datetime(df["Inv Date"], errors="coerce")
+    df["Year"] = normalize_year_series(df)
+
     for c in NUM_COLS:
         df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
     df["Pcs"] = df["Pcs"].replace(0, 1.0)
-    str_cols = [c for c in KEEP_COLS if c not in NUM_COLS + ["Inv Date"]]
+
+    str_cols = [c for c in KEEP_COLS if c not in NUM_COLS + ["Inv Date", "Year"]]
     for c in str_cols:
         df[c] = df[c].fillna("Unknown").astype(str).str.strip()
     return df
@@ -183,7 +280,11 @@ def export_excel(summary_df, sheet_name="Summary"):
         wb = writer.book
         ws = writer.sheets[sheet_name]
         ws.freeze_panes(1, 0)
-        hdr_fmt = wb.add_format({"bold": True, "bg_color": "#1f2937", "font_color": "#ffffff", "border": 1})
+        ws.set_row(0, 26)
+        hdr_fmt = wb.add_format({
+            "bold": True, "bg_color": "#1f2937", "font_color": "#ffffff",
+            "border": 1, "align": "center", "valign": "vcenter"
+        })
         curr_fmt = wb.add_format({"num_format": "$#,##0.00"})
         dec_fmt = wb.add_format({"num_format": "#,##0.00"})
         pct_fmt = wb.add_format({"num_format": "0.00\"%\""})
@@ -204,33 +305,25 @@ def export_excel(summary_df, sheet_name="Summary"):
                 ws.set_column(col_idx, col_idx, 24)
     return buf.getvalue()
 
-def get_year_monthly_df(df_src, year_label, mode):
-    d = df_src.dropna(subset=["Inv Date"]).copy()
-    if mode == "Calendar Year":
-        d = d[d["Inv Date"].dt.year == int(year_label)]
-        month_order = list(range(1, 13))
-    elif mode == "Financial Year (Apr–Mar)":
-        fy_start = np.where(d["Inv Date"].dt.month >= 4, d["Inv Date"].dt.year, d["Inv Date"].dt.year - 1)
-        d["FY"] = [f"{int(y)}-{str(int(y)+1)[-2:]}" for y in fy_start]
-        d = d[d["FY"] == str(year_label)]
-        month_order = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3]
-    else:
-        fy_start = np.where(d["Inv Date"].dt.month >= 10, d["Inv Date"].dt.year, d["Inv Date"].dt.year - 1)
-        d["FY"] = [f"{int(y)}-{str(int(y)+1)[-2:]}" for y in fy_start]
-        d = d[d["FY"] == str(year_label)]
-        month_order = [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 
-    month_names = {
-        1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "May", 6: "Jun",
-        7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec"
-    }
-    d["M_Num"] = d["Inv Date"].dt.month
+def get_year_monthly_df(df_src, year_val, month_order_key):
+    """Aggregate monthly Net Sales & P/L strictly using the 'Year' column."""
+    d = df_src[df_src["Year"].astype(str) == str(year_val)].copy()
+    m_num = d["Inv Date"].dt.month
+    if m_num.isna().any() and "Month" in d.columns:
+        fallback_m = d["Month"].astype(str).str[:3].str.lower().map(MONTH_ABBR_TO_NUM)
+        m_num = m_num.fillna(fallback_m)
+    d["M_Num"] = m_num
+    d = d.dropna(subset=["M_Num"])
+    d["M_Num"] = d["M_Num"].astype(int)
+
     grp = d.groupby("M_Num", as_index=False).agg(
         Net_Sales=("Final Net Amount$", "sum"),
         PL=("P/L Amount$", "sum"),
         Cost=("Cost Amount$", "sum"),
     )
-    base = pd.DataFrame({"M_Num": month_order, "Month_Lbl": [month_names[m] for m in month_order]})
+    order = MONTH_ORDERS[month_order_key]
+    base = pd.DataFrame({"M_Num": order, "Month_Lbl": [MONTH_NAMES[m] for m in order]})
     out = base.merge(grp, on="M_Num", how="left").fillna(0.0)
     out["PL_Pct"] = np.where(out["Cost"] > 0, (out["PL"] / out["Cost"]) * 100, 0.0)
     return out
@@ -272,15 +365,19 @@ def make_yoy_chart(m_df, title_text, bar_color="#3b82f6", line_color="#22c55e", 
     )
     return fig
 
+
 # --- Load Data ---
 st.title("💎 Diamond Sales Analytics & Reports")
-df_db, db_sha = load_db()
+df_db, db_sha, has_year_col = load_db()
+
+if not df_db.empty and not has_year_col:
+    st.info("ℹ️ Current DB ma `Year` column save nathi thayu — navi file ek vaar **Upload & GitHub DB** tab ma re-upload kari do etle tamari exact `Year` column save thai jase.")
 
 # --- Sidebar Filters ---
 st.sidebar.header("Filters")
 enable_yoy = False
-yoy_mode = "Calendar Year"
 year_1, year_2 = None, None
+month_order_key = "Oct–Sep"
 sync_yaxis = True
 
 if not df_db.empty:
@@ -290,6 +387,7 @@ if not df_db.empty:
         min_d, max_d = valid_dates.min().date(), valid_dates.max().date()
         date_range = st.sidebar.date_input("Invoice Date Range", [min_d, max_d])
 
+    sel_year = st.sidebar.multiselect("Year", sorted(df_db["Year"].unique()))
     sel_handler = st.sidebar.multiselect("Handler", sorted(df_db["Handler"].unique()))
     sel_htype = st.sidebar.multiselect("Handlers Type", sorted(df_db["Handlers Type"].unique()))
     sel_stype = st.sidebar.multiselect("Sales Type", sorted(df_db["Sales Type"].unique()))
@@ -297,7 +395,7 @@ if not df_db.empty:
     sel_country = st.sidebar.multiselect("Customer Country", sorted(df_db["Customer Country"].unique()))
     sel_sp = st.sidebar.multiselect("Sales Person", sorted(df_db["Sales Person"].unique()))
 
-    # Base filtered df (without date range, used for Year Comparison)
+    # Base df for Year Comparison (respects attribute filters, ignores date_range & sel_year)
     comp_df = df_db.copy()
     if sel_handler: comp_df = comp_df[comp_df["Handler"].isin(sel_handler)]
     if sel_htype: comp_df = comp_df[comp_df["Handlers Type"].isin(sel_htype)]
@@ -307,36 +405,29 @@ if not df_db.empty:
     if sel_sp: comp_df = comp_df[comp_df["Sales Person"].isin(sel_sp)]
 
     f_df = comp_df.copy()
+    if sel_year:
+        f_df = f_df[f_df["Year"].isin(sel_year)]
     if len(date_range) == 2:
         f_df = f_df[(f_df["Inv Date"].dt.date >= date_range[0]) & (f_df["Inv Date"].dt.date <= date_range[1])]
 
-    # --- Sidebar Year Comparison Controls ---
+    # --- Sidebar Year Comparison (Directly from 'Year' column) ---
     st.sidebar.markdown("---")
     st.sidebar.subheader("📅 Year Comparison")
     enable_yoy = st.sidebar.toggle("Month-wise Year Comparison", value=False)
     if enable_yoy and not comp_df.empty:
-        yoy_mode = st.sidebar.radio(
-            "Year Mode",
-            ["Calendar Year", "Financial Year (Apr–Mar)", "Business FY (Oct–Sep)"],
-            index=0
-        )
-        v_dt = comp_df["Inv Date"].dropna()
-        if yoy_mode == "Calendar Year":
-            avail_years = sorted(v_dt.dt.year.unique().tolist())
-        elif yoy_mode == "Financial Year (Apr–Mar)":
-            fy_s = np.where(v_dt.dt.month >= 4, v_dt.dt.year, v_dt.dt.year - 1)
-            avail_years = sorted({f"{int(y)}-{str(int(y)+1)[-2:]}" for y in fy_s})
-        else:
-            fy_s = np.where(v_dt.dt.month >= 10, v_dt.dt.year, v_dt.dt.year - 1)
-            avail_years = sorted({f"{int(y)}-{str(int(y)+1)[-2:]}" for y in fy_s})
-
+        avail_years = sorted([y for y in comp_df["Year"].dropna().unique().tolist() if y != "Unknown"])
         if avail_years:
             year_1 = st.sidebar.selectbox("Year 1 (Top)", avail_years, index=0)
             year_2 = st.sidebar.selectbox("Year 2 (Bottom)", avail_years, index=len(avail_years) - 1)
+            default_idx = 0 if any("-" in str(y) for y in avail_years) else 2
+            month_order_key = st.sidebar.selectbox("Month Sequence", list(MONTH_ORDERS.keys()), index=default_idx)
             sync_yaxis = st.sidebar.checkbox("Sync Y-Axis Scale", value=True)
+        else:
+            st.sidebar.warning("No valid values found in `Year` column.")
 else:
     f_df = df_db
     comp_df = df_db
+
 tab1, tab2, tab3 = st.tabs(["📊 Executive Dashboard", "📑 Pivot Reports & Age Analysis", "☁️ Upload & GitHub DB"])
 
 # --- TAB 1: DASHBOARD ---
@@ -363,8 +454,8 @@ with tab1:
 
         st.markdown("---")
         if enable_yoy and year_1 is not None and year_2 is not None:
-            y1_df = get_year_monthly_df(comp_df, year_1, yoy_mode)
-            y2_df = get_year_monthly_df(comp_df, year_2, yoy_mode)
+            y1_df = get_year_monthly_df(comp_df, year_1, month_order_key)
+            y2_df = get_year_monthly_df(comp_df, year_2, month_order_key)
 
             y1_max, y2_bounds = None, None
             if sync_yaxis:
@@ -434,22 +525,26 @@ with tab1:
         with col_l:
             h_grp = f_df.groupby("Handler", as_index=False)["Final Net Amount$"].sum().sort_values("Final Net Amount$")
             fig_h = px.bar(h_grp, x="Final Net Amount$", y="Handler", orientation="h", title="Net Sales by Handler", template="plotly_dark")
+            fig_h.update_layout(title_x=0.5, title_xanchor="center")
             st.plotly_chart(fig_h, use_container_width=True)
 
         with col_r:
             c_grp = f_df.groupby("Customer Country", as_index=False)["Final Net Amount$"].sum().nlargest(10, "Final Net Amount$").sort_values("Final Net Amount$")
             fig_c = px.bar(c_grp, x="Final Net Amount$", y="Customer Country", orientation="h", title="Top 10 Countries by Net Sales", template="plotly_dark", color_discrete_sequence=["#10b981"])
+            fig_c.update_layout(title_x=0.5, title_xanchor="center")
             st.plotly_chart(fig_c, use_container_width=True)
 
         col_l2, col_r2 = st.columns(2)
         with col_l2:
             sp_grp = f_df.groupby("Sales Person", as_index=False)["Final Net Amount$"].sum().nlargest(10, "Final Net Amount$").sort_values("Final Net Amount$")
             fig_sp = px.bar(sp_grp, x="Final Net Amount$", y="Sales Person", orientation="h", title="Top 10 Sales Persons", template="plotly_dark", color_discrete_sequence=["#f59e0b"])
+            fig_sp.update_layout(title_x=0.5, title_xanchor="center")
             st.plotly_chart(fig_sp, use_container_width=True)
 
         with col_r2:
             src_grp = f_df.groupby("Source", as_index=False)["Final Net Amount$"].sum()
             fig_src = px.pie(src_grp, values="Final Net Amount$", names="Source", hole=0.45, title="Sales Mix by Source", template="plotly_dark")
+            fig_src.update_layout(title_x=0.5, title_xanchor="center")
             st.plotly_chart(fig_src, use_container_width=True)
 
 # --- TAB 2: PIVOT REPORTS & AGE ANALYSIS ---
@@ -459,7 +554,7 @@ with tab2:
     else:
         dim = st.selectbox(
             "Select Report Dimension",
-            ["Handler", "Month", "Size Group", "Shape Type", "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source"]
+            ["Year", "Handler", "Month", "Size Group", "Shape Type", "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source"]
         )
         rep_df = build_summary(f_df, dim)
         fmt_dict = {
@@ -517,18 +612,27 @@ with tab3:
             new_raw = pd.read_excel(uploaded, sheet_name=sheet)
 
         new_df = clean_sales_df(new_raw)
-        st.success(f"Loaded {len(new_df):,} rows from `{uploaded.name}`")
+        detected_years = sorted(new_df["Year"].unique().tolist())
+        st.success(f"Loaded {len(new_df):,} rows from `{uploaded.name}` | Detected Years: {', '.join(detected_years)}")
         st.dataframe(new_df.head(5), use_container_width=True)
 
-        if st.button("🚀 Append & Save to GitHub DB", type="primary"):
-            with st.spinner("Merging, deduplicating & pushing Parquet to GitHub..."):
-                combined = pd.concat([df_db, new_df], ignore_index=True) if not df_db.empty else new_df.copy()
+        replace_db = st.checkbox("Replace entire DB (fresh overwrite instead of append)", value=False)
+        btn_lbl = "🔄 Replace & Save to GitHub DB" if replace_db else "🚀 Append & Save to GitHub DB"
+
+        if st.button(btn_lbl, type="primary"):
+            with st.spinner("Processing & pushing Parquet to GitHub..."):
+                if replace_db or df_db.empty:
+                    combined = new_df.copy()
+                else:
+                    combined = pd.concat([df_db, new_df], ignore_index=True)
+
                 if {"Inv No", "Stone No"}.issubset(combined.columns):
                     combined = combined.drop_duplicates(subset=["Inv No", "Stone No"], keep="last")
 
                 p_buf = io.BytesIO()
                 combined.to_parquet(p_buf, index=False, compression="gzip")
-                ok, msg = gh_put_file(DATA_PATH, p_buf.getvalue(), f"Append {uploaded.name} ({len(new_df)} rows)")
+                action = "Replace" if replace_db else "Append"
+                ok, msg = gh_put_file(DATA_PATH, p_buf.getvalue(), f"{action} {uploaded.name} ({len(new_df)} rows)")
                 if not ok:
                     st.error(msg)
                     st.stop()
@@ -536,9 +640,11 @@ with tab3:
                 log_raw, _ = gh_get_file(LOG_PATH)
                 logs = json.loads(log_raw.decode("utf-8")) if log_raw else []
                 logs.append({
+                    "action": action,
                     "file": uploaded.name,
                     "rows_uploaded": len(new_df),
                     "total_db_rows": len(combined),
+                    "years": ", ".join(detected_years),
                     "timestamp": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S")
                 })
                 ok_log, msg_log = gh_put_file(LOG_PATH, json.dumps(logs, indent=2).encode("utf-8"), f"Log {uploaded.name}")
