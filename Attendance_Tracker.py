@@ -1614,62 +1614,81 @@ elif selected_tab == "💰 Salary & Payroll":
             drh, drm, dlh, dlm, doh, dom, dth, dtm = att["reg_h"], att["reg_m"], att["late_h"], att["late_m"], att["out_h"], att["out_m"], att["ot_h"], att["ot_m"]
         def_plu = fd["PL_Used"] if is_edit else att["pl_days"]
 
-        with st.form(key=f"salary_calc_form_{kb}_{sel_m}_{int(sel_y)}_{int(open_pl)}_{phols}"):
+            fk = f"{kb}_{sel_m}_{int(sel_y)}_{int(open_pl)}_{phols}"
+        with st.container(border=True):
             col1, col_ln, col2 = st.columns([1, 0.04, 1])
             with col1:
                 st.subheader("💰 Basic Details (Auto-Synced from Attendance)")
                 c11, c12 = st.columns(2)
                 with c11:
-                    ctc_sal = st.number_input("CTC Salary (₹)", value=float(fd["CTC"]), format="%.0f")
+                    ctc_sal = st.number_input("CTC Salary (₹)", value=float(fd["CTC"]), format="%.0f", key=f"s_ctc_{fk}")
                     pc1, pc2 = st.columns(2)
-                    p_hi, p_mi = pc1.number_input("Present Hrs", value=int(drh), step=1), pc2.number_input("Present Mins", value=int(drm), min_value=0, max_value=59, step=1)
+                    p_hi = pc1.number_input("Present Hrs", value=int(drh), step=1, key=f"s_ph_{fk}")
+                    p_mi = pc2.number_input("Present Mins", value=int(drm), min_value=0, max_value=59, step=1, key=f"s_pm_{fk}")
                     if is_new:
-                        open_pl = st.number_input("Opening PL Balance", value=0, step=1)
+                        open_pl = st.number_input("Opening PL Balance", value=0, step=1, key=f"s_opl_{fk}")
                     else:
-                        st.text_input("Opening PL Balance (Auto)", value=str(int(open_pl)), disabled=True, key=f"open_pl_auto_{kb}_{sel_m}_{int(sel_y)}_{int(open_pl)}")
-                    used_pl = st.number_input("PL Used", value=int(def_plu), step=1)
+                        st.text_input("Opening PL Balance (Auto)", value=str(int(open_pl)), disabled=True, key=f"open_pl_auto_{fk}")
+                    used_pl = st.number_input("PL Used", value=int(def_plu), step=1, key=f"s_plu_{fk}")
                 with c12:
-                    work_hrs = st.number_input("Working Hrs", value=float(fd["Working_Hrs"]), min_value=0.0, step=10.0, format="%.0f", key=f"work_hrs_{kb}_{sel_m}_{int(sel_y)}_{phols}")
+                    work_hrs = st.number_input("Working Hrs", value=float(fd["Working_Hrs"]), min_value=0.0, step=10.0, format="%.0f", key=f"work_hrs_{fk}")
                     lc1, lc2 = st.columns(2)
-                    l_hi, l_mi = lc1.number_input("Late Hrs", value=int(dlh), step=1), lc2.number_input("Late Mins", value=int(dlm), min_value=0, max_value=59, step=1)
+                    l_hi = lc1.number_input("Late Hrs", value=int(dlh), step=1, key=f"s_lh_{fk}")
+                    l_mi = lc2.number_input("Late Mins", value=int(dlm), min_value=0, max_value=59, step=1, key=f"s_lm_{fk}")
                     ec1, ec2 = st.columns(2)
-                    e_hi, e_mi = ec1.number_input("Out Hrs", value=int(doh), step=1), ec2.number_input("Out Mins", value=int(dom), min_value=0, max_value=59, step=1)
+                    e_hi = ec1.number_input("Out Hrs", value=int(doh), step=1, key=f"s_eh_{fk}")
+                    e_mi = ec2.number_input("Out Mins", value=int(dom), min_value=0, max_value=59, step=1, key=f"s_em_{fk}")
                     oc1, oc2 = st.columns(2)
-                    o_hi, o_mi = oc1.number_input("OT Hrs", value=int(dth), step=1), oc2.number_input("OT Mins", value=int(dtm), min_value=0, max_value=59, step=1)
+                    o_hi = oc1.number_input("OT Hrs", value=int(dth), step=1, key=f"s_oh_{fk}")
+                    o_mi = oc2.number_input("OT Mins", value=int(dtm), min_value=0, max_value=59, step=1, key=f"s_om_{fk}")
             col_ln.markdown('<style>.sal-vline{width:2px;background-color:rgba(255,255,255,0.2);height:450px;margin:30px auto 0 auto;border-radius:2px;}@media (max-width:768px){.sal-vline{display:none;}}</style><div class="sal-vline"></div>', unsafe_allow_html=True)
             with col2:
                 st.subheader("📉 Deductions & Additions")
                 c21, c22 = st.columns(2)
                 with c21:
-                    food = st.number_input("Food (₹)", value=float(fd["Food"]), format="%.0f")
-                    pt_tax = st.number_input("PT Tax (₹)", value=float(fd["PT"]), format="%.0f")
-                    pf = st.number_input("PF (₹)", value=float(fd["PF"]), format="%.0f")
-                    tds = st.number_input("TDS (₹)", value=float(fd["TDS"]), format="%.2f")
-                    bonus = st.number_input("Bonus (₹)", value=float(fd["Bonus"]), format="%.0f")
+                    food = st.number_input("Food (₹)", value=float(fd["Food"]), format="%.0f", key=f"s_fd_{fk}")
+                    pt_tax = st.number_input("PT Tax (₹)", value=float(fd["PT"]), format="%.0f", key=f"s_pt_{fk}")
+                    pf = st.number_input("PF (₹)", value=float(fd["PF"]), format="%.0f", key=f"s_pf_{fk}")
+                    tds = st.number_input("TDS (₹)", value=float(fd["TDS"]), format="%.2f", key=f"s_tds_{fk}")
+                    bonus = st.number_input("Bonus (₹)", value=float(fd["Bonus"]), format="%.0f", key=f"s_bon_{fk}")
                 with c22:
-                    gratuity = st.number_input("Gratuity (₹)", value=float(fd["Gratuity"]), format="%.0f")
-                    advance = st.number_input("Loan/Advance (₹)", value=float(fd["Advance"]), format="%.0f")
-                    esic = st.number_input("ESIC (₹)", value=float(fd["ESIC"]), format="%.0f")
-                    diff_v = st.number_input("Difference (₹)", value=float(fd["Difference"]), format="%.0f")
-            st.markdown('<style>@media (min-width:769px){[data-testid="stForm"]:has(.sal-btn-center) [data-testid="stElementContainer"]:has([data-testid="stFormSubmitButton"]),[data-testid="stForm"]:has(.sal-btn-center) .element-container:has([data-testid="stFormSubmitButton"]),[data-testid="stForm"]:has(.sal-btn-center) [data-testid="stFormSubmitButton"]{width:100%!important;max-width:100%!important;display:flex!important;justify-content:center!important;}[data-testid="stForm"]:has(.sal-btn-center) [data-testid="stFormSubmitButton"] button{width:auto!important;flex:0 0 auto!important;padding:0 22px!important;}}</style><span class="sal-btn-center"></span>', unsafe_allow_html=True)
-            save_sal = st.form_submit_button("💾 Calculate & Save Salary to Cloud", type="primary", use_container_width=False)
+                    gratuity = st.number_input("Gratuity (₹)", value=float(fd["Gratuity"]), format="%.0f", key=f"s_gra_{fk}")
+                    advance = st.number_input("Loan/Advance (₹)", value=float(fd["Advance"]), format="%.0f", key=f"s_adv_{fk}")
+                    esic = st.number_input("ESIC (₹)", value=float(fd["ESIC"]), format="%.0f", key=f"s_esi_{fk}")
+                    diff_v = st.number_input("Difference (₹)", value=float(fd["Difference"]), format="%.0f", key=f"s_dif_{fk}")
+
+                    wh = float(work_hrs or 0.0)
+                    fin_pl = int(open_pl) - int(used_pl)
+                    lt_m, out_m, ot_m, pay_m = l_hi * 60 + l_mi, e_hi * 60 + e_mi, o_hi * 60 + o_mi, p_hi * 60 + p_mi
+                    tot_m = max(0, pay_m + int(used_pl) * 600)
+                    ded_m = max(0, (lt_m + out_m) - 120)
+                    lwp_m = (max(0, int(round(wh * 60)) - tot_m) if wh > 0 else 0) + ded_m
+                    tph_str = _mins_to_hm(max(0, tot_m + ot_m - ded_m), pad=False)
+                    act_sal = ctc_sal - gratuity - bonus
+                    hr_r = act_sal / wh if wh > 0 else 0.0
+                    lwp_v = round(((lwp_m // 60) * hr_r) + ((lwp_m % 60) * (hr_r / 60.0)))
+                    ot_sal = round((ot_m / 60.0) * hr_r)
+                    in_hand = round((act_sal + ot_sal) - (lwp_v + pt_tax + pf + tds + esic + advance + food))
+                    pay_sal, bank_sal = in_hand - ot_sal, in_hand + diff_v
+                    pres_str, fin_str, lt_s, ea_s, ot_s = f"{int(p_hi)}:{int(p_mi):02d}", _mins_to_hm(tot_m, False), _mins_to_hm(lt_m, False), _mins_to_hm(out_m, False), _mins_to_hm(ot_m, False)
+
+                    box_bg = "rgba(28,74,34,0.45)" if in_hand >= 0 else "rgba(74,28,28,0.45)"
+                    box_bd = "#2ecc71" if in_hand >= 0 else "#ff6b6b"
+                    val_cl = "#99ff99" if in_hand >= 0 else "#ff9999"
+                    bank_part = f" &nbsp;|&nbsp; <span style='font-size:0.8rem;opacity:0.85;font-weight:500;'>Bank: ₹ {int(bank_sal):,}</span>" if diff_v != 0 else ""
+                    st.markdown(
+                        f"<div style='font-size:14px;margin-bottom:5px;color:var(--text-color);'>⚡ Live In-Hand Salary</div>"
+                        f"<div style='background:{box_bg};border:1px solid {box_bd};border-radius:8px;min-height:40px;padding:6px 12px;display:flex;align-items:center;justify-content:space-between;'>"
+                        f"<span style='color:{val_cl};font-size:1.05rem;font-weight:700;'>₹ {int(in_hand):,}{bank_part}</span>"
+                        f"<span style='font-size:0.78rem;opacity:0.85;'>Pay: {tph_str}</span></div>"
+                        f"<div style='font-size:0.76rem;opacity:0.75;margin-top:4px;'>LWP: ₹ {int(lwp_v):,} &nbsp;|&nbsp; OT: ₹ {int(ot_sal):,} &nbsp;|&nbsp; PL Bal: {fin_pl}</div>",
+                        unsafe_allow_html=True
+                    )
+
+            st.markdown('<style>@media (min-width:769px){.st-key-sal_save_cloud_btn{width:100%!important;display:flex!important;justify-content:center!important;}.st-key-sal_save_cloud_btn button{width:auto!important;padding:0 22px!important;height:40px!important;min-height:40px!important;}}@media (max-width:768px){.st-key-sal_save_cloud_btn button{width:100%!important;min-height:44px!important;height:44px!important;margin-top:6px!important;}div[data-testid="stVerticalBlockBorderWrapper"]:has(.sal-live-marker) [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"]{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:8px!important;}div[data-testid="stVerticalBlockBorderWrapper"]:has(.sal-live-marker) [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"]>[data-testid="stColumn"],div[data-testid="stVerticalBlockBorderWrapper"]:has(.sal-live-marker) [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"]>[data-testid="column"]{flex:1 1 48%!important;min-width:0!important;}}</style><span class="sal-live-marker"></span>', unsafe_allow_html=True)
+            save_sal = st.button("💾 Calculate & Save Salary to Cloud", type="primary", use_container_width=False, key="sal_save_cloud_btn")
 
         if save_sal:
-            wh = float(work_hrs or 0.0)
-            fin_pl = int(open_pl) - int(used_pl)
-            lt_m, out_m, ot_m, pay_m = l_hi * 60 + l_mi, e_hi * 60 + e_mi, o_hi * 60 + o_mi, p_hi * 60 + p_mi
-            tot_m = max(0, pay_m + int(used_pl) * 600)
-            ded_m = max(0, (lt_m + out_m) - 120)
-            lwp_m = (max(0, int(round(wh * 60)) - tot_m) if wh > 0 else 0) + ded_m
-            tph_str = _mins_to_hm(max(0, tot_m + ot_m - ded_m), pad=False)
-            act_sal = ctc_sal - gratuity - bonus
-            hr_r = act_sal / wh if wh > 0 else 0.0
-            lwp_v = round(((lwp_m // 60) * hr_r) + ((lwp_m % 60) * (hr_r / 60.0)))
-            ot_sal = round((ot_m / 60.0) * hr_r)
-            in_hand = round((act_sal + ot_sal) - (lwp_v + pt_tax + pf + tds + esic + advance + food))
-            pay_sal, bank_sal = in_hand - ot_sal, in_hand + diff_v
-            pres_str, fin_str, lt_s, ea_s, ot_s = f"{int(p_hi)}:{int(p_mi):02d}", _mins_to_hm(tot_m, False), _mins_to_hm(lt_m, False), _mins_to_hm(out_m, False), _mins_to_hm(ot_m, False)
-
             st.session_state.sal_calc_result = {
                 "name": sal_emp, "month": sel_m, "year": int(sel_y),
                 "slip_data": {
