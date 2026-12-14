@@ -1614,7 +1614,7 @@ elif selected_tab == "💰 Salary & Payroll":
             drh, drm, dlh, dlm, doh, dom, dth, dtm = att["reg_h"], att["reg_m"], att["late_h"], att["late_m"], att["out_h"], att["out_m"], att["ot_h"], att["ot_m"]
         def_plu = fd["PL_Used"] if is_edit else att["pl_days"]
 
-            fk = f"{kb}_{sel_m}_{int(sel_y)}_{int(open_pl)}_{phols}"
+        fk = f"{kb}_{sel_m}_{int(sel_y)}_{int(open_pl)}_{phols}"
         with st.container(border=True):
             col1, col_ln, col2 = st.columns([1, 0.04, 1])
             with col1:
