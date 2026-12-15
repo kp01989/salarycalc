@@ -652,9 +652,29 @@ with tab1:
             st.plotly_chart(fig_sp, use_container_width=True)
 
         with col_r2:
-            src_grp = f_df.groupby("Source", as_index=False)["Final Net Amount$"].sum()
-            fig_src = px.pie(src_grp, values="Final Net Amount$", names="Source", hole=0.45, title="Sales Mix by Source", template="plotly_dark")
-            fig_src.update_layout(title_x=0.5, title_xanchor="center")
+            src_grp = (
+                f_df.groupby("Source", as_index=False)["Final Net Amount$"]
+                .sum()
+                .sort_values("Final Net Amount$", ascending=False)
+            )
+            palette = px.colors.qualitative.Plotly
+            slice_colors = [palette[i % len(palette)] for i in range(len(src_grp))]
+            fig_src = go.Figure(
+                go.Pie(
+                    labels=src_grp["Source"],
+                    values=src_grp["Final Net Amount$"],
+                    hole=0.45,
+                    sort=False,
+                    direction="clockwise",
+                    marker=dict(colors=slice_colors),
+                    insidetextfont=dict(color="#ffffff", size=13),
+                    outsidetextfont=dict(color=slice_colors, size=12),
+                )
+            )
+            fig_src.update_layout(
+                title=dict(text="Sales Mix by Source", x=0.5, xanchor="center"),
+                template="plotly_dark",
+            )
             st.plotly_chart(fig_src, use_container_width=True)
 
 # --- TAB 2: PIVOT REPORTS & AGE ANALYSIS ---
