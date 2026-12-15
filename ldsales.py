@@ -703,7 +703,6 @@ with tab2:
         age_rep = pd.concat([rows_only, total_only], ignore_index=True)
 
         st.dataframe(
-            st.dataframe(
             style_summary_table(age_rep, fmt_dict),
             use_container_width=True,
             hide_index=True
