@@ -690,6 +690,7 @@ with tab1:
                     hole=0.45,
                     sort=False,
                     direction="clockwise",
+                    rotation=150,
                     marker=dict(colors=slice_colors),
                     insidetextfont=dict(color="#ffffff", size=13),
                     outsidetextfont=dict(size=12),
@@ -697,8 +698,8 @@ with tab1:
             )
             fig_src.update_layout(
                 title=dict(text="Sales Mix by Source", x=0.5, xanchor="center"),
-                height=420,
-                margin=dict(t=90, b=30, l=20, r=20),
+                height=430,
+                margin=dict(t=70, b=55, l=20, r=20),
             )
             st.plotly_chart(fig_src, use_container_width=True, theme="streamlit")
 
