@@ -403,7 +403,7 @@ def make_yoy_chart(m_df, title_text, bar_color="#3b82f6", line_color="#22c55e", 
 
 
 # --- Load Data ---
-st.title("💎 Diamond Sales Analytics & Reports")
+st.title("Sales Analytics & Reports")
 df_db, db_sha, has_year_col = load_db()
 
 if not df_db.empty and not has_year_col:
