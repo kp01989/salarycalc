@@ -95,8 +95,15 @@ st.markdown("""
         padding: 10px 8px;
         gap: 6px;
     }
+    .kpi-value-wrap {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 5px;
+        white-space: nowrap;
+    }
     .kpi-value {
-        font-size: clamp(0.9rem, 1.25vw, 1.38rem);
+        font-size: clamp(0.84rem, 1.08vw, 1.32rem);
         font-weight: 700;
         color: var(--text-color);
         white-space: nowrap;
@@ -104,20 +111,16 @@ st.markdown("""
         text-align: center;
     }
     .kpi-delta-pos {
-        background: rgba(22, 163, 74, 0.16);
         color: #16a34a;
-        font-size: 0.76rem;
+        font-size: clamp(0.72rem, 0.88vw, 0.96rem);
         font-weight: 700;
-        padding: 2px 10px;
-        border-radius: 999px;
+        white-space: nowrap;
     }
     .kpi-delta-neg {
-        background: rgba(220, 38, 38, 0.16);
         color: #dc2626;
-        font-size: 0.76rem;
+        font-size: clamp(0.72rem, 0.88vw, 0.96rem);
         font-weight: 700;
-        padding: 2px 10px;
-        border-radius: 999px;
+        white-space: nowrap;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -156,7 +159,7 @@ MONTH_ABBR_TO_NUM = {v.lower(): k for k, v in MONTH_NAMES.items()}
 
 
 def render_kpi_row(cards):
-    """Render all KPI cards in one aligned CSS Grid with delta above value."""
+    """Render all KPI cards in one aligned CSS Grid with bracketed delta on the right."""
     parts = ['<div class="kpi-grid">']
     for card in cards:
         title = card["title"]
@@ -166,15 +169,15 @@ def render_kpi_row(cards):
         delta_html = ""
         if delta is not None:
             cls = "kpi-delta-pos" if is_pos else "kpi-delta-neg"
-            arrow = "↑" if is_pos else "↓"
-            delta_html = f'<div class="{cls}">{arrow} {delta}</div>'
+            delta_html = f'<span class="{cls}">({delta})</span>'
         parts.append(
             f'<div class="kpi-card">'
             f'<div class="kpi-header">{title}</div>'
             f'<div class="kpi-body">'
+            f'<div class="kpi-value-wrap">'
+            f'<span class="kpi-value">{value}</span>'
             f'{delta_html}'
-            f'<div class="kpi-value">{value}</div>'
-            f'</div></div>'
+            f'</div></div></div>'
         )
     parts.append("</div>")
     st.markdown("".join(parts), unsafe_allow_html=True)
