@@ -672,7 +672,6 @@ with tab2:
             "Net_Sales": "${:,.2f}", "PL": "${:,.2f}", "Avg_Age": "{:,.0f}",
             "Avg $/Ct": "${:,.2f}", "P/L %": "{:+.2f}%"
         }
-        st.dataframe(
             st.dataframe(
             style_summary_table(rep_df, fmt_dict),
             use_container_width=True,
