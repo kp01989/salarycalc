@@ -8,9 +8,28 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-st.set_page_config(page_title="Diamond Sales Analytics", layout="wide")
+def render_kpi_card(title, value, delta_text=None, is_positive=True):
+    delta_html = ""
+    if delta_text is not None:
+        cls = "kpi-delta-pos" if is_positive else "kpi-delta-neg"
+        arrow = "↑" if is_positive else "↓"
+        delta_html = f'<div class="{cls}">{arrow} {delta_text}</div>'
+    st.markdown(
+        f"""
+        <div class="kpi-card">
+            <div class="kpi-header">{title}</div>
+            <div class="kpi-body">
+                <div class="kpi-value">{value}</div>
+                {delta_html}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-# --- Custom Dark Theme Styling (Middle-Center Headers & Rounded KPI Cards) ---
+st.title("Sales Analytics & Reports")
+
+# --- Custom Dark Theme Styling (Middle-Center Headers & Top-Header KPI Cards) ---
 st.markdown("""
 <style>
     h1, h2, h3, h4,
@@ -34,42 +53,59 @@ st.markdown("""
         border-bottom: 3px solid #22c55e !important;
         color: #22c55e !important;
     }
-    div[data-testid="stMetric"] {
+    .kpi-card {
         background-color: #161b22;
         border: 1px solid #30363d;
         border-radius: 12px;
-        padding: 14px 16px;
-        min-height: 122px;
+        overflow: hidden;
+        height: 128px;
         display: flex;
         flex-direction: column;
-        justify-content: center;
+    }
+    .kpi-header {
+        background-color: #1f2630;
+        border-bottom: 1px solid #30363d;
+        padding: 7px 10px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #cbd5e1;
+        display: flex;
         align-items: center;
+        justify-content: center;
         text-align: center;
     }
-    div[data-testid="stMetricLabel"] {
+    .kpi-body {
+        flex: 1;
         display: flex;
+        flex-direction: column;
+        align-items: center;
         justify-content: center;
-        width: 100%;
+        padding: 8px 10px;
+        gap: 6px;
     }
-    div[data-testid="stMetricLabel"] p {
-        font-size: 0.85rem !important;
-        color: #9ca3af;
-        text-align: center !important;
-        width: 100%;
-    }
-    div[data-testid="stMetricValue"] {
-        font-size: clamp(1.05rem, 1.4vw, 1.55rem) !important;
+    .kpi-value {
+        font-size: clamp(1.02rem, 1.35vw, 1.48rem);
+        font-weight: 700;
+        color: #f8fafc;
         white-space: nowrap;
-        width: 100%;
-        text-align: center !important;
+        line-height: 1.2;
+        text-align: center;
     }
-    div[data-testid="stMetricValue"] > div {
-        text-align: center !important;
-        width: 100%;
+    .kpi-delta-pos {
+        background: rgba(34, 197, 94, 0.16);
+        color: #22c55e;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 2px 10px;
+        border-radius: 999px;
     }
-    div[data-testid="stMetricDelta"] {
-        justify-content: center !important;
-        width: 100%;
+    .kpi-delta-neg {
+        background: rgba(239, 68, 68, 0.16);
+        color: #ef4444;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 2px 10px;
+        border-radius: 999px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -445,12 +481,12 @@ with tab1:
         avg_age = 0 if pd.isna(raw_age) else abs(round(raw_age))
 
         c1, c2, c3, c4, c5, c6 = st.columns(6)
-        c1.metric("Stones (Pcs)", f"{tot_pcs:,.0f}")
-        c2.metric("Total Cts", f"{tot_cts:,.2f}")
-        c3.metric("Cost Amount", f"${tot_cost:,.2f}")
-        c4.metric("Final Net Sales", f"${tot_net:,.2f}")
-        c5.metric("P/L Amount", f"${tot_pl:,.2f}", f"{pl_pct:+.2f}%")
-        c6.metric("Avg Age", f"≈ {avg_age:,} Days")
+        with c1: render_kpi_card("Stones (Pcs)", f"{tot_pcs:,.0f}")
+        with c2: render_kpi_card("Total Cts", f"{tot_cts:,.2f}")
+        with c3: render_kpi_card("Cost Amount", f"${tot_cost:,.2f}")
+        with c4: render_kpi_card("Final Net Sales", f"${tot_net:,.2f}")
+        with c5: render_kpi_card("P/L Amount", f"${tot_pl:,.2f}", f"{pl_pct:+.2f}%", is_positive=(pl_pct >= 0))
+        with c6: render_kpi_card("Avg Age", f"≈ {avg_age:,} Days")
 
         st.markdown("---")
         if enable_yoy and year_1 is not None and year_2 is not None:
