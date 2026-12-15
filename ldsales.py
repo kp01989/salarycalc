@@ -10,31 +10,23 @@ import streamlit as st
 
 st.set_page_config(page_title="Sales Analytics & Reports", layout="wide")
 
-
-def render_kpi_card(title, value, delta_text=None, is_positive=True):
-    delta_html = ""
-    if delta_text is not None:
-        cls = "kpi-delta-pos" if is_positive else "kpi-delta-neg"
-        arrow = "↑" if is_positive else "↓"
-        delta_html = f'<div class="{cls}">{arrow} {delta_text}</div>'
-    html = (
-        f'<div class="kpi-card">'
-        f'<div class="kpi-header">{title}</div>'
-        f'<div class="kpi-body">'
-        f'<div class="kpi-value">{value}</div>'
-        f'{delta_html}'
-        f'</div></div>'
-    )
-    st.markdown(html, unsafe_allow_html=True)
-
-
-# --- Custom Dark Theme Styling (Middle-Center Headers & Top-Header KPI Cards) ---
+# --- Custom Dark Theme Styling ---
 st.markdown("""
 <style>
-    .block-container {
-        max-width: 96% !important;
-        padding-left: 1.5rem !important;
-        padding-right: 1.5rem !important;
+    .block-container,
+    div[data-testid="stMainBlockContainer"] {
+        max-width: 100% !important;
+        padding-top: 1.5rem !important;
+        padding-left: 2rem !important;
+        padding-right: 2rem !important;
+    }
+    .main-title {
+        text-align: center;
+        font-size: 2.15rem;
+        font-weight: 700;
+        color: #f8fafc;
+        margin: 0 0 1rem 0;
+        padding: 0;
     }
     h1, h2, h3, h4,
     div[data-testid="stHeadingWithActionElements"],
@@ -46,7 +38,7 @@ st.markdown("""
         width: 100%;
     }
     .stTabs [data-baseweb="tab-list"] {
-        gap: 16px;
+        gap: 18px;
         justify-content: center;
     }
     .stTabs [data-baseweb="tab"] {
@@ -57,19 +49,32 @@ st.markdown("""
         border-bottom: 3px solid #22c55e !important;
         color: #22c55e !important;
     }
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 12px;
+        width: 100%;
+        margin: 8px 0 6px 0;
+    }
+    @media (max-width: 1150px) {
+        .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+        .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     .kpi-card {
         background-color: #161b22;
         border: 1px solid #30363d;
         border-radius: 12px;
         overflow: hidden;
-        height: 124px;
+        min-height: 118px;
         display: flex;
         flex-direction: column;
     }
     .kpi-header {
         background-color: #1f2630;
         border-bottom: 1px solid #30363d;
-        padding: 7px 6px;
+        padding: 8px 6px;
         font-size: 0.82rem;
         font-weight: 600;
         color: #cbd5e1;
@@ -85,11 +90,11 @@ st.markdown("""
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 8px 8px;
+        padding: 10px 8px;
         gap: 6px;
     }
     .kpi-value {
-        font-size: clamp(0.88rem, 1.15vw, 1.32rem);
+        font-size: clamp(0.9rem, 1.25vw, 1.38rem);
         font-weight: 700;
         color: #f8fafc;
         white-space: nowrap;
@@ -108,89 +113,6 @@ st.markdown("""
         background: rgba(239, 68, 68, 0.16);
         color: #ef4444;
         font-size: 0.76rem;
-        font-weight: 600;
-        padding: 2px 10px;
-        border-radius: 999px;
-    }
-</style>
-""", unsafe_allow_html=True)
-
-st.title("Sales Analytics & Reports")
-
-# --- Custom Dark Theme Styling (Middle-Center Headers & Top-Header KPI Cards) ---
-st.markdown("""
-<style>
-    h1, h2, h3, h4,
-    div[data-testid="stHeadingWithActionElements"],
-    div[data-testid="stHeadingWithActionElements"] h1,
-    div[data-testid="stHeadingWithActionElements"] h2,
-    div[data-testid="stHeadingWithActionElements"] h3 {
-        text-align: center !important;
-        justify-content: center !important;
-        width: 100%;
-    }
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 16px;
-        justify-content: center;
-    }
-    .stTabs [data-baseweb="tab"] {
-        justify-content: center;
-        align-items: center;
-    }
-    .stTabs [aria-selected="true"] {
-        border-bottom: 3px solid #22c55e !important;
-        color: #22c55e !important;
-    }
-    .kpi-card {
-        background-color: #161b22;
-        border: 1px solid #30363d;
-        border-radius: 12px;
-        overflow: hidden;
-        height: 128px;
-        display: flex;
-        flex-direction: column;
-    }
-    .kpi-header {
-        background-color: #1f2630;
-        border-bottom: 1px solid #30363d;
-        padding: 7px 10px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #cbd5e1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-    }
-    .kpi-body {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 8px 10px;
-        gap: 6px;
-    }
-    .kpi-value {
-        font-size: clamp(1.02rem, 1.35vw, 1.48rem);
-        font-weight: 700;
-        color: #f8fafc;
-        white-space: nowrap;
-        line-height: 1.2;
-        text-align: center;
-    }
-    .kpi-delta-pos {
-        background: rgba(34, 197, 94, 0.16);
-        color: #22c55e;
-        font-size: 0.78rem;
-        font-weight: 600;
-        padding: 2px 10px;
-        border-radius: 999px;
-    }
-    .kpi-delta-neg {
-        background: rgba(239, 68, 68, 0.16);
-        color: #ef4444;
-        font-size: 0.78rem;
         font-weight: 600;
         padding: 2px 10px;
         border-radius: 999px;
@@ -229,6 +151,31 @@ MONTH_NAMES = {
     7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec"
 }
 MONTH_ABBR_TO_NUM = {v.lower(): k for k, v in MONTH_NAMES.items()}
+
+
+def render_kpi_row(cards):
+    """Render all KPI cards in one aligned CSS Grid with zero leading indentation."""
+    parts = ['<div class="kpi-grid">']
+    for card in cards:
+        title = card["title"]
+        value = card["value"]
+        delta = card.get("delta")
+        is_pos = card.get("is_positive", True)
+        delta_html = ""
+        if delta is not None:
+            cls = "kpi-delta-pos" if is_pos else "kpi-delta-neg"
+            arrow = "↑" if is_pos else "↓"
+            delta_html = f'<div class="{cls}">{arrow} {delta}</div>'
+        parts.append(
+            f'<div class="kpi-card">'
+            f'<div class="kpi-header">{title}</div>'
+            f'<div class="kpi-body">'
+            f'<div class="kpi-value">{value}</div>'
+            f'{delta_html}'
+            f'</div></div>'
+        )
+    parts.append("</div>")
+    st.markdown("".join(parts), unsafe_allow_html=True)
 
 
 def gh_headers(raw=False):
@@ -323,7 +270,6 @@ def clean_sales_df(df):
     df = df.copy()
     df.columns = df.columns.astype(str).str.strip()
 
-    # Match Year column case-insensitively (e.g., Year / YEAR / year)
     if "Year" not in df.columns:
         for col in df.columns:
             if col.lower() == "year":
@@ -490,8 +436,8 @@ def make_yoy_chart(m_df, title_text, bar_color="#3b82f6", line_color="#22c55e", 
     return fig
 
 
-# --- Load Data ---
-st.title("Sales Analytics & Reports")
+# --- Header & Load Data ---
+st.markdown('<h1 class="main-title">Sales Analytics & Reports</h1>', unsafe_allow_html=True)
 df_db, db_sha, has_year_col = load_db()
 
 if not df_db.empty and not has_year_col:
@@ -519,7 +465,6 @@ if not df_db.empty:
     sel_country = st.sidebar.multiselect("Customer Country", sorted(df_db["Customer Country"].unique()))
     sel_sp = st.sidebar.multiselect("Sales Person", sorted(df_db["Sales Person"].unique()))
 
-    # Base df for Year Comparison (respects attribute filters, ignores date_range & sel_year)
     comp_df = df_db.copy()
     if sel_handler: comp_df = comp_df[comp_df["Handler"].isin(sel_handler)]
     if sel_htype: comp_df = comp_df[comp_df["Handlers Type"].isin(sel_htype)]
@@ -568,13 +513,14 @@ with tab1:
         raw_age = f_df["Age (In Days)"].mean()
         avg_age = 0 if pd.isna(raw_age) else abs(round(raw_age))
 
-        c1, c2, c3, c4, c5, c6 = st.columns(6)
-        with c1: render_kpi_card("Stones (Pcs)", f"{tot_pcs:,.0f}")
-        with c2: render_kpi_card("Total Cts", f"{tot_cts:,.2f}")
-        with c3: render_kpi_card("Cost Amount", f"${tot_cost:,.2f}")
-        with c4: render_kpi_card("Final Net Sales", f"${tot_net:,.2f}")
-        with c5: render_kpi_card("P/L Amount", f"${tot_pl:,.2f}", f"{pl_pct:+.2f}%", is_positive=(pl_pct >= 0))
-        with c6: render_kpi_card("Avg Age", f"≈ {avg_age:,} Days")
+        render_kpi_row([
+            {"title": "Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
+            {"title": "Total Cts", "value": f"{tot_cts:,.2f}"},
+            {"title": "Cost Amount", "value": f"${tot_cost:,.2f}"},
+            {"title": "Final Net Sales", "value": f"${tot_net:,.2f}"},
+            {"title": "P/L Amount", "value": f"${tot_pl:,.2f}", "delta": f"{pl_pct:+.2f}%", "is_positive": pl_pct >= 0},
+            {"title": "Avg Age", "value": f"≈ {avg_age:,} Days"},
+        ])
 
         st.markdown("---")
         if enable_yoy and year_1 is not None and year_2 is not None:
