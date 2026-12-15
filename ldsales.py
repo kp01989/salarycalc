@@ -562,13 +562,14 @@ with tab1:
         raw_age = f_df["Age (In Days)"].mean()
         avg_age = 0 if pd.isna(raw_age) else abs(round(raw_age))
 
+        pl_icon = "📈" if tot_pl >= 0 else "📉"
         render_kpi_row([
-            {"title": "Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
-            {"title": "Total Cts", "value": f"{tot_cts:,.2f}"},
-            {"title": "Cost Amount", "value": f"${tot_cost:,.2f}"},
-            {"title": "Final Net Sales", "value": f"${tot_net:,.2f}"},
-            {"title": "P/L Amount", "value": f"${tot_pl:,.2f}", "delta": f"{pl_pct:+.2f}%", "is_positive": pl_pct >= 0},
-            {"title": "Avg Age", "value": f"≈ {avg_age:,} Days"},
+            {"title": "💠 Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
+            {"title": "⚖️ Total Cts", "value": f"{tot_cts:,.2f}"},
+            {"title": "🏷️ Cost Amount", "value": f"${tot_cost:,.2f}"},
+            {"title": "💰 Final Net Sales", "value": f"${tot_net:,.2f}"},
+            {"title": f"{pl_icon} P/L Amount", "value": f"${tot_pl:,.2f}", "delta": f"{pl_pct:+.2f}%", "is_positive": pl_pct >= 0},
+            {"title": "⏳ Avg Age", "value": f"≈ {avg_age:,} Days"},
         ])
 
         st.markdown("---")
