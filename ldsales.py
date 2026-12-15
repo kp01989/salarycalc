@@ -8,7 +8,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-def render_kpi_card(title, value, delta_text=None, is_positive=True):
+def render_kpi_card(title, value, delta_text=None, is_positive=True, layout="wide"):
     delta_html = ""
     if delta_text is not None:
         cls = "kpi-delta-pos" if is_positive else "kpi-delta-neg"
