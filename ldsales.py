@@ -322,6 +322,7 @@ def build_summary(df, group_col):
         PL=("P/L Amount$", "sum"),
         Avg_Age=("Age (In Days)", "mean"),
     ).reset_index()
+    g["Avg_Age"] = g["Avg_Age"].fillna(0).abs().round(0)
     g["Avg $/Ct"] = np.where(g["Cts"] > 0, g["Net_Sales"] / g["Cts"], 0.0)
     g["P/L %"] = np.where(g["Cost"] > 0, (g["PL"] / g["Cost"]) * 100, 0.0)
     g = g.sort_values("Net_Sales", ascending=False)
@@ -330,6 +331,7 @@ def build_summary(df, group_col):
     tot_cost = g["Cost"].sum()
     tot_net = g["Net_Sales"].sum()
     tot_pl = g["PL"].sum()
+    raw_tot_age = df["Age (In Days)"].mean() if len(df) else 0.0
     total_row = pd.DataFrame([{
         group_col: "GRAND TOTAL",
         "Pcs": g["Pcs"].sum(),
@@ -337,7 +339,7 @@ def build_summary(df, group_col):
         "Cost": tot_cost,
         "Net_Sales": tot_net,
         "PL": tot_pl,
-        "Avg_Age": df["Age (In Days)"].mean() if len(df) else 0.0,
+        "Avg_Age": 0 if pd.isna(raw_tot_age) else abs(round(raw_tot_age)),
         "Avg $/Ct": tot_net / tot_cts if tot_cts > 0 else 0.0,
         "P/L %": (tot_pl / tot_cost) * 100 if tot_cost > 0 else 0.0,
     }])
@@ -366,11 +368,11 @@ def export_excel(summary_df, sheet_name="Summary"):
             width = max(len(str(col_name)) + 4, 14)
             if col_name in ["Cost", "Net_Sales", "PL", "Avg $/Ct"]:
                 ws.set_column(col_idx, col_idx, width, curr_fmt)
-            elif col_name in ["Cts", "Avg_Age"]:
+            elif col_name == "Cts":
                 ws.set_column(col_idx, col_idx, width, dec_fmt)
             elif col_name == "P/L %":
                 ws.set_column(col_idx, col_idx, width, pct_fmt)
-            elif col_name == "Pcs":
+            elif col_name in ["Pcs", "Avg_Age"]:
                 ws.set_column(col_idx, col_idx, width, int_fmt)
             else:
                 ws.set_column(col_idx, col_idx, 24)
@@ -630,7 +632,7 @@ with tab2:
         rep_df = build_summary(f_df, dim)
         fmt_dict = {
             "Pcs": "{:,.0f}", "Cts": "{:,.2f}", "Cost": "${:,.2f}",
-            "Net_Sales": "${:,.2f}", "PL": "${:,.2f}", "Avg_Age": "{:.1f}",
+            "Net_Sales": "${:,.2f}", "PL": "${:,.2f}", "Avg_Age": "{:,.0f}",
             "Avg $/Ct": "${:,.2f}", "P/L %": "{:+.2f}%"
         }
         st.dataframe(
