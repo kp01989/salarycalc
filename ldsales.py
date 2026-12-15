@@ -653,6 +653,15 @@ with tab2:
         labels = ["0-30 Days", "31-60 Days", "61-90 Days", "91-180 Days", "181-365 Days", "365+ Days"]
         age_df["Age Bucket"] = pd.cut(age_df["Age (In Days)"], bins=bins, labels=labels).astype(str)
         age_rep = build_summary(age_df, "Age Bucket")
+
+        # Sort Age Buckets in ascending order while keeping GRAND TOTAL at the bottom
+        rows_only = age_rep[age_rep["Age Bucket"] != "GRAND TOTAL"].copy()
+        total_only = age_rep[age_rep["Age Bucket"] == "GRAND TOTAL"].copy()
+        rows_only["Age Bucket"] = pd.Categorical(rows_only["Age Bucket"], categories=labels, ordered=True)
+        rows_only = rows_only.sort_values("Age Bucket", ascending=True)
+        rows_only["Age Bucket"] = rows_only["Age Bucket"].astype(str)
+        age_rep = pd.concat([rows_only, total_only], ignore_index=True)
+
         st.dataframe(
             age_rep.style.format(fmt_dict).map(style_pl, subset=["PL", "P/L %"]),
             use_container_width=True
