@@ -8,24 +8,112 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-def render_kpi_card(title, value, delta_text=None, is_positive=True, layout="wide"):
+st.set_page_config(page_title="Sales Analytics & Reports", layout="wide")
+
+
+def render_kpi_card(title, value, delta_text=None, is_positive=True):
     delta_html = ""
     if delta_text is not None:
         cls = "kpi-delta-pos" if is_positive else "kpi-delta-neg"
         arrow = "↑" if is_positive else "↓"
         delta_html = f'<div class="{cls}">{arrow} {delta_text}</div>'
-    st.markdown(
-        f"""
-        <div class="kpi-card">
-            <div class="kpi-header">{title}</div>
-            <div class="kpi-body">
-                <div class="kpi-value">{value}</div>
-                {delta_html}
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    html = (
+        f'<div class="kpi-card">'
+        f'<div class="kpi-header">{title}</div>'
+        f'<div class="kpi-body">'
+        f'<div class="kpi-value">{value}</div>'
+        f'{delta_html}'
+        f'</div></div>'
     )
+    st.markdown(html, unsafe_allow_html=True)
+
+
+# --- Custom Dark Theme Styling (Middle-Center Headers & Top-Header KPI Cards) ---
+st.markdown("""
+<style>
+    .block-container {
+        max-width: 96% !important;
+        padding-left: 1.5rem !important;
+        padding-right: 1.5rem !important;
+    }
+    h1, h2, h3, h4,
+    div[data-testid="stHeadingWithActionElements"],
+    div[data-testid="stHeadingWithActionElements"] h1,
+    div[data-testid="stHeadingWithActionElements"] h2,
+    div[data-testid="stHeadingWithActionElements"] h3 {
+        text-align: center !important;
+        justify-content: center !important;
+        width: 100%;
+    }
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 16px;
+        justify-content: center;
+    }
+    .stTabs [data-baseweb="tab"] {
+        justify-content: center;
+        align-items: center;
+    }
+    .stTabs [aria-selected="true"] {
+        border-bottom: 3px solid #22c55e !important;
+        color: #22c55e !important;
+    }
+    .kpi-card {
+        background-color: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 12px;
+        overflow: hidden;
+        height: 124px;
+        display: flex;
+        flex-direction: column;
+    }
+    .kpi-header {
+        background-color: #1f2630;
+        border-bottom: 1px solid #30363d;
+        padding: 7px 6px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #cbd5e1;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+    .kpi-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 8px;
+        gap: 6px;
+    }
+    .kpi-value {
+        font-size: clamp(0.88rem, 1.15vw, 1.32rem);
+        font-weight: 700;
+        color: #f8fafc;
+        white-space: nowrap;
+        line-height: 1.2;
+        text-align: center;
+    }
+    .kpi-delta-pos {
+        background: rgba(34, 197, 94, 0.16);
+        color: #22c55e;
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 2px 10px;
+        border-radius: 999px;
+    }
+    .kpi-delta-neg {
+        background: rgba(239, 68, 68, 0.16);
+        color: #ef4444;
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 2px 10px;
+        border-radius: 999px;
+    }
+</style>
+""", unsafe_allow_html=True)
 
 st.title("Sales Analytics & Reports")
 
@@ -407,7 +495,7 @@ st.title("Sales Analytics & Reports")
 df_db, db_sha, has_year_col = load_db()
 
 if not df_db.empty and not has_year_col:
-    st.info("ℹ️ Current DB ma `Year` column save nathi thayu — navi file ek vaar **Upload & GitHub DB** tab ma re-upload kari do etle tamari exact `Year` column save thai jase.")
+    st.info("The `Year` column is not yet saved in the current DB. Please re-upload your file in the **Upload & GitHub DB** tab to save it.")
 
 # --- Sidebar Filters ---
 st.sidebar.header("Filters")
