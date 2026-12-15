@@ -10,7 +10,7 @@ import streamlit as st
 
 st.set_page_config(page_title="Sales Analytics & Reports", layout="wide")
 
-# --- Custom Dark Theme Styling ---
+# --- Light & Dark Theme Adaptive Styling ---
 st.markdown("""
 <style>
     .block-container,
@@ -24,7 +24,7 @@ st.markdown("""
         text-align: center;
         font-size: 2.15rem;
         font-weight: 700;
-        color: #f8fafc;
+        color: var(--text-color);
         margin: 0 0 1rem 0;
         padding: 0;
     }
@@ -46,8 +46,8 @@ st.markdown("""
         align-items: center;
     }
     .stTabs [aria-selected="true"] {
-        border-bottom: 3px solid #22c55e !important;
-        color: #22c55e !important;
+        border-bottom: 3px solid #16a34a !important;
+        color: #16a34a !important;
     }
     .kpi-grid {
         display: grid;
@@ -63,21 +63,23 @@ st.markdown("""
         .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .kpi-card {
-        background-color: #161b22;
-        border: 1px solid #30363d;
+        background-color: var(--secondary-background-color);
+        border: 1px solid rgba(128, 128, 128, 0.28);
         border-radius: 12px;
         overflow: hidden;
         min-height: 118px;
         display: flex;
         flex-direction: column;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
     }
     .kpi-header {
-        background-color: #1f2630;
-        border-bottom: 1px solid #30363d;
+        background-color: rgba(128, 128, 128, 0.12);
+        border-bottom: 1px solid rgba(128, 128, 128, 0.22);
         padding: 8px 6px;
         font-size: 0.82rem;
         font-weight: 600;
-        color: #cbd5e1;
+        color: var(--text-color);
+        opacity: 0.88;
         white-space: nowrap;
         display: flex;
         align-items: center;
@@ -96,24 +98,24 @@ st.markdown("""
     .kpi-value {
         font-size: clamp(0.9rem, 1.25vw, 1.38rem);
         font-weight: 700;
-        color: #f8fafc;
+        color: var(--text-color);
         white-space: nowrap;
         line-height: 1.2;
         text-align: center;
     }
     .kpi-delta-pos {
-        background: rgba(34, 197, 94, 0.16);
-        color: #22c55e;
+        background: rgba(22, 163, 74, 0.16);
+        color: #16a34a;
         font-size: 0.76rem;
-        font-weight: 600;
+        font-weight: 700;
         padding: 2px 10px;
         border-radius: 999px;
     }
     .kpi-delta-neg {
-        background: rgba(239, 68, 68, 0.16);
-        color: #ef4444;
+        background: rgba(220, 38, 38, 0.16);
+        color: #dc2626;
         font-size: 0.76rem;
-        font-weight: 600;
+        font-weight: 700;
         padding: 2px 10px;
         border-radius: 999px;
     }
@@ -154,7 +156,7 @@ MONTH_ABBR_TO_NUM = {v.lower(): k for k, v in MONTH_NAMES.items()}
 
 
 def render_kpi_row(cards):
-    """Render all KPI cards in one aligned CSS Grid with zero leading indentation."""
+    """Render all KPI cards in one aligned CSS Grid with delta above value."""
     parts = ['<div class="kpi-grid">']
     for card in cards:
         title = card["title"]
@@ -165,15 +167,14 @@ def render_kpi_row(cards):
         if delta is not None:
             cls = "kpi-delta-pos" if is_pos else "kpi-delta-neg"
             arrow = "↑" if is_pos else "↓"
-            delta_html = f'<span class="{cls}">{arrow} {delta}</span>'
+            delta_html = f'<div class="{cls}">{arrow} {delta}</div>'
         parts.append(
             f'<div class="kpi-card">'
             f'<div class="kpi-header">{title}</div>'
             f'<div class="kpi-body">'
-            f'<div style="display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;">'
-            f'<span class="kpi-value">{value}</span>'
             f'{delta_html}'
-            f'</div></div></div>'
+            f'<div class="kpi-value">{value}</div>'
+            f'</div></div>'
         )
     parts.append("</div>")
     st.markdown("".join(parts), unsafe_allow_html=True)
@@ -307,16 +308,16 @@ def clean_sales_df(df):
 def style_pl(val):
     if isinstance(val, (int, float)):
         if val > 0:
-            return "color: #22c55e; font-weight: 600;"
+            return "color: #16a34a; font-weight: 600;"
         if val < 0:
-            return "color: #ef4444; font-weight: 600;"
+            return "color: #dc2626; font-weight: 600;"
     return ""
 
 
 def style_summary_table(df, fmt_dict):
     def highlight_grand_total(row):
         if str(row.iloc[0]) == "GRAND TOTAL":
-            return ["background-color: #1e293b; font-weight: 700; color: #f8fafc;"] * len(row)
+            return ["background-color: rgba(148, 163, 184, 0.22); font-weight: 700;"] * len(row)
         return [""] * len(row)
 
     return (
@@ -439,7 +440,7 @@ def get_year_monthly_df(df_src, year_val, month_order_key):
     return out
 
 
-def make_yoy_chart(m_df, title_text, bar_color="#3b82f6", line_color="#22c55e", y1_max=None, y2_bounds=None):
+def make_yoy_chart(m_df, title_text, bar_color="#3b82f6", line_color="#16a34a", y1_max=None, y2_bounds=None):
     pl_plot = np.where((m_df["Net_Sales"] == 0) & (m_df["PL"] == 0), np.nan, m_df["PL"])
     fig = go.Figure()
     fig.add_trace(go.Bar(
@@ -465,7 +466,6 @@ def make_yoy_chart(m_df, title_text, bar_color="#3b82f6", line_color="#22c55e", 
 
     fig.update_layout(
         title=dict(text=title_text, x=0.5, xanchor="center"),
-        template="plotly_dark",
         height=320,
         margin=dict(t=60, b=30, l=50, r=50),
         xaxis=dict(type="category"),
@@ -506,12 +506,18 @@ if not df_db.empty:
     sel_sp = st.sidebar.multiselect("Sales Person", sorted(df_db["Sales Person"].unique()))
 
     comp_df = df_db.copy()
-    if sel_handler: comp_df = comp_df[comp_df["Handler"].isin(sel_handler)]
-    if sel_htype: comp_df = comp_df[comp_df["Handlers Type"].isin(sel_htype)]
-    if sel_stype: comp_df = comp_df[comp_df["Sales Type"].isin(sel_stype)]
-    if sel_shape: comp_df = comp_df[comp_df["Shape Type"].isin(sel_shape)]
-    if sel_country: comp_df = comp_df[comp_df["Customer Country"].isin(sel_country)]
-    if sel_sp: comp_df = comp_df[comp_df["Sales Person"].isin(sel_sp)]
+    if sel_handler:
+        comp_df = comp_df[comp_df["Handler"].isin(sel_handler)]
+    if sel_htype:
+        comp_df = comp_df[comp_df["Handlers Type"].isin(sel_htype)]
+    if sel_stype:
+        comp_df = comp_df[comp_df["Sales Type"].isin(sel_stype)]
+    if sel_shape:
+        comp_df = comp_df[comp_df["Shape Type"].isin(sel_shape)]
+    if sel_country:
+        comp_df = comp_df[comp_df["Customer Country"].isin(sel_country)]
+    if sel_sp:
+        comp_df = comp_df[comp_df["Sales Person"].isin(sel_sp)]
 
     f_df = comp_df.copy()
     if sel_year:
@@ -580,12 +586,14 @@ with tab1:
             t2 = f"Year 2: {year_2} — Net Sales: ${y2_df['Net_Sales'].sum():,.2f} | P/L: ${y2_df['PL'].sum():,.2f}"
 
             st.plotly_chart(
-                make_yoy_chart(y1_df, t1, bar_color="#3b82f6", line_color="#22c55e", y1_max=y1_max, y2_bounds=y2_bounds),
-                use_container_width=True
+                make_yoy_chart(y1_df, t1, bar_color="#3b82f6", line_color="#16a34a", y1_max=y1_max, y2_bounds=y2_bounds),
+                use_container_width=True,
+                theme="streamlit"
             )
             st.plotly_chart(
-                make_yoy_chart(y2_df, t2, bar_color="#0ea5e9", line_color="#22c55e", y1_max=y1_max, y2_bounds=y2_bounds),
-                use_container_width=True
+                make_yoy_chart(y2_df, t2, bar_color="#0ea5e9", line_color="#16a34a", y1_max=y1_max, y2_bounds=y2_bounds),
+                use_container_width=True,
+                theme="streamlit"
             )
 
             with st.expander(f"📋 Month-wise Variance Table ({year_1} vs {year_2})", expanded=False):
@@ -622,60 +630,77 @@ with tab1:
                 )
                 fig_m = go.Figure()
                 fig_m.add_trace(go.Bar(x=m_grp["YearMonth"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
-                fig_m.add_trace(go.Scatter(x=m_grp["YearMonth"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#22c55e", width=3)))
+                fig_m.add_trace(go.Scatter(x=m_grp["YearMonth"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#16a34a", width=3)))
                 fig_m.update_layout(
                     title=dict(text="Monthly Net Sales vs P/L Trend", x=0.5, xanchor="center"),
-                    template="plotly_dark", height=380,
-                    yaxis=dict(title="Net Sales ($)"), yaxis2=dict(title="P/L ($)", overlaying="y", side="right"),
+                    height=380,
+                    yaxis=dict(title="Net Sales ($)"),
+                    yaxis2=dict(title="P/L ($)", overlaying="y", side="right"),
                     legend=dict(orientation="h", x=0.5, xanchor="center", y=1.12)
                 )
-                st.plotly_chart(fig_m, use_container_width=True)
+                st.plotly_chart(fig_m, use_container_width=True, theme="streamlit")
 
         col_l, col_r = st.columns(2)
         with col_l:
             h_grp = f_df.groupby("Handler", as_index=False)["Final Net Amount$"].sum().sort_values("Final Net Amount$")
-            fig_h = px.bar(h_grp, x="Final Net Amount$", y="Handler", orientation="h", title="Net Sales by Handler", template="plotly_dark")
+            fig_h = px.bar(h_grp, x="Final Net Amount$", y="Handler", orientation="h", title="Net Sales by Handler")
             fig_h.update_layout(title_x=0.5, title_xanchor="center")
-            st.plotly_chart(fig_h, use_container_width=True)
+            st.plotly_chart(fig_h, use_container_width=True, theme="streamlit")
 
         with col_r:
             c_grp = f_df.groupby("Customer Country", as_index=False)["Final Net Amount$"].sum().nlargest(10, "Final Net Amount$").sort_values("Final Net Amount$")
-            fig_c = px.bar(c_grp, x="Final Net Amount$", y="Customer Country", orientation="h", title="Top 10 Countries by Net Sales", template="plotly_dark", color_discrete_sequence=["#10b981"])
+            fig_c = px.bar(c_grp, x="Final Net Amount$", y="Customer Country", orientation="h", title="Top 10 Countries by Net Sales", color_discrete_sequence=["#10b981"])
             fig_c.update_layout(title_x=0.5, title_xanchor="center")
-            st.plotly_chart(fig_c, use_container_width=True)
+            st.plotly_chart(fig_c, use_container_width=True, theme="streamlit")
 
         col_l2, col_r2 = st.columns(2)
         with col_l2:
             sp_grp = f_df.groupby("Sales Person", as_index=False)["Final Net Amount$"].sum().nlargest(10, "Final Net Amount$").sort_values("Final Net Amount$")
-            fig_sp = px.bar(sp_grp, x="Final Net Amount$", y="Sales Person", orientation="h", title="Top 10 Sales Persons", template="plotly_dark", color_discrete_sequence=["#f59e0b"])
+            fig_sp = px.bar(sp_grp, x="Final Net Amount$", y="Sales Person", orientation="h", title="Top 10 Sales Persons", color_discrete_sequence=["#f59e0b"])
             fig_sp.update_layout(title_x=0.5, title_xanchor="center")
-            st.plotly_chart(fig_sp, use_container_width=True)
+            st.plotly_chart(fig_sp, use_container_width=True, theme="streamlit")
 
         with col_r2:
             src_grp = (
                 f_df.groupby("Source", as_index=False)["Final Net Amount$"]
                 .sum()
                 .sort_values("Final Net Amount$", ascending=False)
+                .reset_index(drop=True)
             )
             palette = px.colors.qualitative.Plotly
             slice_colors = [palette[i % len(palette)] for i in range(len(src_grp))]
+            tot_src = src_grp["Final Net Amount$"].sum()
+            pcts = (src_grp["Final Net Amount$"] / tot_src * 100) if tot_src > 0 else [0] * len(src_grp)
+
+            text_labels = []
+            for p, c in zip(pcts, slice_colors):
+                p_str = f"{p:.1f}%" if p >= 10 else (f"{p:.2f}%" if p >= 0.1 else f"{p:.4f}%")
+                if p >= 5:
+                    text_labels.append(p_str)
+                else:
+                    text_labels.append(f'<span style="color:{c};font-weight:700;">{p_str}</span>')
+
             fig_src = go.Figure(
                 go.Pie(
                     labels=src_grp["Source"],
                     values=src_grp["Final Net Amount$"],
+                    text=text_labels,
+                    textinfo="text",
+                    hovertemplate="%{label}<br>Net Sales: $%{value:,.2f}<br>Share: %{percent}<extra></extra>",
                     hole=0.45,
                     sort=False,
                     direction="clockwise",
                     marker=dict(colors=slice_colors),
                     insidetextfont=dict(color="#ffffff", size=13),
-                    outsidetextfont=dict(color=slice_colors, size=12),
+                    outsidetextfont=dict(size=12),
                 )
             )
             fig_src.update_layout(
                 title=dict(text="Sales Mix by Source", x=0.5, xanchor="center"),
-                template="plotly_dark",
+                height=420,
+                margin=dict(t=90, b=30, l=20, r=20),
             )
-            st.plotly_chart(fig_src, use_container_width=True)
+            st.plotly_chart(fig_src, use_container_width=True, theme="streamlit")
 
 # --- TAB 2: PIVOT REPORTS & AGE ANALYSIS ---
 with tab2:
@@ -688,9 +713,14 @@ with tab2:
         )
         rep_df = build_summary(f_df, dim)
         fmt_dict = {
-            "Pcs": "{:,.0f}", "Cts": "{:,.2f}", "Cost": "${:,.2f}",
-            "Net_Sales": "${:,.2f}", "PL": "${:,.2f}", "Avg_Age": "{:,.0f}",
-            "Avg $/Ct": "${:,.2f}", "P/L %": "{:+.2f}%"
+            "Pcs": "{:,.0f}",
+            "Cts": "{:,.2f}",
+            "Cost": "${:,.2f}",
+            "Net_Sales": "${:,.2f}",
+            "PL": "${:,.2f}",
+            "Avg_Age": "{:,.0f}",
+            "Avg $/Ct": "${:,.2f}",
+            "P/L %": "{:+.2f}%"
         }
         st.dataframe(
             style_summary_table(rep_df, fmt_dict),
@@ -714,7 +744,6 @@ with tab2:
         age_df["Age Bucket"] = pd.cut(age_df["Age (In Days)"], bins=bins, labels=labels).astype(str)
         age_rep = build_summary(age_df, "Age Bucket")
 
-        # Sort Age Buckets in ascending order while keeping GRAND TOTAL at the bottom
         rows_only = age_rep[age_rep["Age Bucket"] != "GRAND TOTAL"].copy()
         total_only = age_rep[age_rep["Age Bucket"] == "GRAND TOTAL"].copy()
         rows_only["Age Bucket"] = pd.Categorical(rows_only["Age Bucket"], categories=labels, ordered=True)
