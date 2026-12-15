@@ -313,6 +313,20 @@ def style_pl(val):
     return ""
 
 
+def style_summary_table(df, fmt_dict):
+    def highlight_grand_total(row):
+        if str(row.iloc[0]) == "GRAND TOTAL":
+            return ["background-color: #1e293b; font-weight: 700; color: #f8fafc;"] * len(row)
+        return [""] * len(row)
+
+    return (
+        df.style
+        .format(fmt_dict)
+        .apply(highlight_grand_total, axis=1)
+        .map(style_pl, subset=["PL", "P/L %"])
+    )
+
+
 def build_summary(df, group_col):
     g = df.groupby(group_col, dropna=False).agg(
         Pcs=("Pcs", "sum"),
@@ -363,6 +377,13 @@ def export_excel(summary_df, sheet_name="Summary"):
         pct_fmt = wb.add_format({"num_format": "0.00\"%\""})
         int_fmt = wb.add_format({"num_format": "#,##0"})
 
+        tot_base = {"bold": True, "bg_color": "#e2e8f0", "top": 1, "bottom": 6}
+        tot_txt = wb.add_format(tot_base)
+        tot_curr = wb.add_format({**tot_base, "num_format": "$#,##0.00"})
+        tot_dec = wb.add_format({**tot_base, "num_format": "#,##0.00"})
+        tot_pct = wb.add_format({**tot_base, "num_format": "0.00\"%\""})
+        tot_int = wb.add_format({**tot_base, "num_format": "#,##0"})
+
         for col_idx, col_name in enumerate(summary_df.columns):
             ws.write(0, col_idx, col_name, hdr_fmt)
             width = max(len(str(col_name)) + 4, 14)
@@ -376,6 +397,22 @@ def export_excel(summary_df, sheet_name="Summary"):
                 ws.set_column(col_idx, col_idx, width, int_fmt)
             else:
                 ws.set_column(col_idx, col_idx, 24)
+
+        if not summary_df.empty and str(summary_df.iloc[-1, 0]) == "GRAND TOTAL":
+            last_row = len(summary_df)
+            ws.set_row(last_row, 22)
+            for col_idx, col_name in enumerate(summary_df.columns):
+                val = summary_df.iloc[-1, col_idx]
+                if col_name in ["Cost", "Net_Sales", "PL", "Avg $/Ct"]:
+                    ws.write(last_row, col_idx, val, tot_curr)
+                elif col_name == "Cts":
+                    ws.write(last_row, col_idx, val, tot_dec)
+                elif col_name == "P/L %":
+                    ws.write(last_row, col_idx, val, tot_pct)
+                elif col_name in ["Pcs", "Avg_Age"]:
+                    ws.write(last_row, col_idx, val, tot_int)
+                else:
+                    ws.write(last_row, col_idx, val, tot_txt)
     return buf.getvalue()
 
 
@@ -636,8 +673,10 @@ with tab2:
             "Avg $/Ct": "${:,.2f}", "P/L %": "{:+.2f}%"
         }
         st.dataframe(
-            rep_df.style.format(fmt_dict).map(style_pl, subset=["PL", "P/L %"]),
+            st.dataframe(
+            style_summary_table(rep_df, fmt_dict),
             use_container_width=True,
+            hide_index=True,
             height=420
         )
 
@@ -665,8 +704,10 @@ with tab2:
         age_rep = pd.concat([rows_only, total_only], ignore_index=True)
 
         st.dataframe(
-            age_rep.style.format(fmt_dict).map(style_pl, subset=["PL", "P/L %"]),
-            use_container_width=True
+            st.dataframe(
+            style_summary_table(age_rep, fmt_dict),
+            use_container_width=True,
+            hide_index=True
         )
 
 # --- TAB 3: UPLOAD & GITHUB DB ---
