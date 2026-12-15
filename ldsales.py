@@ -154,7 +154,7 @@ MONTH_ABBR_TO_NUM = {v.lower(): k for k, v in MONTH_NAMES.items()}
 
 
 def render_kpi_row(cards):
-    """Render all KPI cards in one aligned CSS Grid with zero leading indentation."""
+    """Render all KPI cards in one aligned CSS Grid with delta above value."""
     parts = ['<div class="kpi-grid">']
     for card in cards:
         title = card["title"]
@@ -170,8 +170,8 @@ def render_kpi_row(cards):
             f'<div class="kpi-card">'
             f'<div class="kpi-header">{title}</div>'
             f'<div class="kpi-body">'
-            f'<div class="kpi-value">{value}</div>'
             f'{delta_html}'
+            f'<div class="kpi-value">{value}</div>'
             f'</div></div>'
         )
     parts.append("</div>")
