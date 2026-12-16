@@ -408,6 +408,19 @@ def load_columnar_store():
         uniques[col] = u_list
         code_maps[col] = {val: idx for idx, val in enumerate(u_list)}
 
+    m_codes_all = codes["Month"]
+    month_sort_order = {}
+    for idx_u, m_str in enumerate(uniques["Month"]):
+        mask_u = (m_codes_all == idx_u) & (date_int > -2147483648)
+        month_sort_order[m_str] = int(date_int[mask_u].min()) if mask_u.any() else 999999999
+        "month_sort_order": month_sort_order,
+
+    m_codes_all = codes["Month"]
+    month_sort_order = {}
+    for idx_u, m_str in enumerate(uniques["Month"]):
+        mask_u = (m_codes_all == idx_u) & (date_int > -2147483648)
+        month_sort_order[m_str] = int(date_int[mask_u].min()) if mask_u.any() else 999999999
+
     pcs = pd.to_numeric(df["Pcs"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
     cts = pd.to_numeric(df["Cts"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
     cost = pd.to_numeric(df["Cost Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
@@ -676,8 +689,9 @@ def get_year_monthly_fast(store, idx_attr, year_val, month_order_key):
 
     out = base.merge(grp, on=["Cal_Yr", "M_Num"], how="left").fillna({"Net_Sales": 0.0, "PL": 0.0, "Cost": 0.0})
     out["Month_Only"] = out["M_Num"].map(MONTH_NAMES)
+    yr_str = str(year_val).strip()
     out["Month_Lbl"] = [
-        f"{MONTH_NAMES[int(m)]} '{str(int(y))[-2:]}" if int(y) > 0 else MONTH_NAMES[int(m)]
+        f"{MONTH_NAMES[int(m)]}'{yr_str}" if "-" in yr_str else (f"{MONTH_NAMES[int(m)]} '{str(int(y))[-2:]}" if int(y) > 0 else MONTH_NAMES[int(m)])
         for y, m in zip(out["Cal_Yr"], out["M_Num"])
     ]
     out["PL_Pct"] = np.where(out["Cost"] > 0, (out["PL"] / out["Cost"]) * 100, 0.0)
@@ -952,7 +966,35 @@ with tab1:
                 fig_m.add_trace(go.Bar(x=m_grp["Month_Label"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
                 fig_m.add_trace(go.Scatter(x=m_grp["Month_Label"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#16a34a", width=3)))
                 fig_m.update_layout(
+                    else:
+            m_uniques = store["uniques"]["Month"]
+            m_codes_sub = store["codes"]["Month"][idx_f]
+            m_net = np.bincount(m_codes_sub, weights=store["net"][idx_f], minlength=len(m_uniques))
+            m_pl = np.bincount(m_codes_sub, weights=store["pl"][idx_f], minlength=len(m_uniques))
+
+            m_grp = pd.DataFrame({
+                "Month_Label": m_uniques,
+                "Net_Sales": m_net,
+                "PL": m_pl,
+            })
+            m_grp = m_grp[(m_grp["Month_Label"] != "Unknown") & ((m_grp["Net_Sales"] != 0) | (m_grp["PL"] != 0))].copy()
+            sort_map = store.get("month_sort_order", {})
+            m_grp["_sort"] = m_grp["Month_Label"].map(sort_map).fillna(999999999)
+            m_grp = m_grp.sort_values("_sort")
+
+            if not m_grp.empty:
+                fig_m = go.Figure()
+                fig_m.add_trace(go.Bar(x=m_grp["Month_Label"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
+                fig_m.add_trace(go.Scatter(x=m_grp["Month_Label"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#16a34a", width=3)))
+                fig_m.update_layout(
                     title=dict(text="Monthly Net Sales vs P/L Trend", x=0.5, xanchor="center"),
+                    height=380,
+                    xaxis=dict(type="category"),
+                    yaxis=dict(title="Net Sales ($)"),
+                    yaxis2=dict(title="P/L ($)", overlaying="y", side="right"),
+                    legend=dict(orientation="h", x=0.5, xanchor="center", y=1.12)
+                )
+                st.plotly_chart(fig_m, use_container_width=True, theme="streamlit")
                     height=380,
                     xaxis=dict(type="category"),
                     yaxis=dict(title="Net Sales ($)"),
