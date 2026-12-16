@@ -965,7 +965,7 @@ with tab1:
                 fig_m.add_trace(go.Bar(x=m_grp["Month_Label"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
                 fig_m.add_trace(go.Scatter(x=m_grp["Month_Label"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#16a34a", width=3)))
                 fig_m.update_layout(
-                    else:
+            else:
             m_uniques = store["uniques"]["Month"]
             m_codes_sub = store["codes"]["Month"][idx_f]
             m_net = np.bincount(m_codes_sub, weights=store["net"][idx_f], minlength=len(m_uniques))
