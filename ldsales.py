@@ -914,6 +914,7 @@ with tab1:
                 fig_m.update_layout(
                     title=dict(text="Monthly Net Sales vs P/L Trend", x=0.5, xanchor="center"),
                     height=380,
+                    xaxis=dict(type="category"),
                     yaxis=dict(title="Net Sales ($)"),
                     yaxis2=dict(title="P/L ($)", overlaying="y", side="right"),
                     legend=dict(orientation="h", x=0.5, xanchor="center", y=1.12)
