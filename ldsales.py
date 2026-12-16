@@ -20,13 +20,24 @@ st.markdown("""
         padding-left: 2rem !important;
         padding-right: 2rem !important;
     }
+    .header-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        margin: 0 0 1.15rem 0;
+        padding: 4px 0;
+    }
+    .app-logo {
+        flex-shrink: 0;
+        filter: drop-shadow(0 3px 8px rgba(22, 163, 74, 0.28));
+    }
     .main-title {
-        text-align: center;
-        font-size: 2.15rem;
-        font-weight: 700;
+        font-size: clamp(1.65rem, 2.3vw, 2.2rem);
+        font-weight: 800;
+        letter-spacing: -0.02em;
         color: var(--text-color);
-        margin: 0 0 1rem 0;
-        padding: 0;
+        line-height: 1.15;
     }
     h1, h2, h3, h4,
     div[data-testid="stHeadingWithActionElements"],
@@ -38,16 +49,36 @@ st.markdown("""
         width: 100%;
     }
     .stTabs [data-baseweb="tab-list"] {
-        gap: 18px;
+        gap: 10px;
         justify-content: center;
+        background-color: var(--secondary-background-color);
+        border: 1px solid rgba(128, 128, 128, 0.24);
+        border-radius: 14px;
+        padding: 6px 10px;
+        width: fit-content;
+        margin: 0 auto 1rem auto;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     }
     .stTabs [data-baseweb="tab"] {
         justify-content: center;
         align-items: center;
+        padding: 8px 18px !important;
+        border-radius: 9px 9px 0 0 !important;
+        font-weight: 600 !important;
+        transition: all 0.2s ease;
+    }
+    .stTabs [data-baseweb="tab"]:hover {
+        background-color: rgba(22, 163, 74, 0.08) !important;
+        color: #16a34a !important;
+    }
+    .stTabs [data-baseweb="tab-highlight"] {
+        background-color: #16a34a !important;
     }
     .stTabs [aria-selected="true"] {
+        background-color: rgba(22, 163, 74, 0.12) !important;
         border-bottom: 3px solid #16a34a !important;
         color: #16a34a !important;
+        font-weight: 700 !important;
     }
     .kpi-grid {
         display: grid;
@@ -523,7 +554,24 @@ def make_yoy_chart(m_df, title_text, bar_color="#3b82f6", line_color="#16a34a", 
 
 
 # --- Header & Load Data ---
-st.markdown('<h1 class="main-title">Sales Analytics & Reports</h1>', unsafe_allow_html=True)
+st.markdown(
+    '<div class="header-wrap">'
+    '<svg class="app-logo" width="42" height="42" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    '<defs><linearGradient id="sarGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#16a34a"/><stop offset="100%" stop-color="#2563eb"/>'
+    '</linearGradient></defs>'
+    '<rect x="2" y="2" width="36" height="36" rx="10" fill="url(#sarGrad)"/>'
+    '<rect x="2.75" y="2.75" width="34.5" height="34.5" rx="9.25" stroke="white" stroke-opacity="0.24" stroke-width="1.5"/>'
+    '<rect x="10" y="21" width="4" height="9" rx="1.5" fill="white" fill-opacity="0.85"/>'
+    '<rect x="16.5" y="16.5" width="4" height="13.5" rx="1.5" fill="white" fill-opacity="0.92"/>'
+    '<rect x="23" y="12" width="4" height="18" rx="1.5" fill="white"/>'
+    '<path d="M10 17L16.5 13L22 14.5L30 8.5" stroke="#bbf7d0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<path d="M26.2 8.2H30.3V12.3" stroke="#bbf7d0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+    '</svg>'
+    '<span class="main-title">Sales Analytics &amp; Reports</span>'
+    '</div>',
+    unsafe_allow_html=True,
+)
 df_db, db_sha, has_year_col = load_db()
 
 if not df_db.empty and not has_year_col:
