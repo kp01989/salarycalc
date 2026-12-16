@@ -935,7 +935,18 @@ with tab1:
                     "PL": float(pair_pl[p]),
                 })
 
-            m_grp = pd.DataFrame(m_rows).sort_values(["YearMonth", "Year"]) if m_rows else pd.DataFrame()
+            m_grp = (
+                pd.DataFrame(m_rows)
+                .groupby("Month_Label", as_index=False, sort=False)
+                .agg(
+                    SortKey=("YearMonth", "min"),
+                    Net_Sales=("Net_Sales", "sum"),
+                    PL=("PL", "sum"),
+                )
+                .sort_values("SortKey")
+                if m_rows
+                else pd.DataFrame()
+            )
             if not m_grp.empty:
                 fig_m = go.Figure()
                 fig_m.add_trace(go.Bar(x=m_grp["Month_Label"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
