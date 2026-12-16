@@ -371,8 +371,17 @@ def load_columnar_store():
     valid_mask = dt.notna().to_numpy()
     date_int[valid_mask] = dt.loc[valid_mask].values.astype("datetime64[D]").astype(np.int32)
 
+    df["Year"] = normalize_year_series(df)
+
     ym_series = dt.dt.strftime("%Y-%m").fillna("Unknown")
     ym_codes, ym_uniques = _encode_col(ym_series)
+
+    m_clean = df["Month"].fillna("").astype(str).str.strip()
+    fallback_lbl = dt.dt.strftime("%b").fillna("") + "'" + df["Year"].astype(str).str.strip()
+    ym_lbl = np.where((m_clean != "") & (~m_clean.str.lower().isin(["unknown", "nan", "none"])), m_clean, fallback_lbl)
+    map_df = pd.DataFrame({"ym": ym_series, "lbl": ym_lbl})
+    map_df = map_df[map_df["ym"] != "Unknown"].drop_duplicates("ym")
+    ym_label_map = dict(zip(map_df["ym"], map_df["lbl"]))
 
     m_num = dt.dt.month
     c_yr = dt.dt.year
@@ -383,8 +392,6 @@ def load_columnar_store():
         c_yr = c_yr.fillna(pd.to_numeric(ext_yr, errors="coerce"))
     m_arr = m_num.fillna(-1).to_numpy(dtype=np.int16)
     yr_arr = c_yr.fillna(-1).to_numpy(dtype=np.int16)
-
-    df["Year"] = normalize_year_series(df)
 
     age_num = pd.to_numeric(df["Age (In Days)"], errors="coerce")
     age_sum = age_num.fillna(0.0).to_numpy(dtype=np.float32)
@@ -432,6 +439,7 @@ def load_columnar_store():
         "codes": codes,
         "uniques": uniques,
         "code_maps": code_maps,
+        "ym_label_map": ym_label_map,
         "pcs": pcs,
         "cts": cts,
         "cost": cost,
@@ -906,11 +914,13 @@ with tab1:
             ym_pl = np.bincount(ym_codes_sub, weights=store["pl"][idx_f], minlength=len(ym_uniques))
             m_grp = pd.DataFrame({"YearMonth": ym_uniques, "Net_Sales": ym_net, "PL": ym_pl})
             m_grp = m_grp[(m_grp["YearMonth"] != "Unknown") & ((m_grp["Net_Sales"] != 0) | (m_grp["PL"] != 0))].sort_values("YearMonth")
+            ym_map = store.get("ym_label_map", {})
+            m_grp["Month_Label"] = m_grp["YearMonth"].map(ym_map).fillna(m_grp["YearMonth"])
 
             if not m_grp.empty:
                 fig_m = go.Figure()
-                fig_m.add_trace(go.Bar(x=m_grp["YearMonth"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
-                fig_m.add_trace(go.Scatter(x=m_grp["YearMonth"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#16a34a", width=3)))
+                fig_m.add_trace(go.Bar(x=m_grp["Month_Label"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
+                fig_m.add_trace(go.Scatter(x=m_grp["Month_Label"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#16a34a", width=3)))
                 fig_m.update_layout(
                     title=dict(text="Monthly Net Sales vs P/L Trend", x=0.5, xanchor="center"),
                     height=380,
