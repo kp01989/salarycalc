@@ -330,7 +330,7 @@ def load_analytics_store():
 
     buf = io.BytesIO(raw)
     if pq is not None:
-        schema_cols = set(pq.ParquetFile(buf).schema.names)
+        schema_cols = set(pq.ParquetFile(buf).schema_arrow.names)
         buf.seek(0)
         read_cols = [c for c in ANALYTICS_READ_COLS if c in schema_cols]
         df = pd.read_parquet(buf, columns=read_cols)
