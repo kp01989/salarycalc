@@ -441,7 +441,6 @@ def load_columnar_store():
         "Customer Country": sorted(uniques["Customer Country"]),
         "Sales Person": sorted(uniques["Sales Person"]),
     }
-    "month_sort_order": month_sort_order,
     return {
         "n": n_rows,
         "has_year_col": has_year_col,
@@ -452,6 +451,7 @@ def load_columnar_store():
         "uniques": uniques,
         "code_maps": code_maps,
         "ym_label_map": ym_label_map,
+        "month_sort_order": month_sort_order,
         "pcs": pcs,
         "cts": cts,
         "cost": cost,
