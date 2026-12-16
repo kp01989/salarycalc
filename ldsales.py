@@ -564,7 +564,7 @@ with tab1:
 
         pl_icon = "📈" if tot_pl >= 0 else "📉"
         render_kpi_row([
-            {"title": "💠 Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
+            {"title": "📦 Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
             {"title": "⚖️ Total Cts", "value": f"{tot_cts:,.2f}"},
             {"title": "🏷️ Cost Amount", "value": f"${tot_cost:,.2f}"},
             {"title": "💰 Final Net Sales", "value": f"${tot_net:,.2f}"},
