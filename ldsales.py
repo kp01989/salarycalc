@@ -502,21 +502,36 @@ if not df_db.empty:
 
     sel_year = st.sidebar.multiselect("Year", sorted(df_db["Year"].unique()))
     sel_handler = st.sidebar.multiselect("Handler", sorted(df_db["Handler"].unique()))
-    sel_htype = st.sidebar.multiselect("Handlers Type", sorted(df_db["Handlers Type"].unique()))
-    sel_stype = st.sidebar.multiselect("Sales Type", sorted(df_db["Sales Type"].unique()))
+    color_rank = {c: i for i, c in enumerate(["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "Fancy Color"])}
+    clarity_rank = {c: i for i, c in enumerate(["FL", "IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"])}
+
+    def _size_key(val):
+        s = str(val).strip()
+        try:
+            return (0, float(s.split("-")[0].strip()))
+        except Exception:
+            return (1, s)
+
+    sel_year = st.sidebar.multiselect("Year", sorted(df_db["Year"].unique()))
+    sel_handler = st.sidebar.multiselect("Handler", sorted(df_db["Handler"].unique()))
     sel_shape = st.sidebar.multiselect("Shape Type", sorted(df_db["Shape Type"].unique()))
+    sel_size = st.sidebar.multiselect("Size", sorted(df_db["Size"].unique(), key=_size_key))
+    sel_color = st.sidebar.multiselect("Color", sorted(df_db["Color"].unique(), key=lambda x: (color_rank.get(str(x), 999), str(x))))
+    sel_clarity = st.sidebar.multiselect("Clarity", sorted(df_db["Clarity"].unique(), key=lambda x: (clarity_rank.get(str(x), 999), str(x))))
     sel_country = st.sidebar.multiselect("Customer Country", sorted(df_db["Customer Country"].unique()))
     sel_sp = st.sidebar.multiselect("Sales Person", sorted(df_db["Sales Person"].unique()))
 
     comp_df = df_db.copy()
     if sel_handler:
         comp_df = comp_df[comp_df["Handler"].isin(sel_handler)]
-    if sel_htype:
-        comp_df = comp_df[comp_df["Handlers Type"].isin(sel_htype)]
-    if sel_stype:
-        comp_df = comp_df[comp_df["Sales Type"].isin(sel_stype)]
     if sel_shape:
         comp_df = comp_df[comp_df["Shape Type"].isin(sel_shape)]
+    if sel_size:
+        comp_df = comp_df[comp_df["Size"].isin(sel_size)]
+    if sel_color:
+        comp_df = comp_df[comp_df["Color"].isin(sel_color)]
+    if sel_clarity:
+        comp_df = comp_df[comp_df["Clarity"].isin(sel_clarity)]
     if sel_country:
         comp_df = comp_df[comp_df["Customer Country"].isin(sel_country)]
     if sel_sp:
