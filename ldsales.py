@@ -909,14 +909,33 @@ with tab1:
                 )
         else:
             ym_uniques = store["uniques"]["_YearMonth"]
-            ym_codes_sub = store["codes"]["_YearMonth"][idx_f]
-            ym_net = np.bincount(ym_codes_sub, weights=store["net"][idx_f], minlength=len(ym_uniques))
-            ym_pl = np.bincount(ym_codes_sub, weights=store["pl"][idx_f], minlength=len(ym_uniques))
-            m_grp = pd.DataFrame({"YearMonth": ym_uniques, "Net_Sales": ym_net, "PL": ym_pl})
-            m_grp = m_grp[(m_grp["YearMonth"] != "Unknown") & ((m_grp["Net_Sales"] != 0) | (m_grp["PL"] != 0))].sort_values("YearMonth")
-            ym_map = store.get("ym_label_map", {})
-            m_grp["Month_Label"] = m_grp["YearMonth"].map(ym_map).fillna(m_grp["YearMonth"])
+            yr_uniques = store["uniques"]["Year"]
+            n_ym, n_yr = len(ym_uniques), len(yr_uniques)
+            pair_codes = (
+                store["codes"]["_YearMonth"][idx_f].astype(np.int32) * n_yr
+                + store["codes"]["Year"][idx_f].astype(np.int32)
+            )
+            pair_net = np.bincount(pair_codes, weights=store["net"][idx_f], minlength=n_ym * n_yr)
+            pair_pl = np.bincount(pair_codes, weights=store["pl"][idx_f], minlength=n_ym * n_yr)
 
+            active_pairs = np.flatnonzero((pair_net != 0) | (pair_pl != 0))
+            m_rows = []
+            for p in active_pairs:
+                ym_str = ym_uniques[p // n_yr]
+                yr_str = yr_uniques[p % n_yr]
+                if ym_str == "Unknown":
+                    continue
+                m_abbr = MONTH_NAMES.get(int(ym_str.split("-")[1]), ym_str)
+                lbl = f"{m_abbr}'{yr_str}" if yr_str != "Unknown" else ym_str
+                m_rows.append({
+                    "YearMonth": ym_str,
+                    "Year": yr_str,
+                    "Month_Label": lbl,
+                    "Net_Sales": float(pair_net[p]),
+                    "PL": float(pair_pl[p]),
+                })
+
+            m_grp = pd.DataFrame(m_rows).sort_values(["YearMonth", "Year"]) if m_rows else pd.DataFrame()
             if not m_grp.empty:
                 fig_m = go.Figure()
                 fig_m.add_trace(go.Bar(x=m_grp["Month_Label"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
@@ -930,6 +949,7 @@ with tab1:
                     legend=dict(orientation="h", x=0.5, xanchor="center", y=1.12)
                 )
                 st.plotly_chart(fig_m, use_container_width=True, theme="streamlit")
+            
 
         def _dim_chart_df(col_name):
             u_list = store["uniques"][col_name]
