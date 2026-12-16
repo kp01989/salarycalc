@@ -413,7 +413,7 @@ def load_columnar_store():
     for idx_u, m_str in enumerate(uniques["Month"]):
         mask_u = (m_codes_all == idx_u) & (date_int > -2147483648)
         month_sort_order[m_str] = int(date_int[mask_u].min()) if mask_u.any() else 999999999
-        "month_sort_order": month_sort_order,
+            "month_sort_order": month_sort_order,
 
     m_codes_all = codes["Month"]
     month_sort_order = {}
