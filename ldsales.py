@@ -16,7 +16,7 @@ st.markdown("""
     .block-container,
     div[data-testid="stMainBlockContainer"] {
         max-width: 100% !important;
-        padding-top: 1.5rem !important;
+        padding-top: 4rem !important;
         padding-left: 2rem !important;
         padding-right: 2rem !important;
     }
