@@ -395,6 +395,7 @@ def build_summary(df, group_col):
     return pd.concat([g, total_row], ignore_index=True)
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def export_excel(summary_df, sheet_name="Summary"):
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="xlsxwriter") as writer:
@@ -945,10 +946,15 @@ with tab3:
                 st.success(f"Saved! Total DB rows: {len(combined):,}")
                 st.rerun()
 
+    @st.cache_data(ttl=300, show_spinner=False)
+    def load_upload_log():
+        raw, _ = gh_get_file(LOG_PATH)
+        return pd.DataFrame(json.loads(raw.decode("utf-8"))) if raw else pd.DataFrame()
+
     st.markdown("---")
     st.subheader("Upload History Log")
-    log_raw, _ = gh_get_file(LOG_PATH)
-    if log_raw:
-        st.dataframe(pd.DataFrame(json.loads(log_raw.decode("utf-8"))), use_container_width=True)
+    log_df = load_upload_log()
+    if not log_df.empty:
+        st.dataframe(log_df, use_container_width=True, hide_index=True)
     else:
         st.caption("No uploads logged yet.")
