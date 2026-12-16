@@ -371,17 +371,8 @@ def load_columnar_store():
     valid_mask = dt.notna().to_numpy()
     date_int[valid_mask] = dt.loc[valid_mask].values.astype("datetime64[D]").astype(np.int32)
 
-    df["Year"] = normalize_year_series(df)
-
     ym_series = dt.dt.strftime("%Y-%m").fillna("Unknown")
     ym_codes, ym_uniques = _encode_col(ym_series)
-
-    m_clean = df["Month"].fillna("").astype(str).str.strip()
-    fallback_lbl = dt.dt.strftime("%b").fillna("") + "'" + df["Year"].astype(str).str.strip()
-    ym_lbl = np.where((m_clean != "") & (~m_clean.str.lower().isin(["unknown", "nan", "none"])), m_clean, fallback_lbl)
-    map_df = pd.DataFrame({"ym": ym_series, "lbl": ym_lbl})
-    map_df = map_df[map_df["ym"] != "Unknown"].drop_duplicates("ym")
-    ym_label_map = dict(zip(map_df["ym"], map_df["lbl"]))
 
     m_num = dt.dt.month
     c_yr = dt.dt.year
@@ -392,6 +383,8 @@ def load_columnar_store():
         c_yr = c_yr.fillna(pd.to_numeric(ext_yr, errors="coerce"))
     m_arr = m_num.fillna(-1).to_numpy(dtype=np.int16)
     yr_arr = c_yr.fillna(-1).to_numpy(dtype=np.int16)
+
+    df["Year"] = normalize_year_series(df)
 
     age_num = pd.to_numeric(df["Age (In Days)"], errors="coerce")
     age_sum = age_num.fillna(0.0).to_numpy(dtype=np.float32)
@@ -408,12 +401,6 @@ def load_columnar_store():
         uniques[col] = u_list
         code_maps[col] = {val: idx for idx, val in enumerate(u_list)}
 
-    m_codes_all = codes["Month"]
-    month_sort_order = {}
-    for idx_u, m_str in enumerate(uniques["Month"]):
-        mask_u = (m_codes_all == idx_u) & (date_int > -2147483648)
-        month_sort_order[m_str] = int(date_int[mask_u].min()) if mask_u.any() else 999999999
-        
     m_codes_all = codes["Month"]
     month_sort_order = {}
     for idx_u, m_str in enumerate(uniques["Month"]):
@@ -441,6 +428,7 @@ def load_columnar_store():
         "Customer Country": sorted(uniques["Customer Country"]),
         "Sales Person": sorted(uniques["Sales Person"]),
     }
+
     return {
         "n": n_rows,
         "has_year_col": has_year_col,
@@ -450,7 +438,6 @@ def load_columnar_store():
         "codes": codes,
         "uniques": uniques,
         "code_maps": code_maps,
-        "ym_label_map": ym_label_map,
         "month_sort_order": month_sort_order,
         "pcs": pcs,
         "cts": cts,
@@ -921,51 +908,6 @@ with tab1:
                     hide_index=True
                 )
         else:
-            ym_uniques = store["uniques"]["_YearMonth"]
-            yr_uniques = store["uniques"]["Year"]
-            n_ym, n_yr = len(ym_uniques), len(yr_uniques)
-            pair_codes = (
-                store["codes"]["_YearMonth"][idx_f].astype(np.int32) * n_yr
-                + store["codes"]["Year"][idx_f].astype(np.int32)
-            )
-            pair_net = np.bincount(pair_codes, weights=store["net"][idx_f], minlength=n_ym * n_yr)
-            pair_pl = np.bincount(pair_codes, weights=store["pl"][idx_f], minlength=n_ym * n_yr)
-
-            active_pairs = np.flatnonzero((pair_net != 0) | (pair_pl != 0))
-            m_rows = []
-            for p in active_pairs:
-                ym_str = ym_uniques[p // n_yr]
-                yr_str = yr_uniques[p % n_yr]
-                if ym_str == "Unknown":
-                    continue
-                m_abbr = MONTH_NAMES.get(int(ym_str.split("-")[1]), ym_str)
-                lbl = f"{m_abbr}'{yr_str}" if yr_str != "Unknown" else ym_str
-                m_rows.append({
-                    "YearMonth": ym_str,
-                    "Year": yr_str,
-                    "Month_Label": lbl,
-                    "Net_Sales": float(pair_net[p]),
-                    "PL": float(pair_pl[p]),
-                })
-
-            m_grp = (
-                pd.DataFrame(m_rows)
-                .groupby("Month_Label", as_index=False, sort=False)
-                .agg(
-                    SortKey=("YearMonth", "min"),
-                    Net_Sales=("Net_Sales", "sum"),
-                    PL=("PL", "sum"),
-                )
-                .sort_values("SortKey")
-                if m_rows
-                else pd.DataFrame()
-            )
-            if not m_grp.empty:
-                fig_m = go.Figure()
-                fig_m.add_trace(go.Bar(x=m_grp["Month_Label"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
-                fig_m.add_trace(go.Scatter(x=m_grp["Month_Label"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#16a34a", width=3)))
-                fig_m.update_layout(
-            else:
             m_uniques = store["uniques"]["Month"]
             m_codes_sub = store["codes"]["Month"][idx_f]
             m_net = np.bincount(m_codes_sub, weights=store["net"][idx_f], minlength=len(m_uniques))
@@ -994,14 +936,6 @@ with tab1:
                     legend=dict(orientation="h", x=0.5, xanchor="center", y=1.12)
                 )
                 st.plotly_chart(fig_m, use_container_width=True, theme="streamlit")
-                    height=380,
-                    xaxis=dict(type="category"),
-                    yaxis=dict(title="Net Sales ($)"),
-                    yaxis2=dict(title="P/L ($)", overlaying="y", side="right"),
-                    legend=dict(orientation="h", x=0.5, xanchor="center", y=1.12)
-                )
-                st.plotly_chart(fig_m, use_container_width=True, theme="streamlit")
-            
 
         def _dim_chart_df(col_name):
             u_list = store["uniques"][col_name]
