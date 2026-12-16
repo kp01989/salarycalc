@@ -421,26 +421,69 @@ def export_excel(summary_df, sheet_name="Summary"):
 
 
 def get_year_monthly_df(df_src, year_val, month_order_key):
-    """Aggregate monthly Net Sales & P/L strictly using the 'Year' column."""
+    """Aggregate monthly Net Sales & P/L by exact (Calendar Year, Month) so Oct '25 & Oct '26 never mix."""
     d = df_src[df_src["Year"].astype(str) == str(year_val)].copy()
-    m_num = d["Inv Date"].dt.month
+    dt = pd.to_datetime(d["Inv Date"], errors="coerce")
+    m_num = dt.dt.month
+    c_yr = dt.dt.year
+
     if m_num.isna().any() and "Month" in d.columns:
         fallback_m = d["Month"].astype(str).str[:3].str.lower().map(MONTH_ABBR_TO_NUM)
         m_num = m_num.fillna(fallback_m)
-    d["M_Num"] = m_num
-    d = d.dropna(subset=["M_Num"])
-    d["M_Num"] = d["M_Num"].astype(int)
+    if c_yr.isna().any() and "Month" in d.columns:
+        ext_yr = d["Month"].astype(str).str.extract(r"(20\d{2}|'\d{2})", expand=False)
+        ext_yr = ext_yr.str.replace("'", "20", regex=False)
+        c_yr = c_yr.fillna(pd.to_numeric(ext_yr, errors="coerce"))
 
-    grp = d.groupby("M_Num", as_index=False).agg(
+    d["M_Num"] = m_num
+    d["Cal_Yr"] = c_yr
+    d = d.dropna(subset=["M_Num", "Cal_Yr"]).copy()
+    d["M_Num"] = d["M_Num"].astype(int)
+    d["Cal_Yr"] = d["Cal_Yr"].astype(int)
+
+    grp = d.groupby(["Cal_Yr", "M_Num"], as_index=False).agg(
         Net_Sales=("Final Net Amount$", "sum"),
         PL=("P/L Amount$", "sum"),
         Cost=("Cost Amount$", "sum"),
     )
+
     order = MONTH_ORDERS[month_order_key]
-    base = pd.DataFrame({"M_Num": order, "Month_Lbl": [MONTH_NAMES[m] for m in order]})
-    out = base.merge(grp, on="M_Num", how="left").fillna(0.0)
+    start_m = order[0]
+
+    if not grp.empty:
+        yr_match = pd.Series([str(year_val)]).str.extract(r"^(20\d{2})", expand=False).iloc[0]
+        if pd.notna(yr_match):
+            base_yr = int(yr_match)
+        else:
+            min_row = grp.sort_values(["Cal_Yr", "M_Num"]).iloc[0]
+            base_yr = int(min_row["Cal_Yr"]) if int(min_row["M_Num"]) >= start_m else int(min_row["Cal_Yr"]) - 1
+
+        cycle_rows = []
+        for idx, m in enumerate(order):
+            yr = base_yr if (start_m == 1 or m >= start_m) else base_yr + 1
+            cycle_rows.append({"Cal_Yr": yr, "M_Num": m, "Seq_Idx": idx})
+        base = pd.DataFrame(cycle_rows)
+
+        extra = grp.merge(base[["Cal_Yr", "M_Num"]], on=["Cal_Yr", "M_Num"], how="left", indicator=True)
+        extra = extra[extra["_merge"] == "left_only"][["Cal_Yr", "M_Num"]].sort_values(["Cal_Yr", "M_Num"])
+        if not extra.empty:
+            extra["Seq_Idx"] = range(len(base), len(base) + len(extra))
+            base = pd.concat([base, extra], ignore_index=True)
+    else:
+        base = pd.DataFrame({
+            "Cal_Yr": [0] * len(order),
+            "M_Num": order,
+            "Seq_Idx": range(len(order))
+        })
+
+    out = base.merge(grp, on=["Cal_Yr", "M_Num"], how="left").fillna({"Net_Sales": 0.0, "PL": 0.0, "Cost": 0.0})
+    out["Month_Only"] = out["M_Num"].map(MONTH_NAMES)
+    out["Month_Lbl"] = out.apply(
+        lambda r: f"{MONTH_NAMES[int(r['M_Num'])]} '{str(int(r['Cal_Yr']))[-2:]}" if int(r["Cal_Yr"]) > 0 else MONTH_NAMES[int(r["M_Num"])],
+        axis=1
+    )
     out["PL_Pct"] = np.where(out["Cost"] > 0, (out["PL"] / out["Cost"]) * 100, 0.0)
-    return out
+    return out.sort_values("Seq_Idx").reset_index(drop=True)
 
 
 def make_yoy_chart(m_df, title_text, bar_color="#3b82f6", line_color="#16a34a", y1_max=None, y2_bounds=None):
@@ -616,15 +659,23 @@ with tab1:
             )
 
             with st.expander(f"📋 Month-wise Variance Table ({year_1} vs {year_2})", expanded=False):
+                m_cmp = pd.merge(
+                    y1_df[["Seq_Idx", "Month_Only", "Net_Sales", "PL"]],
+                    y2_df[["Seq_Idx", "Month_Only", "Net_Sales", "PL"]],
+                    on="Seq_Idx",
+                    how="outer",
+                    suffixes=("_1", "_2")
+                ).sort_values("Seq_Idx").fillna({"Net_Sales_1": 0.0, "PL_1": 0.0, "Net_Sales_2": 0.0, "PL_2": 0.0})
+
                 cmp_tbl = pd.DataFrame({
-                    "Month": y1_df["Month_Lbl"],
-                    f"{year_1} Sales": y1_df["Net_Sales"],
-                    f"{year_2} Sales": y2_df["Net_Sales"],
-                    "Sales Diff $": y2_df["Net_Sales"] - y1_df["Net_Sales"],
-                    "Sales Diff %": np.where(y1_df["Net_Sales"] > 0, ((y2_df["Net_Sales"] - y1_df["Net_Sales"]) / y1_df["Net_Sales"]) * 100, 0.0),
-                    f"{year_1} P/L": y1_df["PL"],
-                    f"{year_2} P/L": y2_df["PL"],
-                    "P/L Diff $": y2_df["PL"] - y1_df["PL"],
+                    "Month": m_cmp["Month_Only_1"].fillna(m_cmp["Month_Only_2"]),
+                    f"{year_1} Sales": m_cmp["Net_Sales_1"],
+                    f"{year_2} Sales": m_cmp["Net_Sales_2"],
+                    "Sales Diff $": m_cmp["Net_Sales_2"] - m_cmp["Net_Sales_1"],
+                    "Sales Diff %": np.where(m_cmp["Net_Sales_1"] > 0, ((m_cmp["Net_Sales_2"] - m_cmp["Net_Sales_1"]) / m_cmp["Net_Sales_1"]) * 100, 0.0),
+                    f"{year_1} P/L": m_cmp["PL_1"],
+                    f"{year_2} P/L": m_cmp["PL_2"],
+                    "P/L Diff $": m_cmp["PL_2"] - m_cmp["PL_1"],
                 })
                 st.dataframe(
                     cmp_tbl.style.format({
