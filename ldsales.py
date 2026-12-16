@@ -486,22 +486,37 @@ df_db, db_sha, has_year_col = load_db()
 if not df_db.empty and not has_year_col:
     st.info("The `Year` column is not yet saved in the current DB. Please re-upload your file in the **Upload & GitHub DB** tab to save it.")
 
-# --- Sidebar Filters ---
-st.sidebar.header("Filters")
+# --- Sidebar: Year Comparison at Very Top, followed by Filters ---
 enable_yoy = False
 year_1, year_2 = None, None
 month_order_key = "Oct–Sep"
 sync_yaxis = True
 
 if not df_db.empty:
+    # 1. Year Comparison (Top of Sidebar)
+    st.sidebar.subheader("📅 Year Comparison")
+    enable_yoy = st.sidebar.toggle("Month-wise Year Comparison", value=False, key="sb_enable_yoy")
+    if enable_yoy:
+        avail_years = sorted([y for y in df_db["Year"].dropna().unique().tolist() if y != "Unknown"])
+        if avail_years:
+            year_1 = st.sidebar.selectbox("Year 1 (Top)", avail_years, index=0, key="sb_year_1")
+            year_2 = st.sidebar.selectbox("Year 2 (Bottom)", avail_years, index=len(avail_years) - 1, key="sb_year_2")
+            default_idx = 0 if any("-" in str(y) for y in avail_years) else 2
+            month_order_key = st.sidebar.selectbox("Month Sequence", list(MONTH_ORDERS.keys()), index=default_idx, key="sb_month_seq")
+            sync_yaxis = st.sidebar.checkbox("Sync Y-Axis Scale", value=True, key="sb_sync_yaxis")
+        else:
+            st.sidebar.warning("No valid values found in `Year` column.")
+
+    st.sidebar.markdown("---")
+
+    # 2. Filters
+    st.sidebar.header("Filters")
     valid_dates = df_db["Inv Date"].dropna()
     date_range = []
     if not valid_dates.empty:
         min_d, max_d = valid_dates.min().date(), valid_dates.max().date()
-        date_range = st.sidebar.date_input("Invoice Date Range", [min_d, max_d])
+        date_range = st.sidebar.date_input("Invoice Date Range", [min_d, max_d], key="sb_date_range")
 
-    sel_year = st.sidebar.multiselect("Year", sorted(df_db["Year"].unique()))
-    sel_handler = st.sidebar.multiselect("Handler", sorted(df_db["Handler"].unique()))
     color_rank = {c: i for i, c in enumerate(["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "Fancy Color"])}
     clarity_rank = {c: i for i, c in enumerate(["FL", "IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"])}
 
@@ -512,14 +527,14 @@ if not df_db.empty:
         except Exception:
             return (1, s)
 
-    sel_year = st.sidebar.multiselect("Year", sorted(df_db["Year"].unique()))
-    sel_handler = st.sidebar.multiselect("Handler", sorted(df_db["Handler"].unique()))
-    sel_shape = st.sidebar.multiselect("Shape Type", sorted(df_db["Shape Type"].unique()))
-    sel_size = st.sidebar.multiselect("Size", sorted(df_db["Size"].unique(), key=_size_key))
-    sel_color = st.sidebar.multiselect("Color", sorted(df_db["Color"].unique(), key=lambda x: (color_rank.get(str(x), 999), str(x))))
-    sel_clarity = st.sidebar.multiselect("Clarity", sorted(df_db["Clarity"].unique(), key=lambda x: (clarity_rank.get(str(x), 999), str(x))))
-    sel_country = st.sidebar.multiselect("Customer Country", sorted(df_db["Customer Country"].unique()))
-    sel_sp = st.sidebar.multiselect("Sales Person", sorted(df_db["Sales Person"].unique()))
+    sel_year = st.sidebar.multiselect("Year", sorted(df_db["Year"].unique()), key="sb_year")
+    sel_handler = st.sidebar.multiselect("Handler", sorted(df_db["Handler"].unique()), key="sb_handler")
+    sel_shape = st.sidebar.multiselect("Shape Type", sorted(df_db["Shape Type"].unique()), key="sb_shape")
+    sel_size = st.sidebar.multiselect("Size", sorted(df_db["Size"].unique(), key=_size_key), key="sb_size")
+    sel_color = st.sidebar.multiselect("Color", sorted(df_db["Color"].unique(), key=lambda x: (color_rank.get(str(x), 999), str(x))), key="sb_color")
+    sel_clarity = st.sidebar.multiselect("Clarity", sorted(df_db["Clarity"].unique(), key=lambda x: (clarity_rank.get(str(x), 999), str(x))), key="sb_clarity")
+    sel_country = st.sidebar.multiselect("Customer Country", sorted(df_db["Customer Country"].unique()), key="sb_country")
+    sel_sp = st.sidebar.multiselect("Sales Person", sorted(df_db["Sales Person"].unique()), key="sb_sp")
 
     comp_df = df_db.copy()
     if sel_handler:
@@ -542,21 +557,6 @@ if not df_db.empty:
         f_df = f_df[f_df["Year"].isin(sel_year)]
     if len(date_range) == 2:
         f_df = f_df[(f_df["Inv Date"].dt.date >= date_range[0]) & (f_df["Inv Date"].dt.date <= date_range[1])]
-
-    # --- Sidebar Year Comparison (Directly from 'Year' column) ---
-    st.sidebar.markdown("---")
-    st.sidebar.subheader("📅 Year Comparison")
-    enable_yoy = st.sidebar.toggle("Month-wise Year Comparison", value=False)
-    if enable_yoy and not comp_df.empty:
-        avail_years = sorted([y for y in comp_df["Year"].dropna().unique().tolist() if y != "Unknown"])
-        if avail_years:
-            year_1 = st.sidebar.selectbox("Year 1 (Top)", avail_years, index=0)
-            year_2 = st.sidebar.selectbox("Year 2 (Bottom)", avail_years, index=len(avail_years) - 1)
-            default_idx = 0 if any("-" in str(y) for y in avail_years) else 2
-            month_order_key = st.sidebar.selectbox("Month Sequence", list(MONTH_ORDERS.keys()), index=default_idx)
-            sync_yaxis = st.sidebar.checkbox("Sync Y-Axis Scale", value=True)
-        else:
-            st.sidebar.warning("No valid values found in `Year` column.")
 else:
     f_df = df_db
     comp_df = df_db
@@ -579,7 +579,7 @@ with tab1:
 
         pl_icon = "📈" if tot_pl >= 0 else "📉"
         render_kpi_row([
-            {"title": "📦 Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
+            {"title": "💠 Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
             {"title": "⚖️ Total Cts", "value": f"{tot_cts:,.2f}"},
             {"title": "🏷️ Cost Amount", "value": f"${tot_cost:,.2f}"},
             {"title": "💰 Final Net Sales", "value": f"${tot_net:,.2f}"},
@@ -729,7 +729,8 @@ with tab2:
     else:
         dim = st.selectbox(
             "Select Report Dimension",
-            ["Year", "Handler", "Month", "Size Group", "Shape Type", "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source"]
+            ["Year", "Handler", "Month", "Size Group", "Size", "Shape Type", "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source"],
+            key="tab2_dim"
         )
         rep_df = build_summary(f_df, dim)
         fmt_dict = {
@@ -783,7 +784,7 @@ with tab3:
     if not (GH_TOKEN and GH_REPO):
         st.warning("Set `GITHUB_TOKEN` and `GITHUB_REPO` in Streamlit Secrets to enable GitHub persistence.")
     else:
-        if st.button("🔌 Test GitHub Connection"):
+        if st.button("🔌 Test GitHub Connection", key="btn_test_gh"):
             r = requests.get(f"https://api.github.com/repos/{GH_REPO}", headers=gh_headers(), timeout=15)
             if r.status_code == 200:
                 info = r.json()
@@ -792,7 +793,7 @@ with tab3:
             else:
                 st.error(f"Connection failed ({r.status_code}): {r.text}")
 
-    uploaded = st.file_uploader("Upload Sales Excel (.xlsx) or CSV", type=["xlsx", "csv"])
+    uploaded = st.file_uploader("Upload Sales Excel (.xlsx) or CSV", type=["xlsx", "csv"], key="uploader_sales")
     if uploaded:
         if uploaded.name.endswith(".csv"):
             new_raw = pd.read_csv(uploaded)
@@ -806,10 +807,10 @@ with tab3:
         st.success(f"Loaded {len(new_df):,} rows from `{uploaded.name}` | Detected Years: {', '.join(detected_years)}")
         st.dataframe(new_df.head(5), use_container_width=True)
 
-        replace_db = st.checkbox("Replace entire DB (fresh overwrite instead of append)", value=False)
+        replace_db = st.checkbox("Replace entire DB (fresh overwrite instead of append)", value=False, key="chk_replace_db")
         btn_lbl = "🔄 Replace & Save to GitHub DB" if replace_db else "🚀 Append & Save to GitHub DB"
 
-        if st.button(btn_lbl, type="primary"):
+        if st.button(btn_lbl, type="primary", key="btn_save_db"):
             with st.spinner("Processing & pushing Parquet to GitHub..."):
                 if replace_db or df_db.empty:
                     combined = new_df.copy()
