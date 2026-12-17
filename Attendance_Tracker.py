@@ -164,7 +164,6 @@ def fetch_employee_dict():
         if isinstance(data, dict) and data:
             data.setdefault("Administrator", admin_def)
             return data
-        # Fallback migration from legacy employee_list
         new_d = {"Administrator": admin_def}
         r_old = http.get(f"{FIREBASE_URL}/employee_list.json", timeout=10)
         if r_old.status_code == 200 and r_old.json():
@@ -1101,6 +1100,85 @@ if selected_tab == "📝 Add Attendance":
 
     if entry_mode == "✏️ Manual Entry":
         if is_admin_unlocked:
+            target_emp = st.columns([3, 7])[0].selectbox("Select Employee to Add Attendance", options=st.session_state.emp_list, index=None, placeholder="Select an Employee...")
+        else:
+            target_emp = st.session_state.current_user
+            st.markdown(f"### Adding Attendance for: **{target_emp}**")
+
+        today_ist = get_ist_today()
+        today_sheet = get_sheet_name(today_ist)
+        df_month_check = st.session_state.cached_data.setdefault(today_sheet, load_data(today_sheet))
+        hols_curr = get_flat_holiday_dates()
+
+        emp_sig = (target_emp, st.session_state.form_reset_counter)
+        if st.session_state.get("synced_emp_sig") != emp_sig or "manual_entry_date" not in st.session_state:
+            def_date = today_ist
+            if target_emp and not df_month_check.empty:
+                de = df_month_check[df_month_check["Employee Name"].astype(str).str.strip().str.lower() == target_emp.lower()].copy()
+                de["RealDate"] = pd.to_datetime(de["Date"], format="%d/%m/%Y", errors="coerce")
+                de = de.dropna(subset=["RealDate"])
+                if not de.empty:
+                    ld = de["RealDate"].dt.date.max()
+                    if ld >= today_ist:
+                        if _is_emp_shift_done(de, ld):
+                            def_date = ld + timedelta(days=1)
+                            while def_date.strftime("%d/%m/%Y") in hols_curr or def_date.weekday() == 6:
+                                def_date += timedelta(days=1)
+                        else:
+                            def_date = ld
+            st.session_state.update({"manual_entry_date": def_date, "synced_emp_sig": emp_sig})
+
+        with st.container(border=True):
+            c1, c2, c3, c4, c5, _ = st.columns([1.5, 1.5, 1, 1, 1.5, 2.5], vertical_alignment="bottom")
+            entry_date = c1.date_input("Date", format="DD/MM/YYYY", key="manual_entry_date")
+
+            date_sig = (target_emp, entry_date, st.session_state.form_reset_counter)
+            if st.session_state.get("synced_date_sig") != date_sig or "manual_in_time" not in st.session_state:
+                cin, cout = time(8, 0), time(18, 0)
+                if target_emp and entry_date:
+                    ss = get_sheet_name(entry_date)
+                    df_sm = st.session_state.cached_data.setdefault(ss, load_data(ss))
+                    if not df_sm.empty:
+                        sub_d = df_sm[(df_sm["Employee Name"].astype(str).str.strip().str.lower() == target_emp.lower()) & (df_sm["Date"] == entry_date.strftime("%d/%m/%Y"))]
+                        outs = [parse_time(t) for _, dr in sub_d.iterrows() if str(dr.get("Status", "Regular")) not in ("PL", "LWP", "Absent") for t in str(dr.get("Out Time", "")).split(',') if t.strip()]
+                        if outs and max(outs).time() > time(0, 0):
+                            cin = max(outs).time()
+                            cout = time(18, 0) if cin < time(18, 0) else cin
+                st.session_state.update({"manual_in_time": cin, "manual_out_time": cout, "manual_status": "Regular", "synced_date_sig": date_sig})
+
+            status_opts = ["Regular", "Holiday", "PL", "LWP", "Absent"] if is_admin_unlocked else ["Regular", "Holiday", "PL", "LWP"]
+            if st.session_state.get("manual_status") not in status_opts:
+                st.session_state["manual_status"] = "Regular"
+            entry_status = c2.selectbox("Status", status_opts, key="manual_status")
+            in_time = c3.time_input("In Time", key="manual_in_time")
+            out_time = c4.time_input("Out Time", key="manual_out_time")
+            submit = c5.button("Save Entry", type="primary", key=f"save_btn_{st.session_state.form_reset_counter}")
+
+        if submit:
+            if not target_emp:
+                st.error("Please select an Employee Name!")
+            elif out_time < in_time and entry_status not in ("PL", "LWP", "Absent"):
+                st.error("Out Time cannot be before In Time for a single shift!")
+            else:
+                ts = get_sheet_name(entry_date)
+                df_m = st.session_state.cached_data.setdefault(ts, load_data(ts)).copy()
+                ds, d_str = entry_date.strftime("%d/%m/%Y"), entry_date.strftime("%a")
+                in_s, out_s = in_time.strftime("%H:%M"), out_time.strftime("%H:%M")
+                df_m, res_tag = _upsert_att_entry(df_m, target_emp, ds, d_str, in_s, out_s, entry_status, hols_curr, is_admin=is_admin_unlocked)
+                if res_tag == "overlap":
+                    st.error(f"⚠️ Overlap Error: The entered time ({in_s} to {out_s}) overlaps with an already existing entry!")
+                elif res_tag == "absent_denied":
+                    st.error("🔒 Only Administrator can mark Absent!")
+                elif res_tag == "absent_locked":
+                    st.error(f"🔒 {ds} is marked as Absent by Administrator. Only Admin can edit this date!")
+                else:
+                    save_data(df_m, ts)
+                    st.session_state.flash_msg = f"✅ {'Additional punch added' if res_tag == 'updated' else 'Record saved'} for {target_emp} on {ds}!"
+                    st.session_state.update({"filter_month_dash": ts, "last_edited": f"{target_emp}_{ds}", "form_reset_counter": st.session_state.form_reset_counter + 1})
+                    st.rerun()
+
+        st.divider()
+        if is_admin_unlocked:
             st.subheader(f"⏳ Pending Attendance & Bulk Entry ({target_emp or 'All Employees'})")
             all_sh = list(dict.fromkeys(get_all_sheet_names() + [today_sheet]))
             pend_opts = sorted(all_sh, key=_parse_sheet_ym, reverse=True)
@@ -1143,7 +1221,7 @@ if selected_tab == "📝 Add Attendance":
                             ot = str(r["Out Time"]).strip() if pd.notna(r["Out Time"]) and str(r["Out Time"]).strip() else "18:00"
                             if st_v not in ("PL", "LWP", "Absent") and parse_time(ot) < parse_time(it):
                                 skipped += 1; continue
-                            df_t, tag = _upsert_att_entry(df_t, str(r["Employee Name"]).strip(), str(r["Date"]).strip(), str(r["Day"]).strip(), it, ot, st_v, hols_curr)
+                            df_t, tag = _upsert_att_entry(df_t, str(r["Employee Name"]).strip(), str(r["Date"]).strip(), str(r["Day"]).strip(), it, ot, st_v, hols_curr, is_admin=True)
                             if tag == "overlap":
                                 skipped += 1
                             else:
@@ -1198,7 +1276,7 @@ if selected_tab == "📝 Add Attendance":
                                     st_v = st_v if st_v in ("Regular", "Holiday", "PL", "LWP", "Absent") else "Regular"
                                     iv = str(r['In Time']).strip() if pd.notna(r['In Time']) else "08:00"
                                     ov = str(r['Out Time']).strip() if pd.notna(r['Out Time']) else "18:00"
-                                    df_db, tag = _upsert_att_entry(df_db, en, ds, dy, iv, ov, st_v, hols)
+                                    df_db, tag = _upsert_att_entry(df_db, en, ds, dy, iv, ov, st_v, hols, is_admin=True)
                                     if tag != "overlap":
                                         ok += 1
                                 save_data(df_db, sn)
