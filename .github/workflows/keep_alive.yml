@@ -28,6 +28,8 @@ jobs:
           URLS = [
               "https://attendtrack.streamlit.app",
               "https://invforcast.streamlit.app/",
+              "https://ldsales.streamlit.app//",
+              
           ]
 
           with sync_playwright() as p:
