@@ -568,6 +568,7 @@ def fetch_attendance_totals_for_salary(emp_name, month_name, year):
         st.session_state.cached_data[sht] = load_data(sht)
     df_a = st.session_state.cached_data[sht]
     reg_tot = ot_tot = late_tot = out_tot = pl_days = 0
+    pres_dates = set()
     if not df_a.empty and emp_name:
         sub = df_a[df_a["Employee Name"].astype(str).str.strip().str.lower() == emp_name.strip().lower()]
         for _, r in sub.iterrows():
@@ -578,6 +579,7 @@ def fetch_attendance_totals_for_salary(emp_name, month_name, year):
             r_m, l_m, o_m = rh * 60 + rm, lh * 60 + lm, oh * 60 + om
             if r_m > 0:
                 reg_tot += min(r_m + l_m + o_m, 600)
+                pres_dates.add(str(r.get("Date", "")).strip())
             late_tot += l_m
             out_tot += o_m
             ot_tot += th * 60 + tm
@@ -588,9 +590,9 @@ def fetch_attendance_totals_for_salary(emp_name, month_name, year):
         "ot_h": ot_tot // 60, "ot_m": ot_tot % 60,
         "late_h": late_tot // 60, "late_m": late_tot % 60,
         "out_h": out_tot // 60, "out_m": out_tot % 60,
-        "pl_days": pl_days
+        "pl_days": pl_days,
+        "pres_days": len(pres_dates)
     }
-
 # ==========================================
 # 5. SLIP & MASTER EXCEL GENERATORS + UI HELPERS
 # ==========================================
@@ -1612,8 +1614,9 @@ elif selected_tab == "💰 Salary & Payroll":
         else:
             drh, drm, dlh, dlm, doh, dom, dth, dtm = att["reg_h"], att["reg_m"], att["late_h"], att["late_m"], att["out_h"], att["out_m"], att["ot_h"], att["ot_m"]
         def_plu = fd["PL_Used"] if is_edit else att["pl_days"]
+        def_food = float(fd["Food"]) if is_edit else float(att["pres_days"] * 11)
 
-        fk = f"{kb}_{sel_m}_{int(sel_y)}_{int(open_pl)}_{phols}"
+        fk = f"{kb}_{sel_m}_{int(sel_y)}_{int(open_pl)}_{phols}_{att['pres_days']}_{st.session_state.form_reset_counter}"
         with st.container(border=True):
             col1, col_ln, col2 = st.columns([1, 0.04, 1])
             with col1:
@@ -1645,7 +1648,7 @@ elif selected_tab == "💰 Salary & Payroll":
                 st.subheader("📉 Deductions & Additions")
                 c21, c22 = st.columns(2)
                 with c21:
-                    food = st.number_input("Food (₹)", value=float(fd["Food"]), format="%.0f", key=f"s_fd_{fk}")
+                    food = st.number_input("Food (₹)", value=float(def_food), format="%.0f", key=f"s_fd_{fk}")
                     pt_tax = st.number_input("PT Tax (₹)", value=float(fd["PT"]), format="%.0f", key=f"s_pt_{fk}")
                     pf = st.number_input("PF (₹)", value=float(fd["PF"]), format="%.0f", key=f"s_pf_{fk}")
                     tds = st.number_input("TDS (₹)", value=float(fd["TDS"]), format="%.2f", key=f"s_tds_{fk}")
