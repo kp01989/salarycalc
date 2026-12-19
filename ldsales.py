@@ -18,6 +18,9 @@ st.markdown("""
     [data-testid="stToolbarActions"],
     [data-testid="stMainMenu"],
     [data-testid="stAppDeployButton"],
+    [data-testid="stElementToolbar"],
+    .modebar,
+    .modebar-container,
     #MainMenu,
     footer {
         display: none !important;
@@ -1038,18 +1041,19 @@ with tab2:
             height=420
         )
 
-        c_exp1, c_exp2 = st.columns([1, 3])
-        with c_exp1:
-            prep_xlsx = st.button(f"📊 Prepare {dim} Excel", key="btn_prep_xlsx")
-        if prep_xlsx:
-            with c_exp2:
-                st.download_button(
-                    f"⬇️ Download {dim} Report (.xlsx)",
-                    data=export_excel(rep_df, sheet_name=dim[:31]),
-                    file_name=f"Sales_Report_{dim.replace(' ', '_')}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    key="btn_dl_xlsx"
-                )
+        if st.session_state.get("tab3_unlocked", False):
+            c_exp1, c_exp2 = st.columns([1, 3])
+            with c_exp1:
+                prep_xlsx = st.button(f"📊 Prepare {dim} Excel", key="btn_prep_xlsx")
+            if prep_xlsx:
+                with c_exp2:
+                    st.download_button(
+                        f"⬇️ Download {dim} Report (.xlsx)",
+                        data=export_excel(rep_df, sheet_name=dim[:31]),
+                        file_name=f"Sales_Report_{dim.replace(' ', '_')}.xlsx",
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        key="btn_dl_xlsx"
+                    )
 
         st.markdown("---")
         st.subheader("Inventory Age Bucket Analysis")
