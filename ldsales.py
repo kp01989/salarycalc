@@ -14,10 +14,19 @@ st.set_page_config(page_title="Sales Analytics & Reports", page_icon="📊", lay
 # --- Light & Dark Theme Adaptive Styling ---
 st.markdown("""
 <style>
+    [data-testid="stToolbar"],
+    [data-testid="stToolbarActions"],
+    [data-testid="stMainMenu"],
+    [data-testid="stAppDeployButton"],
+    #MainMenu,
+    footer {
+        display: none !important;
+        visibility: hidden !important;
+    }
     .block-container,
     div[data-testid="stMainBlockContainer"] {
         max-width: 100% !important;
-        padding-top: 3.75rem !important;
+        padding-top: 2.25rem !important;
         padding-left: 2rem !important;
         padding-right: 2rem !important;
     }
