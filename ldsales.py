@@ -666,9 +666,8 @@ def _fmt_trend_label(val, metric_key):
         return f"{val / 1_000:.1f}K" if abs(val) >= 10_000 else f"{val:,.1f}"
     return f"{val / 1_000:.1f}K" if abs(val) >= 10_000 else f"{val:,.0f}"
 
-
 def build_trend_df_fast(store, idx_f, drill_level="Month"):
-    """Fast vectorized aggregation for Year, Month, or Week drill levels."""
+    """Fast vectorized aggregation for Year, Month, or true-chronological Week drill levels."""
     y_codes = store["codes"]["Year"][idx_f].astype(np.int32)
     y_uniques = store["uniques"]["Year"]
     n_y = len(y_uniques)
@@ -739,48 +738,50 @@ def build_trend_df_fast(store, idx_f, drill_level="Month"):
             })
         return pd.DataFrame(rows).sort_values(["_yr", "_sort_d", "_sub"]).reset_index(drop=True) if rows else pd.DataFrame()
 
+    # Week level: true chronological (Calendar Year, Month, Week 1..5)
+    cy_arr = store["yr_arr"][idx_f]
     w_arr = store["w_arr"][idx_f]
-    valid = (m_arr >= 1) & (m_arr <= 12) & (w_arr >= 1) & (w_arr <= 5)
+    valid = (cy_arr > 0) & (m_arr >= 1) & (m_arr <= 12) & (w_arr >= 1) & (w_arr <= 5)
     if not valid.any():
         return pd.DataFrame()
     sub_idx = idx_f[valid]
-    y_v = y_codes[valid]
+    cy_v = cy_arr[valid].astype(np.int32)
     m_v = m_arr[valid].astype(np.int32)
     w_v = w_arr[valid].astype(np.int32)
-    comp = (y_v * 13 + m_v) * 6 + w_v
-    max_k = n_y * 13 * 6
+
+    min_cy = int(cy_v.min())
+    max_cy = int(cy_v.max())
+    n_cy = max_cy - min_cy + 1
+    comp = ((cy_v - min_cy) * 13 + m_v) * 6 + w_v
+    max_k = n_cy * 13 * 6
+
     net_k = np.bincount(comp, weights=store["net"][sub_idx], minlength=max_k)
     pl_k = np.bincount(comp, weights=store["pl"][sub_idx], minlength=max_k)
     cost_k = np.bincount(comp, weights=store["cost"][sub_idx], minlength=max_k)
     cts_k = np.bincount(comp, weights=store["cts"][sub_idx], minlength=max_k)
     pcs_k = np.bincount(comp, weights=store["pcs"][sub_idx], minlength=max_k)
     active = np.flatnonzero((pcs_k > 0) | (cts_k > 0) | (net_k != 0) | (pl_k != 0))
-    d_sub = store["date_int"][sub_idx]
-    vd = d_sub > -2147483648
-    min_d_map = pd.DataFrame({"k": comp[vd], "d": d_sub[vd]}).groupby("k")["d"].min().to_dict() if vd.any() else {}
+
     rows = []
     for k in active:
         ym_k, wi = int(k // 6), int(k % 6)
-        yi, mi = int(ym_k // 13), int(ym_k % 13)
-        yr_str = str(y_uniques[yi]).strip()
-        if yr_str == "Unknown" or mi < 1 or mi > 12 or wi < 1 or wi > 5:
+        cy_off, mi = int(ym_k // 13), int(ym_k % 13)
+        cy_val = min_cy + cy_off
+        if mi < 1 or mi > 12 or wi < 1 or wi > 5:
             continue
         net_v, pl_v, cost_v, cts_v, pcs_v = float(net_k[k]), float(pl_k[k]), float(cost_k[k]), float(cts_k[k]), float(pcs_k[k])
-        m_grp_lbl = f"{MONTH_NAMES[mi]}'{yr_str}"
+        m_grp_lbl = f"{MONTH_NAMES[mi]}'{str(cy_val)[-2:]}"
         rows.append({
             "X_Bottom": m_grp_lbl,
             "X_Top": f"W{wi}",
-            "Hover_Lbl": f"{m_grp_lbl} - Week {wi}",
+            "Hover_Lbl": f"{MONTH_NAMES[mi]} {cy_val} - Week {wi}",
             "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
             "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
             "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
             "Has_Data": True,
-            "_yr": yr_str,
-            "_sort_d": min_d_map.get(int(k), 999999999),
-            "_sub": wi,
+            "_sort_key": cy_val * 1000 + mi * 10 + wi,
         })
-    return pd.DataFrame(rows).sort_values(["_yr", "_sort_d", "_sub"]).reset_index(drop=True) if rows else pd.DataFrame()
-
+    return pd.DataFrame(rows).sort_values("_sort_key").reset_index(drop=True) if rows else pd.DataFrame()
 
 def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_level="Month"):
     """Year Comparison aggregation supporting Year, Month, and Week drill levels."""
@@ -874,11 +875,11 @@ def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_leve
                 seq_i += 1
     return pd.DataFrame(rows)
 
-
 def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f6", height=400, y_range=None):
-    """Excel-style line chart supporting Year / Month / Week drill levels with Green High & Red Low highlights."""
+    """Excel-style line chart using strict integer X positions (zero zig-zags & exact badge alignment)."""
     m_meta = TREND_METRICS[metric_key]
     val_col = m_meta["col"]
+    n_pts = len(m_df)
 
     y_vals = [
         float(v) if has_d else np.nan
@@ -892,11 +893,11 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
         max_i = min_i = None
 
     use_multi = bool((m_df["X_Bottom"].astype(str).str.len() > 0).any())
-    x_data = [m_df["X_Bottom"].tolist(), m_df["X_Top"].tolist()] if use_multi else m_df["X_Top"].tolist()
+    x_pos = list(range(n_pts))
 
     marker_colors, marker_sizes = [], []
-    base_sz = 5 if len(m_df) > 28 else 7
-    for i in range(len(y_vals)):
+    base_sz = 5 if n_pts > 28 else 7
+    for i in range(n_pts):
         if i == max_i:
             marker_colors.append("#22c55e")
             marker_sizes.append(10)
@@ -909,20 +910,22 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
 
     fig = go.Figure()
     fig.add_trace(go.Scatter(
-        x=x_data,
+        x=x_pos,
         y=y_vals,
         mode="lines+markers",
         name=metric_key,
         customdata=m_df["Hover_Lbl"].tolist(),
-        line=dict(color=line_color, width=2.6 if len(m_df) <= 28 else 2.0),
+        line=dict(color=line_color, width=2.6 if n_pts <= 28 else 2.0),
         marker=dict(color=marker_colors, size=marker_sizes, line=dict(color="#ffffff", width=1.1)),
         hovertemplate=f"%{{customdata}}<br>{metric_key}: {m_meta['hover']}<extra></extra>",
         connectgaps=False,
     ))
 
     annotations = []
+    shapes = []
     show_all_labels = len(valid_indices) <= 28
-    font_sz = 10 if len(m_df) > 15 else 11
+    font_sz = 10 if n_pts > 15 else 11
+
     for i in valid_indices:
         if not show_all_labels and i not in (max_i, min_i):
             continue
@@ -950,6 +953,50 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
             font=dict(size=font_sz, color=txt_c),
         ))
 
+    tick_angle = 0 if n_pts <= 40 else -90
+    bottom_margin = 52
+    if use_multi and n_pts > 0:
+        bottom_margin = 82 if tick_angle == -90 else 72
+        plot_h = max(height - 62 - bottom_margin, 120)
+        lbl_y = -(40 if tick_angle == -90 else 32) / plot_h
+        div_y0 = -(56 if tick_angle == -90 else 46) / plot_h
+
+        b_list = m_df["X_Bottom"].astype(str).tolist()
+        groups = []
+        g_start = 0
+        for i in range(1, n_pts):
+            if b_list[i] != b_list[g_start]:
+                groups.append((b_list[g_start], g_start, i - 1))
+                g_start = i
+        groups.append((b_list[g_start], g_start, n_pts - 1))
+
+        div_xs = [-0.5] + [end_i + 0.5 for _, _, end_i in groups]
+        for dx in div_xs:
+            shapes.append(dict(
+                type="line",
+                xref="x",
+                yref="paper",
+                x0=dx,
+                x1=dx,
+                y0=div_y0,
+                y1=0.0,
+                line=dict(color="rgba(148, 163, 184, 0.45)", width=1),
+            ))
+
+        grp_font_sz = 9 if len(groups) > 14 else 11
+        for g_lbl, s_i, e_i in groups:
+            annotations.append(dict(
+                x=(s_i + e_i) / 2.0,
+                y=lbl_y,
+                xref="x",
+                yref="paper",
+                text=g_lbl,
+                showarrow=False,
+                font=dict(size=grp_font_sz, color="#94a3b8"),
+                xanchor="center",
+                yanchor="middle",
+            ))
+
     if y_range and y_range[0] < y_range[1]:
         y_cfg = dict(title=m_meta["y_title"], range=list(y_range), showgrid=True, gridcolor="rgba(148, 163, 184, 0.16)")
     elif valid_indices:
@@ -967,24 +1014,29 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
     else:
         y_cfg = dict(title=m_meta["y_title"], showgrid=True, gridcolor="rgba(148, 163, 184, 0.16)")
 
-    x_cfg = dict(
-        type="multicategory" if use_multi else "category",
-        tickfont=dict(size=10 if len(m_df) > 24 else 11),
-    )
-    if use_multi:
-        x_cfg.update(showdividers=True, dividercolor="rgba(148, 163, 184, 0.45)", dividerwidth=1)
-
     fig.update_layout(
         title=dict(text=title_text, x=0.5, xanchor="center"),
         height=height,
-        margin=dict(t=62, b=52, l=58, r=28),
-        xaxis=x_cfg,
+        margin=dict(t=62, b=bottom_margin, l=58, r=28),
+        xaxis=dict(
+            type="linear",
+            range=[-0.5, max(n_pts - 0.5, 0.5)],
+            tickmode="array",
+            tickvals=x_pos,
+            ticktext=m_df["X_Top"].tolist(),
+            tickangle=tick_angle,
+            tickfont=dict(size=9 if n_pts > 40 else (10 if n_pts > 20 else 11)),
+            showgrid=False,
+            zeroline=False,
+            showline=True,
+            linecolor="rgba(148, 163, 184, 0.45)",
+        ),
         yaxis=y_cfg,
+        shapes=shapes,
         annotations=annotations,
         showlegend=False,
     )
     return fig
-
 
 def render_drill_bar(key_prefix="trend"):
     """Excel PivotChart style bottom-left breadcrumb + bottom-right [+] [-] drill buttons."""
