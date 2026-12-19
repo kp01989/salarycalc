@@ -949,38 +949,78 @@ with tab1:
                 )
                 st.plotly_chart(fig_m, use_container_width=True, theme="streamlit")
 
+        st.markdown("---")
+        _, m_mid, _ = st.columns([1.2, 1.6, 1.2])
+        with m_mid:
+            chart_metric = st.radio(
+                "View Breakdown Charts By:",
+                ["Net Sales ($)", "Cts", "Pcs"],
+                horizontal=True,
+                key="dash_chart_metric",
+            )
+
+        METRIC_CFG = {
+            "Net Sales ($)": {
+                "store_key": "net",
+                "col_lbl": "Final Net Amount$",
+                "short": "Net Sales",
+                "bar_hover": "%{y}<br>Net Sales: $%{x:,.2f}<extra></extra>",
+                "pie_hover": "%{label}<br>Net Sales: $%{value:,.2f}<br>Share: %{percent}<extra></extra>",
+            },
+            "Cts": {
+                "store_key": "cts",
+                "col_lbl": "Total Cts",
+                "short": "Cts",
+                "bar_hover": "%{y}<br>Total Cts: %{x:,.2f}<extra></extra>",
+                "pie_hover": "%{label}<br>Total Cts: %{value:,.2f}<br>Share: %{percent}<extra></extra>",
+            },
+            "Pcs": {
+                "store_key": "pcs",
+                "col_lbl": "Stones (Pcs)",
+                "short": "Pcs",
+                "bar_hover": "%{y}<br>Stones: %{x:,.0f} Pcs<extra></extra>",
+                "pie_hover": "%{label}<br>Stones: %{value:,.0f} Pcs<br>Share: %{percent}<extra></extra>",
+            },
+        }
+        m_cfg = METRIC_CFG[chart_metric]
+        m_col = m_cfg["col_lbl"]
+        m_short = m_cfg["short"]
+
         def _dim_chart_df(col_name):
             u_list = store["uniques"][col_name]
-            sums = np.bincount(store["codes"][col_name][idx_f], weights=store["net"][idx_f], minlength=len(u_list))
+            sums = np.bincount(store["codes"][col_name][idx_f], weights=store[m_cfg["store_key"]][idx_f], minlength=len(u_list))
             active = sums != 0
-            return pd.DataFrame({col_name: np.array(u_list, dtype=object)[active], "Final Net Amount$": sums[active]})
+            return pd.DataFrame({col_name: np.array(u_list, dtype=object)[active], m_col: sums[active]})
 
         col_l, col_r = st.columns(2)
         with col_l:
-            h_grp = _dim_chart_df("Handler").sort_values("Final Net Amount$")
-            fig_h = px.bar(h_grp, x="Final Net Amount$", y="Handler", orientation="h", title="Net Sales by Handler")
+            h_grp = _dim_chart_df("Handler").sort_values(m_col)
+            fig_h = px.bar(h_grp, x=m_col, y="Handler", orientation="h", title=f"{m_short} by Handler")
+            fig_h.update_traces(hovertemplate=m_cfg["bar_hover"])
             fig_h.update_layout(title_x=0.5, title_xanchor="center")
             st.plotly_chart(fig_h, use_container_width=True, theme="streamlit")
 
         with col_r:
-            c_grp = _dim_chart_df("Customer Country").nlargest(10, "Final Net Amount$").sort_values("Final Net Amount$")
-            fig_c = px.bar(c_grp, x="Final Net Amount$", y="Customer Country", orientation="h", title="Top 10 Countries by Net Sales", color_discrete_sequence=["#10b981"])
+            c_grp = _dim_chart_df("Customer Country").nlargest(10, m_col).sort_values(m_col)
+            fig_c = px.bar(c_grp, x=m_col, y="Customer Country", orientation="h", title=f"Top 10 Countries by {m_short}", color_discrete_sequence=["#10b981"])
+            fig_c.update_traces(hovertemplate=m_cfg["bar_hover"])
             fig_c.update_layout(title_x=0.5, title_xanchor="center")
             st.plotly_chart(fig_c, use_container_width=True, theme="streamlit")
 
         col_l2, col_r2 = st.columns(2)
         with col_l2:
-            sp_grp = _dim_chart_df("Sales Person").nlargest(10, "Final Net Amount$").sort_values("Final Net Amount$")
-            fig_sp = px.bar(sp_grp, x="Final Net Amount$", y="Sales Person", orientation="h", title="Top 10 Sales Persons", color_discrete_sequence=["#f59e0b"])
+            sp_grp = _dim_chart_df("Sales Person").nlargest(10, m_col).sort_values(m_col)
+            fig_sp = px.bar(sp_grp, x=m_col, y="Sales Person", orientation="h", title=f"Top 10 Sales Persons by {m_short}", color_discrete_sequence=["#f59e0b"])
+            fig_sp.update_traces(hovertemplate=m_cfg["bar_hover"])
             fig_sp.update_layout(title_x=0.5, title_xanchor="center")
             st.plotly_chart(fig_sp, use_container_width=True, theme="streamlit")
 
         with col_r2:
-            src_grp = _dim_chart_df("Source").sort_values("Final Net Amount$", ascending=False).reset_index(drop=True)
+            src_grp = _dim_chart_df("Source").sort_values(m_col, ascending=False).reset_index(drop=True)
             palette = px.colors.qualitative.Plotly
             slice_colors = [palette[i % len(palette)] for i in range(len(src_grp))]
-            tot_src = src_grp["Final Net Amount$"].sum()
-            pcts = (src_grp["Final Net Amount$"] / tot_src * 100) if tot_src > 0 else [0] * len(src_grp)
+            tot_src = src_grp[m_col].sum()
+            pcts = (src_grp[m_col] / tot_src * 100) if tot_src > 0 else [0] * len(src_grp)
 
             text_labels = []
             for p, c in zip(pcts, slice_colors):
@@ -993,10 +1033,10 @@ with tab1:
             fig_src = go.Figure(
                 go.Pie(
                     labels=src_grp["Source"],
-                    values=src_grp["Final Net Amount$"],
+                    values=src_grp[m_col],
                     text=text_labels,
                     textinfo="text",
-                    hovertemplate="%{label}<br>Net Sales: $%{value:,.2f}<br>Share: %{percent}<extra></extra>",
+                    hovertemplate=m_cfg["pie_hover"],
                     hole=0.45,
                     sort=False,
                     direction="clockwise",
@@ -1007,12 +1047,12 @@ with tab1:
                 )
             )
             fig_src.update_layout(
-                title=dict(text="Sales Mix by Source", x=0.5, xanchor="center"),
+                title=dict(text=f"Sales Mix by Source ({m_short})", x=0.5, xanchor="center"),
                 height=430,
                 margin=dict(t=70, b=55, l=20, r=20),
             )
             st.plotly_chart(fig_src, use_container_width=True, theme="streamlit")
-
+            
 # --- TAB 2: PIVOT REPORTS & AGE ANALYSIS ---
 with tab2:
     if not has_data or len(idx_f) == 0:
