@@ -1,6 +1,7 @@
 import gc
 import io
 import hmac
+import html
 import json
 import base64
 import requests
@@ -9,6 +10,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 
 st.set_page_config(page_title="Sales Analytics & Reports", page_icon="📊", layout="wide")
 
@@ -520,27 +522,239 @@ def clean_sales_df(df):
     return df
 
 
-def style_pl(val):
-    if isinstance(val, (int, float)):
-        if val > 0:
-            return "color: #16a34a; font-weight: 600;"
-        if val < 0:
-            return "color: #dc2626; font-weight: 600;"
-    return ""
+def render_protected_table(df, fmt_dict, pl_cols=None, max_height=420):
+    """Render a non-copyable, non-selectable HTML table with sticky header and P/L coloring."""
+    pl_set = set(pl_cols or [])
+    cols = list(df.columns)
+    parts = [
+        f'<div class="prot-tbl-wrap" style="max-height:{int(max_height)}px;" '
+        'oncopy="return false;" oncut="return false;" oncontextmenu="return false;" onselectstart="return false;">',
+        '<table class="prot-tbl"><thead><tr>',
+    ]
+    for ci, col in enumerate(cols):
+        align_cls = "prot-left" if ci == 0 else "prot-right"
+        parts.append(f'<th class="{align_cls}">{html.escape(str(col))}</th>')
+    parts.append("</tr></thead><tbody>")
+
+    for _, row in df.iterrows():
+        is_total = len(cols) > 0 and str(row.iloc[0]) == "GRAND TOTAL"
+        tr_cls = ' class="prot-total"' if is_total else ""
+        parts.append(f"<tr{tr_cls}>")
+        for ci, col in enumerate(cols):
+            val = row[col]
+            align_cls = "prot-left" if ci == 0 else "prot-right"
+            extra_cls = ""
+            if col in pl_set and isinstance(val, (int, float, np.number)) and not pd.isna(val):
+                if float(val) > 0:
+                    extra_cls = " prot-pos"
+                elif float(val) < 0:
+                    extra_cls = " prot-neg"
+            fmt = fmt_dict.get(col)
+            if fmt and isinstance(val, (int, float, np.number)) and not pd.isna(val):
+                txt = fmt.format(val)
+            elif pd.isna(val):
+                txt = ""
+            else:
+                txt = str(val)
+            parts.append(f'<td class="{align_cls}{extra_cls}">{html.escape(txt)}</td>')
+        parts.append("</tr>")
+
+    parts.append("</tbody></table></div>")
+    st.markdown("".join(parts), unsafe_allow_html=True)
 
 
-def style_summary_table(df, fmt_dict):
-    def highlight_grand_total(row):
-        if str(row.iloc[0]) == "GRAND TOTAL":
-            return ["background-color: rgba(148, 163, 184, 0.22); font-weight: 700;"] * len(row)
-        return [""] * len(row)
-
-    return (
-        df.style
-        .format(fmt_dict)
-        .apply(highlight_grand_total, axis=1)
-        .map(style_pl, subset=["PL", "P/L %"])
+def inject_public_security_shield():
+    """Apply anti-copy CSS, print-blocker, subtle watermark, and focus-loss screenshot shield on public view."""
+    wm_stamp = f"CONFIDENTIAL • INTERNAL VIEW • {pd.Timestamp.now().strftime('%d-%b-%Y')}"
+    wm_svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' width='380' height='220'>"
+        "<text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' "
+        "transform='rotate(-24 190 110)' fill='rgba(148,163,184,0.11)' "
+        "font-family='sans-serif' font-size='13' font-weight='700' letter-spacing='1.5'>"
+        f"{html.escape(wm_stamp)}</text></svg>"
     )
+    wm_b64 = base64.b64encode(wm_svg.encode("utf-8")).decode("utf-8")
+
+    st.markdown(f"""
+    <style>
+        html, body, .stApp, .stApp * {{
+            -webkit-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+            user-select: none !important;
+            -webkit-touch-callout: none !important;
+            -webkit-user-drag: none !important;
+        }}
+        .stApp input, .stApp textarea {{
+            -webkit-user-select: text !important;
+            user-select: text !important;
+        }}
+        .stApp::after {{
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 9990;
+            background-image: url("data:image/svg+xml;base64,{wm_b64}");
+            background-repeat: repeat;
+        }}
+        @media print {{
+            html, body, .stApp, * {{
+                display: none !important;
+                visibility: hidden !important;
+            }}
+        }}
+        .prot-tbl-wrap {{
+            width: 100%;
+            overflow: auto;
+            border: 1px solid rgba(128, 128, 128, 0.28);
+            border-radius: 10px;
+            background-color: var(--secondary-background-color);
+            margin-bottom: 0.75rem;
+        }}
+        .prot-tbl {{
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.87rem;
+            color: var(--text-color);
+        }}
+        .prot-tbl thead th {{
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background-color: var(--background-color);
+            border-bottom: 2px solid rgba(128, 128, 128, 0.32);
+            padding: 9px 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }}
+        .prot-tbl tbody td {{
+            padding: 7px 12px;
+            border-bottom: 1px solid rgba(128, 128, 128, 0.16);
+            white-space: nowrap;
+        }}
+        .prot-tbl tbody tr:hover {{
+            background-color: rgba(148, 163, 184, 0.08);
+        }}
+        .prot-tbl tbody tr.prot-total td {{
+            background-color: rgba(148, 163, 184, 0.22) !important;
+            font-weight: 700 !important;
+            border-top: 2px solid rgba(148, 163, 184, 0.45);
+        }}
+        .prot-left {{ text-align: left !important; }}
+        .prot-right {{ text-align: right !important; }}
+        .prot-pos {{ color: #16a34a !important; font-weight: 600; }}
+        .prot-neg {{ color: #dc2626 !important; font-weight: 600; }}
+        iframe[height="0"] {{ display: none !important; }}
+    </style>
+    """, unsafe_allow_html=True)
+
+    components.html("""
+    <script>
+    (function() {
+        try {
+            const w = window.parent;
+            const d = w.document;
+            if (!d || w.__sarPublicShieldInstalled) return;
+            w.__sarPublicShieldInstalled = true;
+
+            let curtain = d.getElementById("sar-privacy-curtain");
+            if (!curtain) {
+                curtain = d.createElement("div");
+                curtain.id = "sar-privacy-curtain";
+                curtain.style.cssText = [
+                    "position:fixed", "inset:0", "z-index:2147483647",
+                    "display:none", "flex-direction:column", "align-items:center", "justify-content:center",
+                    "background:rgba(10,14,22,0.96)", "backdrop-filter:blur(22px)", "-webkit-backdrop-filter:blur(22px)",
+                    "color:#f8fafc", "font-family:sans-serif", "text-align:center", "padding:24px", "cursor:pointer"
+                ].join(";");
+                curtain.innerHTML = (
+                    '<div style="font-size:2.2rem;margin-bottom:10px;">🔒</div>' +
+                    '<div style="font-size:1.25rem;font-weight:700;margin-bottom:6px;">Protected View</div>' +
+                    '<div style="font-size:0.9rem;opacity:0.8;">Data copy, print, and screen capture are restricted. Click here to resume.</div>'
+                );
+                curtain.addEventListener("click", function() {
+                    curtain.style.display = "none";
+                });
+                d.body.appendChild(curtain);
+            }
+
+            let flashTimer = null;
+            function showCurtain(autoHideMs) {
+                curtain.style.display = "flex";
+                if (flashTimer) clearTimeout(flashTimer);
+                if (autoHideMs && autoHideMs > 0) {
+                    flashTimer = setTimeout(function() {
+                        if (d.hasFocus && d.hasFocus()) curtain.style.display = "none";
+                    }, autoHideMs);
+                }
+            }
+            function hideCurtain() {
+                if (flashTimer) clearTimeout(flashTimer);
+                curtain.style.display = "none";
+            }
+
+            function isEditable(el) {
+                if (!el) return false;
+                const tag = (el.tagName || "").toUpperCase();
+                return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
+            }
+
+            d.addEventListener("contextmenu", function(e) { e.preventDefault(); }, true);
+            d.addEventListener("copy", function(e) { e.preventDefault(); }, true);
+            d.addEventListener("cut", function(e) { e.preventDefault(); }, true);
+            d.addEventListener("dragstart", function(e) { e.preventDefault(); }, true);
+            d.addEventListener("selectstart", function(e) {
+                if (!isEditable(e.target)) e.preventDefault();
+            }, true);
+
+            d.addEventListener("keydown", function(e) {
+                const k = (e.key || "").toLowerCase();
+                const mod = e.ctrlKey || e.metaKey;
+                if (k === "printscreen" || e.keyCode === 44) {
+                    e.preventDefault();
+                    showCurtain(2200);
+                    if (w.navigator && w.navigator.clipboard && w.navigator.clipboard.writeText) {
+                        w.navigator.clipboard.writeText("").catch(function(){});
+                    }
+                    return false;
+                }
+                if (e.key === "F12") {
+                    e.preventDefault();
+                    return false;
+                }
+                if (mod && e.shiftKey && (k === "i" || k === "j" || k === "c" || k === "s" || k === "3" || k === "4" || k === "5")) {
+                    e.preventDefault();
+                    if (k === "s" || k === "3" || k === "4" || k === "5") showCurtain(2200);
+                    return false;
+                }
+                if (mod && (k === "c" || k === "x" || k === "a" || k === "p" || k === "s" || k === "u")) {
+                    if (isEditable(e.target) && (k === "a" || k === "x")) return true;
+                    e.preventDefault();
+                    return false;
+                }
+            }, true);
+
+            d.addEventListener("keyup", function(e) {
+                if ((e.key || "").toLowerCase() === "printscreen" || e.keyCode === 44) {
+                    showCurtain(2200);
+                    if (w.navigator && w.navigator.clipboard && w.navigator.clipboard.writeText) {
+                        w.navigator.clipboard.writeText("").catch(function(){});
+                    }
+                }
+            }, true);
+
+            w.addEventListener("blur", function() { showCurtain(0); });
+            w.addEventListener("focus", function() { hideCurtain(); });
+            d.addEventListener("visibilitychange", function() {
+                if (d.hidden) showCurtain(0);
+                else hideCurtain();
+            });
+            w.addEventListener("beforeprint", function() { showCurtain(0); });
+        } catch (err) {}
+    })();
+    </script>
+    """, height=0)
 
 
 def build_summary_fast(store, idx, group_col):
@@ -1165,6 +1379,8 @@ if is_admin_url:
 # ==============================================================================
 # PUBLIC DASHBOARD VIEW (Normal URL — ONLY Sidebar + Dashboard & Pivot Reports)
 # ==============================================================================
+inject_public_security_shield()
+
 st.markdown(
     f'<div class="header-wrap">{APP_LOGO_SVG}'
     '<span class="main-title">Sales Analytics &amp; Reports</span></div>',
@@ -1354,8 +1570,9 @@ with tab1:
                     f"{year_2} P/L": m_cmp["PL_2"],
                     "P/L Diff $": m_cmp["PL_2"] - m_cmp["PL_1"],
                 })
-                st.dataframe(
-                    cmp_tbl.style.format({
+                render_protected_table(
+                    cmp_tbl,
+                    {
                         f"{year_1} $/Ct": "${:,.2f}",
                         f"{year_2} $/Ct": "${:,.2f}",
                         "$/Ct Diff": "${:+,.2f}",
@@ -1365,9 +1582,9 @@ with tab1:
                         f"{year_1} P/L": "${:,.2f}",
                         f"{year_2} P/L": "${:,.2f}",
                         "P/L Diff $": "${:+,.2f}",
-                    }).map(style_pl, subset=["$/Ct Diff", "Sales Diff $", "P/L Diff $"]),
-                    use_container_width=True,
-                    hide_index=True
+                    },
+                    pl_cols=["$/Ct Diff", "Sales Diff $", "P/L Diff $"],
+                    max_height=420,
                 )
         else:
             m_all_df = build_trend_df_fast(store, idx_f, drill_level)
@@ -1510,11 +1727,11 @@ with tab2:
             "Avg $/Ct": "${:,.2f}",
             "P/L %": "{:+.2f}%"
         }
-        st.dataframe(
-            style_summary_table(rep_df, fmt_dict),
-            use_container_width=True,
-            hide_index=True,
-            height=420
+        render_protected_table(
+            rep_df,
+            fmt_dict,
+            pl_cols=["PL", "P/L %"],
+            max_height=420,
         )
 
         st.markdown("---")
@@ -1528,8 +1745,9 @@ with tab2:
         rows_only["Age Bucket"] = rows_only["Age Bucket"].astype(str)
         age_rep = pd.concat([rows_only, total_only], ignore_index=True)
 
-        st.dataframe(
-            style_summary_table(age_rep, fmt_dict),
-            use_container_width=True,
-            hide_index=True
+        render_protected_table(
+            age_rep,
+            fmt_dict,
+            pl_cols=["PL", "P/L %"],
+            max_height=340,
         )
