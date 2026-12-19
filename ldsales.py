@@ -1,6 +1,5 @@
 import gc
 import io
-import hmac
 import html
 import json
 import base64
@@ -180,18 +179,6 @@ try:
     GH_BRANCH = str(_gh.get("branch") or st.secrets.get("GITHUB_BRANCH", "main")).strip()
 except Exception:
     GH_TOKEN, GH_REPO, GH_BRANCH = "", "", "main"
-
-# --- Secret Admin URL Key (via Streamlit Secrets) ---
-try:
-    _admin_sec = st.secrets.get("admin", {})
-    ADMIN_URL_KEY = str(
-        st.secrets.get("ADMIN_URL_KEY")
-        or st.secrets.get("ADMIN_PASSWORD")
-        or _admin_sec.get("key")
-        or _admin_sec.get("password", "")
-    ).strip()
-except Exception:
-    ADMIN_URL_KEY = ""
 
 DATA_PATH = "sales_data.parquet"
 LOG_PATH = "upload_log.json"
@@ -1214,9 +1201,9 @@ def render_drill_bar(key_prefix="trend"):
             st.session_state["trend_drill_idx"] = max(0, idx - 1)
             st.rerun()
 
-# --- URL Route Check (Separate Secret Admin URL for Data Upload & GitHub DB) ---
+# --- URL Route Check (?admin=1 for Data Upload & GitHub DB) ---
 _q_admin = str(st.query_params.get("admin", "")).strip()
-is_admin_url = bool(ADMIN_URL_KEY) and hmac.compare_digest(_q_admin, ADMIN_URL_KEY)
+is_admin_url = (_q_admin == "1")
 
 APP_LOGO_SVG = (
     '<svg class="app-logo" width="42" height="42" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">'
@@ -1237,7 +1224,7 @@ store = load_columnar_store()
 has_data = store is not None and store["n"] > 0
 
 # ==============================================================================
-# ADMIN URL VIEW (?admin=<SECRET_KEY>) — ONLY DATA UPLOAD & GITHUB DB
+# ADMIN URL VIEW (?admin=1) — ONLY DATA UPLOAD & GITHUB DB
 # ==============================================================================
 if is_admin_url:
     st.markdown("""
