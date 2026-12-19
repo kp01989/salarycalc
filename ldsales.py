@@ -1061,87 +1061,118 @@ with tab2:
 
 # --- TAB 3: UPLOAD & GITHUB DB ---
 with tab3:
-    st.subheader("Append New Sales Data to GitHub DB")
-    if not (GH_TOKEN and GH_REPO):
-        st.warning("Set `GITHUB_TOKEN` and `GITHUB_REPO` in Streamlit Secrets to enable GitHub persistence.")
+    _admin_sec = st.secrets.get("admin", {})
+    ADMIN_PASSWORD = str(st.secrets.get("ADMIN_PASSWORD") or _admin_sec.get("password", "")).strip()
+
+    if "tab3_unlocked" not in st.session_state:
+        st.session_state["tab3_unlocked"] = False
+
+    if not ADMIN_PASSWORD:
+        st.warning("Data management lock rakhva mate Streamlit Secrets ma `ADMIN_PASSWORD` set karo.")
+    elif not st.session_state["tab3_unlocked"]:
+        _, mid_col, _ = st.columns([1.2, 1.6, 1.2])
+        with mid_col:
+            with st.container(border=True):
+                st.subheader("🔒 Admin Access Required")
+                st.caption("Reports badha mate public che. Data upload ke DB update karva password nakho.")
+                with st.form("tab3_login_form", clear_on_submit=True):
+                    pwd_input = st.text_input("Admin Password", type="password", placeholder="Enter password...")
+                    submitted = st.form_submit_button("🔓 Unlock Data Panel", type="primary", use_container_width=True)
+                    if submitted:
+                        if pwd_input == ADMIN_PASSWORD:
+                            st.session_state["tab3_unlocked"] = True
+                            st.rerun()
+                        else:
+                            st.error("Invalid password. Fari try karo.")
     else:
-        if st.button("🔌 Test GitHub Connection", key="btn_test_gh"):
-            r = requests.get(f"https://api.github.com/repos/{GH_REPO}", headers=gh_headers(), timeout=15)
-            if r.status_code == 200:
-                info = r.json()
-                perms = info.get("permissions", {})
-                st.success(f"Connected to `{GH_REPO}` | Default branch: `{info.get('default_branch')}` | Push access: `{perms.get('push')}`")
-            else:
-                st.error(f"Connection failed ({r.status_code}): {r.text}")
-
-    uploaded = st.file_uploader("Upload Sales Excel (.xlsx) or CSV", type=["xlsx", "csv"], key="uploader_sales")
-    if uploaded:
-        if uploaded.name.endswith(".csv"):
-            new_raw = pd.read_csv(uploaded)
-        else:
-            xls = pd.ExcelFile(uploaded)
-            sheet = "Sales" if "Sales" in xls.sheet_names else xls.sheet_names[0]
-            new_raw = pd.read_excel(uploaded, sheet_name=sheet)
-
-        new_df = clean_sales_df(new_raw)
-        detected_years = sorted(new_df["Year"].unique().tolist())
-        st.success(f"Loaded {len(new_df):,} rows from `{uploaded.name}` | Detected Years: {', '.join(detected_years)}")
-        st.dataframe(new_df.head(5), use_container_width=True)
-
-        replace_db = st.checkbox("Replace entire DB (fresh overwrite instead of append)", value=False, key="chk_replace_db")
-        btn_lbl = "🔄 Replace & Save to GitHub DB" if replace_db else "🚀 Append & Save to GitHub DB"
-
-        if st.button(btn_lbl, type="primary", key="btn_save_db"):
-            with st.spinner("Processing & pushing Parquet to GitHub..."):
-                if replace_db or not has_data:
-                    combined = new_df.copy()
-                else:
-                    raw_bytes = gh_fetch_raw_direct(DATA_PATH)
-                    if raw_bytes is not None:
-                        existing_raw = pd.read_parquet(io.BytesIO(raw_bytes))
-                        for c in KEEP_COLS:
-                            if c not in existing_raw.columns:
-                                existing_raw[c] = "Unknown"
-                        existing_raw = existing_raw[KEEP_COLS]
-                        combined = pd.concat([existing_raw, new_df], ignore_index=True)
-                    else:
-                        combined = new_df.copy()
-
-                if {"Inv No", "Stone No"}.issubset(combined.columns):
-                    combined = combined.drop_duplicates(subset=["Inv No", "Stone No"], keep="last")
-
-                p_buf = io.BytesIO()
-                combined.to_parquet(p_buf, index=False, compression="gzip")
-                action = "Replace" if replace_db else "Append"
-                ok, msg = gh_put_file(DATA_PATH, p_buf.getvalue(), f"{action} {uploaded.name} ({len(new_df)} rows)")
-                if not ok:
-                    st.error(msg)
-                    st.stop()
-
-                log_raw = gh_fetch_raw_direct(LOG_PATH)
-                logs = json.loads(log_raw.decode("utf-8")) if log_raw else []
-                logs.append({
-                    "action": action,
-                    "file": uploaded.name,
-                    "rows_uploaded": len(new_df),
-                    "total_db_rows": len(combined),
-                    "years": ", ".join(detected_years),
-                    "timestamp": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S")
-                })
-                ok_log, msg_log = gh_put_file(LOG_PATH, json.dumps(logs, indent=2).encode("utf-8"), f"Log {uploaded.name}")
-                if not ok_log:
-                    st.warning(f"Data saved, but log failed: {msg_log}")
-
-                st.cache_resource.clear()
-                st.cache_data.clear()
-                st.success(f"Saved! Total DB rows: {len(combined):,}")
+        hdr_l, hdr_r = st.columns([4, 1])
+        with hdr_l:
+            st.subheader("Append New Sales Data to GitHub DB")
+        with hdr_r:
+            if st.button("🔒 Lock Tab", use_container_width=True, key="btn_lock_tab3"):
+                st.session_state["tab3_unlocked"] = False
                 st.rerun()
 
-    st.markdown("---")
-    st.subheader("Upload History Log")
-    if st.toggle("📜 Show Upload History Log", value=False, key="tgl_show_log"):
-        log_df = load_upload_log_cached()
-        if not log_df.empty:
-            st.dataframe(log_df, use_container_width=True, hide_index=True)
+        if not (GH_TOKEN and GH_REPO):
+            st.warning("Set `GITHUB_TOKEN` and `GITHUB_REPO` in Streamlit Secrets to enable GitHub persistence.")
         else:
-            st.caption("No uploads logged yet.")
+            if st.button("🔌 Test GitHub Connection", key="btn_test_gh"):
+                r = requests.get(f"https://api.github.com/repos/{GH_REPO}", headers=gh_headers(), timeout=15)
+                if r.status_code == 200:
+                    info = r.json()
+                    perms = info.get("permissions", {})
+                    st.success(f"Connected to `{GH_REPO}` | Default branch: `{info.get('default_branch')}` | Push access: `{perms.get('push')}`")
+                else:
+                    st.error(f"Connection failed ({r.status_code}): {r.text}")
+
+        uploaded = st.file_uploader("Upload Sales Excel (.xlsx) or CSV", type=["xlsx", "csv"], key="uploader_sales")
+        if uploaded:
+            if uploaded.name.endswith(".csv"):
+                new_raw = pd.read_csv(uploaded)
+            else:
+                xls = pd.ExcelFile(uploaded)
+                sheet = "Sales" if "Sales" in xls.sheet_names else xls.sheet_names[0]
+                new_raw = pd.read_excel(uploaded, sheet_name=sheet)
+
+            new_df = clean_sales_df(new_raw)
+            detected_years = sorted(new_df["Year"].unique().tolist())
+            st.success(f"Loaded {len(new_df):,} rows from `{uploaded.name}` | Detected Years: {', '.join(detected_years)}")
+            st.dataframe(new_df.head(5), use_container_width=True)
+
+            replace_db = st.checkbox("Replace entire DB (fresh overwrite instead of append)", value=False, key="chk_replace_db")
+            btn_lbl = "🔄 Replace & Save to GitHub DB" if replace_db else "🚀 Append & Save to GitHub DB"
+
+            if st.button(btn_lbl, type="primary", key="btn_save_db"):
+                with st.spinner("Processing & pushing Parquet to GitHub..."):
+                    if replace_db or not has_data:
+                        combined = new_df.copy()
+                    else:
+                        raw_bytes = gh_fetch_raw_direct(DATA_PATH)
+                        if raw_bytes is not None:
+                            existing_raw = pd.read_parquet(io.BytesIO(raw_bytes))
+                            for c in KEEP_COLS:
+                                if c not in existing_raw.columns:
+                                    existing_raw[c] = "Unknown"
+                            existing_raw = existing_raw[KEEP_COLS]
+                            combined = pd.concat([existing_raw, new_df], ignore_index=True)
+                        else:
+                            combined = new_df.copy()
+
+                    if {"Inv No", "Stone No"}.issubset(combined.columns):
+                        combined = combined.drop_duplicates(subset=["Inv No", "Stone No"], keep="last")
+
+                    p_buf = io.BytesIO()
+                    combined.to_parquet(p_buf, index=False, compression="gzip")
+                    action = "Replace" if replace_db else "Append"
+                    ok, msg = gh_put_file(DATA_PATH, p_buf.getvalue(), f"{action} {uploaded.name} ({len(new_df)} rows)")
+                    if not ok:
+                        st.error(msg)
+                        st.stop()
+
+                    log_raw = gh_fetch_raw_direct(LOG_PATH)
+                    logs = json.loads(log_raw.decode("utf-8")) if log_raw else []
+                    logs.append({
+                        "action": action,
+                        "file": uploaded.name,
+                        "rows_uploaded": len(new_df),
+                        "total_db_rows": len(combined),
+                        "years": ", ".join(detected_years),
+                        "timestamp": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S")
+                    })
+                    ok_log, msg_log = gh_put_file(LOG_PATH, json.dumps(logs, indent=2).encode("utf-8"), f"Log {uploaded.name}")
+                    if not ok_log:
+                        st.warning(f"Data saved, but log failed: {msg_log}")
+
+                    st.cache_resource.clear()
+                    st.cache_data.clear()
+                    st.success(f"Saved! Total DB rows: {len(combined):,}")
+                    st.rerun()
+
+        st.markdown("---")
+        st.subheader("Upload History Log")
+        if st.toggle("📜 Show Upload History Log", value=False, key="tgl_show_log"):
+            log_df = load_upload_log_cached()
+            if not log_df.empty:
+                st.dataframe(log_df, use_container_width=True, hide_index=True)
+            else:
+                st.caption("No uploads logged yet.")
