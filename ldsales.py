@@ -633,104 +633,252 @@ def export_excel(summary_df, sheet_name="Summary"):
                     ws.write(last_row, col_idx, val, tot_txt)
     return buf.getvalue()
 
+TREND_METRICS = {
+    "Sale $/Cts": {"col": "Sale_Per_Ct", "y_title": "Sale $/Cts ($)", "title": "Month-wise Sale $/Cts", "hover": "$%{y:,.2f}/Ct"},
+    "Net Sales ($)": {"col": "Net_Sales", "y_title": "Net Sales ($)", "title": "Month-wise Net Sales ($)", "hover": "$%{y:,.2f}"},
+    "P/L ($)": {"col": "PL", "y_title": "P/L ($)", "title": "Month-wise P/L ($)", "hover": "$%{y:,.2f}"},
+    "P/L %": {"col": "PL_Pct", "y_title": "P/L %", "title": "Month-wise P/L %", "hover": "%{y:+.2f}%"},
+    "Cts": {"col": "Cts", "y_title": "Total Cts", "title": "Month-wise Cts", "hover": "%{y:,.2f} Cts"},
+    "Pcs": {"col": "Pcs", "y_title": "Stones (Pcs)", "title": "Month-wise Pcs", "hover": "%{y:,.0f} Pcs"},
+}
+
+
+def _fmt_trend_label(val, metric_key):
+    if pd.isna(val):
+        return ""
+    if metric_key == "Sale $/Cts":
+        return f"{val:,.2f}"
+    if metric_key == "P/L %":
+        return f"{val:+.2f}%"
+    if metric_key in ("Net Sales ($)", "P/L ($)"):
+        sign = "-" if val < 0 else ""
+        av = abs(val)
+        if av >= 1_000_000:
+            return f"{sign}${av / 1_000_000:.2f}M"
+        if av >= 1_000:
+            return f"{sign}${av / 1_000:.1f}K"
+        return f"{sign}${av:,.0f}"
+    if metric_key == "Cts":
+        return f"{val / 1_000:.1f}K" if abs(val) >= 10_000 else f"{val:,.1f}"
+    return f"{val / 1_000:.1f}K" if abs(val) >= 10_000 else f"{val:,.0f}"
+
 
 def get_year_monthly_fast(store, idx_attr, year_val, month_order_key):
-    """Aggregate monthly Net Sales & P/L by exact (Calendar Year, Month) using NumPy indexing."""
+    """Aggregate monthly Net Sales, P/L, Cts, Pcs & Sale $/Cts into 12 unique months via np.bincount."""
     yr_code = store["code_maps"]["Year"].get(str(year_val), -1)
     y_codes = store["codes"]["Year"][idx_attr]
     m_sub = store["m_arr"][idx_attr]
-    cy_sub = store["yr_arr"][idx_attr]
 
-    valid = (y_codes == yr_code) & (m_sub > 0) & (cy_sub > 0)
+    valid = (y_codes == yr_code) & (m_sub >= 1) & (m_sub <= 12)
     sub_idx = idx_attr[valid]
+    m_valid = m_sub[valid]
 
-    if len(sub_idx) > 0:
-        d = pd.DataFrame({
-            "Cal_Yr": store["yr_arr"][sub_idx],
-            "M_Num": store["m_arr"][sub_idx],
-            "Net_Sales": store["net"][sub_idx],
-            "PL": store["pl"][sub_idx],
-            "Cost": store["cost"][sub_idx],
-        })
-        grp = d.groupby(["Cal_Yr", "M_Num"], as_index=False).sum()
-    else:
-        grp = pd.DataFrame(columns=["Cal_Yr", "M_Num", "Net_Sales", "PL", "Cost"])
+    net_by_m = np.bincount(m_valid, weights=store["net"][sub_idx], minlength=13)
+    pl_by_m = np.bincount(m_valid, weights=store["pl"][sub_idx], minlength=13)
+    cost_by_m = np.bincount(m_valid, weights=store["cost"][sub_idx], minlength=13)
+    cts_by_m = np.bincount(m_valid, weights=store["cts"][sub_idx], minlength=13)
+    pcs_by_m = np.bincount(m_valid, weights=store["pcs"][sub_idx], minlength=13)
 
     order = MONTH_ORDERS[month_order_key]
-    start_m = order[0]
-
-    if not grp.empty:
-        yr_match = pd.Series([str(year_val)]).str.extract(r"^(20\d{2})", expand=False).iloc[0]
-        if pd.notna(yr_match):
-            base_yr = int(yr_match)
-        else:
-            min_row = grp.sort_values(["Cal_Yr", "M_Num"]).iloc[0]
-            base_yr = int(min_row["Cal_Yr"]) if int(min_row["M_Num"]) >= start_m else int(min_row["Cal_Yr"]) - 1
-
-        cycle_rows = []
-        for i, m in enumerate(order):
-            yr = base_yr if (start_m == 1 or m >= start_m) else base_yr + 1
-            cycle_rows.append({"Cal_Yr": yr, "M_Num": m, "Seq_Idx": i})
-        base = pd.DataFrame(cycle_rows)
-
-        extra = grp.merge(base[["Cal_Yr", "M_Num"]], on=["Cal_Yr", "M_Num"], how="left", indicator=True)
-        extra = extra[extra["_merge"] == "left_only"][["Cal_Yr", "M_Num"]].sort_values(["Cal_Yr", "M_Num"])
-        if not extra.empty:
-            extra["Seq_Idx"] = range(len(base), len(base) + len(extra))
-            base = pd.concat([base, extra], ignore_index=True)
-    else:
-        base = pd.DataFrame({
-            "Cal_Yr": [0] * len(order),
-            "M_Num": order,
-            "Seq_Idx": range(len(order))
-        })
-
-    out = base.merge(grp, on=["Cal_Yr", "M_Num"], how="left").fillna({"Net_Sales": 0.0, "PL": 0.0, "Cost": 0.0})
-    out["Month_Only"] = out["M_Num"].map(MONTH_NAMES)
     yr_str = str(year_val).strip()
-    out["Month_Lbl"] = [
-        f"{MONTH_NAMES[int(m)]}'{yr_str}" if "-" in yr_str else (f"{MONTH_NAMES[int(m)]} '{str(int(y))[-2:]}" if int(y) > 0 else MONTH_NAMES[int(m)])
-        for y, m in zip(out["Cal_Yr"], out["M_Num"])
+    yr_short = yr_str[-2:] if len(yr_str) >= 2 else yr_str
+
+    rows = []
+    for seq_i, m in enumerate(order):
+        net_v = float(net_by_m[m])
+        pl_v = float(pl_by_m[m])
+        cost_v = float(cost_by_m[m])
+        cts_v = float(cts_by_m[m])
+        pcs_v = float(pcs_by_m[m])
+        has_act = (pcs_v > 0) or (cts_v > 0) or (net_v != 0) or (pl_v != 0)
+        lbl = f"{MONTH_NAMES[m]}'{yr_str}" if "-" in yr_str else f"{MONTH_NAMES[m]} '{yr_short}"
+        rows.append({
+            "Seq_Idx": seq_i,
+            "Year_Lbl": yr_str,
+            "M_Num": m,
+            "Month_Only": MONTH_NAMES[m],
+            "Month_Lbl": lbl,
+            "Net_Sales": net_v,
+            "PL": pl_v,
+            "Cost": cost_v,
+            "Cts": cts_v,
+            "Pcs": pcs_v,
+            "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
+            "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
+            "Has_Data": has_act,
+        })
+    return pd.DataFrame(rows)
+
+
+def build_trend_all_months_fast(store, idx_f):
+    """Aggregate all active (Year, Month) combinations chronologically for 2-level X-axis line chart."""
+    y_codes = store["codes"]["Year"][idx_f]
+    m_arr = store["m_arr"][idx_f]
+    valid = (m_arr >= 1) & (m_arr <= 12)
+    if not valid.any():
+        return pd.DataFrame()
+
+    sub_idx = idx_f[valid]
+    y_valid = y_codes[valid].astype(np.int32)
+    m_valid = m_arr[valid].astype(np.int32)
+    y_uniques = store["uniques"]["Year"]
+    n_y = len(y_uniques)
+
+    comp = y_valid * 13 + m_valid
+    max_k = n_y * 13
+    net_k = np.bincount(comp, weights=store["net"][sub_idx], minlength=max_k)
+    pl_k = np.bincount(comp, weights=store["pl"][sub_idx], minlength=max_k)
+    cost_k = np.bincount(comp, weights=store["cost"][sub_idx], minlength=max_k)
+    cts_k = np.bincount(comp, weights=store["cts"][sub_idx], minlength=max_k)
+    pcs_k = np.bincount(comp, weights=store["pcs"][sub_idx], minlength=max_k)
+
+    active_keys = np.flatnonzero((pcs_k > 0) | (cts_k > 0) | (net_k != 0) | (pl_k != 0))
+    if len(active_keys) == 0:
+        return pd.DataFrame()
+
+    d_sub = store["date_int"][sub_idx]
+    valid_d = d_sub > -2147483648
+    min_date_map = {}
+    if valid_d.any():
+        tmp_df = pd.DataFrame({"k": comp[valid_d], "d": d_sub[valid_d]})
+        min_date_map = tmp_df.groupby("k")["d"].min().to_dict()
+
+    rows = []
+    for k in active_keys:
+        yi = int(k // 13)
+        mi = int(k % 13)
+        yr_str = str(y_uniques[yi]).strip()
+        if yr_str == "Unknown" or mi < 1 or mi > 12:
+            continue
+        net_v = float(net_k[k])
+        pl_v = float(pl_k[k])
+        cost_v = float(cost_k[k])
+        cts_v = float(cts_k[k])
+        pcs_v = float(pcs_k[k])
+        rows.append({
+            "Year_Lbl": yr_str,
+            "M_Num": mi,
+            "Month_Only": MONTH_NAMES[mi],
+            "Net_Sales": net_v,
+            "PL": pl_v,
+            "Cost": cost_v,
+            "Cts": cts_v,
+            "Pcs": pcs_v,
+            "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
+            "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
+            "Has_Data": True,
+            "_sort_d": min_date_map.get(int(k), 999999999),
+        })
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows).sort_values(["Year_Lbl", "_sort_d", "M_Num"]).reset_index(drop=True)
+
+
+def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f6", height=400, y_range=None):
+    """Excel-style line chart with 2-level Year+Month X-axis, boxed labels, and Green High / Red Low highlights."""
+    m_meta = TREND_METRICS[metric_key]
+    val_col = m_meta["col"]
+
+    y_vals = [
+        float(v) if has_d else np.nan
+        for v, has_d in zip(m_df[val_col], m_df["Has_Data"])
     ]
-    out["PL_Pct"] = np.where(out["Cost"] > 0, (out["PL"] / out["Cost"]) * 100, 0.0)
-    return out.sort_values("Seq_Idx").reset_index(drop=True)
+    valid_indices = [i for i, v in enumerate(y_vals) if not pd.isna(v)]
 
+    max_i = max(valid_indices, key=lambda i: y_vals[i]) if len(valid_indices) >= 2 else None
+    min_i = min(valid_indices, key=lambda i: y_vals[i]) if len(valid_indices) >= 2 else None
+    if max_i == min_i:
+        max_i = min_i = None
 
-def make_yoy_chart(m_df, title_text, bar_color="#3b82f6", line_color="#16a34a", y1_max=None, y2_bounds=None):
-    pl_plot = np.where((m_df["Net_Sales"] == 0) & (m_df["PL"] == 0), np.nan, m_df["PL"])
+    marker_colors = []
+    marker_sizes = []
+    for i in range(len(y_vals)):
+        if i == max_i:
+            marker_colors.append("#22c55e")
+            marker_sizes.append(10)
+        elif i == min_i:
+            marker_colors.append("#ef4444")
+            marker_sizes.append(10)
+        else:
+            marker_colors.append(line_color)
+            marker_sizes.append(7)
+
+    x_multi = [m_df["Year_Lbl"].tolist(), m_df["Month_Only"].tolist()]
+    custom_lbls = [f"{m} {y}" for y, m in zip(m_df["Year_Lbl"], m_df["Month_Only"])]
+
     fig = go.Figure()
-    fig.add_trace(go.Bar(
-        x=m_df["Month_Lbl"],
-        y=m_df["Net_Sales"],
-        name="Net Sales ($)",
-        marker_color=bar_color,
-        hovertemplate="%{x}<br>Net Sales: $%{y:,.2f}<extra></extra>"
-    ))
     fig.add_trace(go.Scatter(
-        x=m_df["Month_Lbl"],
-        y=pl_plot,
-        name="P/L ($)",
-        yaxis="y2",
+        x=x_multi,
+        y=y_vals,
         mode="lines+markers",
-        line=dict(color=line_color, width=3),
-        hovertemplate="%{x}<br>P/L: $%{y:,.2f}<extra></extra>"
+        name=metric_key,
+        customdata=custom_lbls,
+        line=dict(color=line_color, width=2.8),
+        marker=dict(color=marker_colors, size=marker_sizes, line=dict(color="#ffffff", width=1.2)),
+        hovertemplate=f"%{{customdata}}<br>{metric_key}: {m_meta['hover']}<extra></extra>",
+        connectgaps=False,
     ))
-    y1_cfg = dict(title="Net Sales ($)", range=[0, y1_max]) if (y1_max and y1_max > 0) else dict(title="Net Sales ($)")
-    y2_cfg = dict(title="P/L ($)", overlaying="y", side="right")
-    if y2_bounds and y2_bounds[0] < y2_bounds[1]:
-        y2_cfg["range"] = list(y2_bounds)
+
+    annotations = []
+    font_sz = 10 if len(m_df) > 15 else 11
+    for i in valid_indices:
+        v = y_vals[i]
+        lbl_txt = _fmt_trend_label(v, metric_key)
+        if i == max_i:
+            bg, brd, txt_c, y_off = "#16a34a", "#4ade80", "#ffffff", 18
+        elif i == min_i:
+            bg, brd, txt_c, y_off = "#dc2626", "#f87171", "#ffffff", 18
+        else:
+            bg, brd, txt_c, y_off = "rgba(30, 41, 59, 0.92)", "rgba(148, 163, 184, 0.45)", "#f8fafc", 16
+
+        annotations.append(dict(
+            x=i,
+            y=v,
+            xref="x",
+            yref="y",
+            text=f"<b>{lbl_txt}</b>" if i in (max_i, min_i) else lbl_txt,
+            showarrow=False,
+            yshift=y_off,
+            bgcolor=bg,
+            bordercolor=brd,
+            borderwidth=1,
+            borderpad=3,
+            font=dict(size=font_sz, color=txt_c),
+        ))
+
+    if y_range and y_range[0] < y_range[1]:
+        y_cfg = dict(title=m_meta["y_title"], range=list(y_range), showgrid=True, gridcolor="rgba(148, 163, 184, 0.16)")
+    elif valid_indices:
+        v_min = min(y_vals[i] for i in valid_indices)
+        v_max = max(y_vals[i] for i in valid_indices)
+        span = max(v_max - v_min, abs(v_max) * 0.25, 1.0)
+        if metric_key == "Sale $/Cts":
+            lo = max(0.0, v_min - span * 0.35)
+        elif v_min >= 0 and metric_key != "P/L %":
+            lo = 0.0
+        else:
+            lo = v_min - span * 0.22
+        hi = v_max + span * 0.32
+        y_cfg = dict(title=m_meta["y_title"], range=[lo, hi], showgrid=True, gridcolor="rgba(148, 163, 184, 0.16)")
+    else:
+        y_cfg = dict(title=m_meta["y_title"], showgrid=True, gridcolor="rgba(148, 163, 184, 0.16)")
 
     fig.update_layout(
         title=dict(text=title_text, x=0.5, xanchor="center"),
-        height=320,
-        margin=dict(t=60, b=30, l=50, r=50),
-        xaxis=dict(type="category"),
-        yaxis=y1_cfg,
-        yaxis2=y2_cfg,
-        legend=dict(orientation="h", x=0.5, xanchor="center", y=1.15)
+        height=height,
+        margin=dict(t=62, b=52, l=58, r=28),
+        xaxis=dict(
+            type="multicategory",
+            showdividers=True,
+            dividercolor="rgba(148, 163, 184, 0.45)",
+            dividerwidth=1,
+            tickfont=dict(size=11),
+        ),
+        yaxis=y_cfg,
+        annotations=annotations,
+        showlegend=False,
     )
     return fig
-
 
 # --- Header & Load Data ---
 st.markdown(
@@ -860,94 +1008,108 @@ with tab1:
         ])
 
         st.markdown("---")
+        _, t_mid, _ = st.columns([0.5, 3.0, 0.5])
+        with t_mid:
+            trend_metric = st.radio(
+                "Month-wise Trend Metric:",
+                list(TREND_METRICS.keys()),
+                horizontal=True,
+                key="dash_trend_metric",
+            )
+        t_col = TREND_METRICS[trend_metric]["col"]
+
         if enable_yoy and year_1 is not None and year_2 is not None:
             y1_df = get_year_monthly_fast(store, idx_attr, year_1, month_order_key)
             y2_df = get_year_monthly_fast(store, idx_attr, year_2, month_order_key)
 
-            y1_max, y2_bounds = None, None
+            y_sync_range = None
             if sync_yaxis:
-                y1_max = max(y1_df["Net_Sales"].max(), y2_df["Net_Sales"].max()) * 1.15
-                all_pl = pd.concat([y1_df["PL"], y2_df["PL"]])
-                y2_min = min(all_pl.min(), 0) * 1.15
-                y2_max = max(all_pl.max(), 0) * 1.15
-                if y2_min < y2_max:
-                    y2_bounds = (y2_min, y2_max)
+                both_vals = (
+                    y1_df.loc[y1_df["Has_Data"], t_col].dropna().tolist()
+                    + y2_df.loc[y2_df["Has_Data"], t_col].dropna().tolist()
+                )
+                if both_vals:
+                    vmin, vmax = min(both_vals), max(both_vals)
+                    span = max(vmax - vmin, abs(vmax) * 0.25, 1.0)
+                    if trend_metric == "Sale $/Cts":
+                        lo = max(0.0, vmin - span * 0.35)
+                    elif vmin >= 0 and trend_metric != "P/L %":
+                        lo = 0.0
+                    else:
+                        lo = vmin - span * 0.22
+                    hi = vmax + span * 0.32
+                    if lo < hi:
+                        y_sync_range = (lo, hi)
 
-            t1 = f"Year 1: {year_1} — Net Sales: ${y1_df['Net_Sales'].sum():,.2f} | P/L: ${y1_df['PL'].sum():,.2f}"
-            t2 = f"Year 2: {year_2} — Net Sales: ${y2_df['Net_Sales'].sum():,.2f} | P/L: ${y2_df['PL'].sum():,.2f}"
+            y1_avg_ct = (y1_df["Net_Sales"].sum() / y1_df["Cts"].sum()) if y1_df["Cts"].sum() > 0 else 0.0
+            y2_avg_ct = (y2_df["Net_Sales"].sum() / y2_df["Cts"].sum()) if y2_df["Cts"].sum() > 0 else 0.0
+            t1 = f"Year 1: {year_1} ({trend_metric}) — Avg $/Ct: ${y1_avg_ct:,.2f} | Net Sales: ${y1_df['Net_Sales'].sum():,.2f} | P/L: ${y1_df['PL'].sum():,.2f}"
+            t2 = f"Year 2: {year_2} ({trend_metric}) — Avg $/Ct: ${y2_avg_ct:,.2f} | Net Sales: ${y2_df['Net_Sales'].sum():,.2f} | P/L: ${y2_df['PL'].sum():,.2f}"
 
             st.plotly_chart(
-                make_yoy_chart(y1_df, t1, bar_color="#3b82f6", line_color="#16a34a", y1_max=y1_max, y2_bounds=y2_bounds),
+                make_excel_style_line_chart(y1_df, trend_metric, t1, line_color="#3b82f6", height=340, y_range=y_sync_range),
                 use_container_width=True,
                 theme="streamlit"
             )
             st.plotly_chart(
-                make_yoy_chart(y2_df, t2, bar_color="#0ea5e9", line_color="#16a34a", y1_max=y1_max, y2_bounds=y2_bounds),
+                make_excel_style_line_chart(y2_df, trend_metric, t2, line_color="#0ea5e9", height=340, y_range=y_sync_range),
                 use_container_width=True,
                 theme="streamlit"
             )
 
             with st.expander(f"📋 Month-wise Variance Table ({year_1} vs {year_2})", expanded=False):
                 m_cmp = pd.merge(
-                    y1_df[["Seq_Idx", "Month_Only", "Net_Sales", "PL"]],
-                    y2_df[["Seq_Idx", "Month_Only", "Net_Sales", "PL"]],
+                    y1_df[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
+                    y2_df[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
                     on="Seq_Idx",
                     how="outer",
                     suffixes=("_1", "_2")
-                ).sort_values("Seq_Idx").fillna({"Net_Sales_1": 0.0, "PL_1": 0.0, "Net_Sales_2": 0.0, "PL_2": 0.0})
+                ).sort_values("Seq_Idx").fillna({
+                    "Sale_Per_Ct_1": 0.0, "Net_Sales_1": 0.0, "PL_1": 0.0,
+                    "Sale_Per_Ct_2": 0.0, "Net_Sales_2": 0.0, "PL_2": 0.0
+                })
 
                 cmp_tbl = pd.DataFrame({
                     "Month": m_cmp["Month_Only_1"].fillna(m_cmp["Month_Only_2"]),
+                    f"{year_1} $/Ct": m_cmp["Sale_Per_Ct_1"],
+                    f"{year_2} $/Ct": m_cmp["Sale_Per_Ct_2"],
+                    "$/Ct Diff": m_cmp["Sale_Per_Ct_2"] - m_cmp["Sale_Per_Ct_1"],
                     f"{year_1} Sales": m_cmp["Net_Sales_1"],
                     f"{year_2} Sales": m_cmp["Net_Sales_2"],
                     "Sales Diff $": m_cmp["Net_Sales_2"] - m_cmp["Net_Sales_1"],
-                    "Sales Diff %": np.where(m_cmp["Net_Sales_1"] > 0, ((m_cmp["Net_Sales_2"] - m_cmp["Net_Sales_1"]) / m_cmp["Net_Sales_1"]) * 100, 0.0),
                     f"{year_1} P/L": m_cmp["PL_1"],
                     f"{year_2} P/L": m_cmp["PL_2"],
                     "P/L Diff $": m_cmp["PL_2"] - m_cmp["PL_1"],
                 })
                 st.dataframe(
                     cmp_tbl.style.format({
+                        f"{year_1} $/Ct": "${:,.2f}",
+                        f"{year_2} $/Ct": "${:,.2f}",
+                        "$/Ct Diff": "${:+,.2f}",
                         f"{year_1} Sales": "${:,.2f}",
                         f"{year_2} Sales": "${:,.2f}",
                         "Sales Diff $": "${:+,.2f}",
-                        "Sales Diff %": "{:+.2f}%",
                         f"{year_1} P/L": "${:,.2f}",
                         f"{year_2} P/L": "${:,.2f}",
                         "P/L Diff $": "${:+,.2f}",
-                    }).map(style_pl, subset=["Sales Diff $", "Sales Diff %", "P/L Diff $"]),
+                    }).map(style_pl, subset=["$/Ct Diff", "Sales Diff $", "P/L Diff $"]),
                     use_container_width=True,
                     hide_index=True
                 )
         else:
-            m_uniques = store["uniques"]["Month"]
-            m_codes_sub = store["codes"]["Month"][idx_f]
-            m_net = np.bincount(m_codes_sub, weights=store["net"][idx_f], minlength=len(m_uniques))
-            m_pl = np.bincount(m_codes_sub, weights=store["pl"][idx_f], minlength=len(m_uniques))
-
-            m_grp = pd.DataFrame({
-                "Month_Label": m_uniques,
-                "Net_Sales": m_net,
-                "PL": m_pl,
-            })
-            m_grp = m_grp[(m_grp["Month_Label"] != "Unknown") & ((m_grp["Net_Sales"] != 0) | (m_grp["PL"] != 0))].copy()
-            sort_map = store.get("month_sort_order", {})
-            m_grp["_sort"] = m_grp["Month_Label"].map(sort_map).fillna(999999999)
-            m_grp = m_grp.sort_values("_sort")
-
-            if not m_grp.empty:
-                fig_m = go.Figure()
-                fig_m.add_trace(go.Bar(x=m_grp["Month_Label"], y=m_grp["Net_Sales"], name="Net Sales ($)", marker_color="#3b82f6"))
-                fig_m.add_trace(go.Scatter(x=m_grp["Month_Label"], y=m_grp["PL"], name="P/L ($)", yaxis="y2", line=dict(color="#16a34a", width=3)))
-                fig_m.update_layout(
-                    title=dict(text="Monthly Net Sales vs P/L Trend", x=0.5, xanchor="center"),
-                    height=380,
-                    xaxis=dict(type="category"),
-                    yaxis=dict(title="Net Sales ($)"),
-                    yaxis2=dict(title="P/L ($)", overlaying="y", side="right"),
-                    legend=dict(orientation="h", x=0.5, xanchor="center", y=1.12)
+            m_all_df = build_trend_all_months_fast(store, idx_f)
+            if not m_all_df.empty:
+                st.plotly_chart(
+                    make_excel_style_line_chart(
+                        m_all_df,
+                        trend_metric,
+                        TREND_METRICS[trend_metric]["title"],
+                        line_color="#3b82f6",
+                        height=410,
+                    ),
+                    use_container_width=True,
+                    theme="streamlit"
                 )
-                st.plotly_chart(fig_m, use_container_width=True, theme="streamlit")
 
         st.markdown("---")
         _, m_mid, _ = st.columns([1.2, 1.6, 1.2])
