@@ -395,6 +395,7 @@ def load_columnar_store():
         c_yr = c_yr.fillna(pd.to_numeric(ext_yr, errors="coerce"))
     m_arr = m_num.fillna(-1).to_numpy(dtype=np.int16)
     yr_arr = c_yr.fillna(-1).to_numpy(dtype=np.int16)
+    w_arr = ((dt.dt.day - 1) // 7 + 1).fillna(-1).to_numpy(dtype=np.int16)
 
     df["Year"] = normalize_year_series(df)
 
@@ -447,6 +448,7 @@ def load_columnar_store():
         "date_int": date_int,
         "m_arr": m_arr,
         "yr_arr": yr_arr,
+        "w_arr": w_arr,
         "codes": codes,
         "uniques": uniques,
         "code_maps": code_maps,
@@ -633,13 +635,15 @@ def export_excel(summary_df, sheet_name="Summary"):
                     ws.write(last_row, col_idx, val, tot_txt)
     return buf.getvalue()
 
+DRILL_LEVELS = ["Year", "Month", "Week"]
+
 TREND_METRICS = {
-    "Sale $/Cts": {"col": "Sale_Per_Ct", "y_title": "Sale $/Cts ($)", "title": "Month-wise Sale $/Cts", "hover": "$%{y:,.2f}/Ct"},
-    "Net Sales ($)": {"col": "Net_Sales", "y_title": "Net Sales ($)", "title": "Month-wise Net Sales ($)", "hover": "$%{y:,.2f}"},
-    "P/L ($)": {"col": "PL", "y_title": "P/L ($)", "title": "Month-wise P/L ($)", "hover": "$%{y:,.2f}"},
-    "P/L %": {"col": "PL_Pct", "y_title": "P/L %", "title": "Month-wise P/L %", "hover": "%{y:+.2f}%"},
-    "Cts": {"col": "Cts", "y_title": "Total Cts", "title": "Month-wise Cts", "hover": "%{y:,.2f} Cts"},
-    "Pcs": {"col": "Pcs", "y_title": "Stones (Pcs)", "title": "Month-wise Pcs", "hover": "%{y:,.0f} Pcs"},
+    "Sale $/Cts": {"col": "Sale_Per_Ct", "y_title": "Sale $/Cts ($)", "title": "Sale $/Cts", "hover": "$%{y:,.2f}/Ct"},
+    "Net Sales ($)": {"col": "Net_Sales", "y_title": "Net Sales ($)", "title": "Net Sales ($)", "hover": "$%{y:,.2f}"},
+    "P/L ($)": {"col": "PL", "y_title": "P/L ($)", "title": "P/L ($)", "hover": "$%{y:,.2f}"},
+    "P/L %": {"col": "PL_Pct", "y_title": "P/L %", "title": "P/L %", "hover": "%{y:+.2f}%"},
+    "Cts": {"col": "Cts", "y_title": "Total Cts", "title": "Cts", "hover": "%{y:,.2f} Cts"},
+    "Pcs": {"col": "Pcs", "y_title": "Stones (Pcs)", "title": "Pcs", "hover": "%{y:,.0f} Pcs"},
 }
 
 
@@ -663,119 +667,216 @@ def _fmt_trend_label(val, metric_key):
     return f"{val / 1_000:.1f}K" if abs(val) >= 10_000 else f"{val:,.0f}"
 
 
-def get_year_monthly_fast(store, idx_attr, year_val, month_order_key):
-    """Aggregate monthly Net Sales, P/L, Cts, Pcs & Sale $/Cts into 12 unique months via np.bincount."""
-    yr_code = store["code_maps"]["Year"].get(str(year_val), -1)
-    y_codes = store["codes"]["Year"][idx_attr]
-    m_sub = store["m_arr"][idx_attr]
-
-    valid = (y_codes == yr_code) & (m_sub >= 1) & (m_sub <= 12)
-    sub_idx = idx_attr[valid]
-    m_valid = m_sub[valid]
-
-    net_by_m = np.bincount(m_valid, weights=store["net"][sub_idx], minlength=13)
-    pl_by_m = np.bincount(m_valid, weights=store["pl"][sub_idx], minlength=13)
-    cost_by_m = np.bincount(m_valid, weights=store["cost"][sub_idx], minlength=13)
-    cts_by_m = np.bincount(m_valid, weights=store["cts"][sub_idx], minlength=13)
-    pcs_by_m = np.bincount(m_valid, weights=store["pcs"][sub_idx], minlength=13)
-
-    order = MONTH_ORDERS[month_order_key]
-    yr_str = str(year_val).strip()
-    yr_short = yr_str[-2:] if len(yr_str) >= 2 else yr_str
-
-    rows = []
-    for seq_i, m in enumerate(order):
-        net_v = float(net_by_m[m])
-        pl_v = float(pl_by_m[m])
-        cost_v = float(cost_by_m[m])
-        cts_v = float(cts_by_m[m])
-        pcs_v = float(pcs_by_m[m])
-        has_act = (pcs_v > 0) or (cts_v > 0) or (net_v != 0) or (pl_v != 0)
-        lbl = f"{MONTH_NAMES[m]}'{yr_str}" if "-" in yr_str else f"{MONTH_NAMES[m]} '{yr_short}"
-        rows.append({
-            "Seq_Idx": seq_i,
-            "Year_Lbl": yr_str,
-            "M_Num": m,
-            "Month_Only": MONTH_NAMES[m],
-            "Month_Lbl": lbl,
-            "Net_Sales": net_v,
-            "PL": pl_v,
-            "Cost": cost_v,
-            "Cts": cts_v,
-            "Pcs": pcs_v,
-            "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
-            "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
-            "Has_Data": has_act,
-        })
-    return pd.DataFrame(rows)
-
-
-def build_trend_all_months_fast(store, idx_f):
-    """Aggregate all active (Year, Month) combinations chronologically for 2-level X-axis line chart."""
-    y_codes = store["codes"]["Year"][idx_f]
-    m_arr = store["m_arr"][idx_f]
-    valid = (m_arr >= 1) & (m_arr <= 12)
-    if not valid.any():
-        return pd.DataFrame()
-
-    sub_idx = idx_f[valid]
-    y_valid = y_codes[valid].astype(np.int32)
-    m_valid = m_arr[valid].astype(np.int32)
+def build_trend_df_fast(store, idx_f, drill_level="Month"):
+    """Fast vectorized aggregation for Year, Month, or Week drill levels."""
+    y_codes = store["codes"]["Year"][idx_f].astype(np.int32)
     y_uniques = store["uniques"]["Year"]
     n_y = len(y_uniques)
 
-    comp = y_valid * 13 + m_valid
-    max_k = n_y * 13
+    if drill_level == "Year":
+        net_k = np.bincount(y_codes, weights=store["net"][idx_f], minlength=n_y)
+        pl_k = np.bincount(y_codes, weights=store["pl"][idx_f], minlength=n_y)
+        cost_k = np.bincount(y_codes, weights=store["cost"][idx_f], minlength=n_y)
+        cts_k = np.bincount(y_codes, weights=store["cts"][idx_f], minlength=n_y)
+        pcs_k = np.bincount(y_codes, weights=store["pcs"][idx_f], minlength=n_y)
+        rows = []
+        for yi in range(n_y):
+            yr_str = str(y_uniques[yi]).strip()
+            if yr_str == "Unknown":
+                continue
+            net_v, pl_v, cost_v, cts_v, pcs_v = float(net_k[yi]), float(pl_k[yi]), float(cost_k[yi]), float(cts_k[yi]), float(pcs_k[yi])
+            if not ((pcs_v > 0) or (cts_v > 0) or (net_v != 0) or (pl_v != 0)):
+                continue
+            rows.append({
+                "X_Bottom": "",
+                "X_Top": yr_str,
+                "Hover_Lbl": yr_str,
+                "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
+                "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
+                "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
+                "Has_Data": True,
+                "_sort_k": yr_str,
+            })
+        return pd.DataFrame(rows).sort_values("_sort_k").reset_index(drop=True) if rows else pd.DataFrame()
+
+    m_arr = store["m_arr"][idx_f]
+    if drill_level == "Month":
+        valid = (m_arr >= 1) & (m_arr <= 12)
+        if not valid.any():
+            return pd.DataFrame()
+        sub_idx = idx_f[valid]
+        y_v = y_codes[valid]
+        m_v = m_arr[valid].astype(np.int32)
+        comp = y_v * 13 + m_v
+        max_k = n_y * 13
+        net_k = np.bincount(comp, weights=store["net"][sub_idx], minlength=max_k)
+        pl_k = np.bincount(comp, weights=store["pl"][sub_idx], minlength=max_k)
+        cost_k = np.bincount(comp, weights=store["cost"][sub_idx], minlength=max_k)
+        cts_k = np.bincount(comp, weights=store["cts"][sub_idx], minlength=max_k)
+        pcs_k = np.bincount(comp, weights=store["pcs"][sub_idx], minlength=max_k)
+        active = np.flatnonzero((pcs_k > 0) | (cts_k > 0) | (net_k != 0) | (pl_k != 0))
+        d_sub = store["date_int"][sub_idx]
+        vd = d_sub > -2147483648
+        min_d_map = pd.DataFrame({"k": comp[vd], "d": d_sub[vd]}).groupby("k")["d"].min().to_dict() if vd.any() else {}
+        rows = []
+        for k in active:
+            yi, mi = int(k // 13), int(k % 13)
+            yr_str = str(y_uniques[yi]).strip()
+            if yr_str == "Unknown" or mi < 1 or mi > 12:
+                continue
+            net_v, pl_v, cost_v, cts_v, pcs_v = float(net_k[k]), float(pl_k[k]), float(cost_k[k]), float(cts_k[k]), float(pcs_k[k])
+            rows.append({
+                "X_Bottom": yr_str,
+                "X_Top": MONTH_NAMES[mi],
+                "Hover_Lbl": f"{MONTH_NAMES[mi]} {yr_str}",
+                "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
+                "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
+                "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
+                "Has_Data": True,
+                "_yr": yr_str,
+                "_sort_d": min_d_map.get(int(k), 999999999),
+                "_sub": mi,
+            })
+        return pd.DataFrame(rows).sort_values(["_yr", "_sort_d", "_sub"]).reset_index(drop=True) if rows else pd.DataFrame()
+
+    w_arr = store["w_arr"][idx_f]
+    valid = (m_arr >= 1) & (m_arr <= 12) & (w_arr >= 1) & (w_arr <= 5)
+    if not valid.any():
+        return pd.DataFrame()
+    sub_idx = idx_f[valid]
+    y_v = y_codes[valid]
+    m_v = m_arr[valid].astype(np.int32)
+    w_v = w_arr[valid].astype(np.int32)
+    comp = (y_v * 13 + m_v) * 6 + w_v
+    max_k = n_y * 13 * 6
     net_k = np.bincount(comp, weights=store["net"][sub_idx], minlength=max_k)
     pl_k = np.bincount(comp, weights=store["pl"][sub_idx], minlength=max_k)
     cost_k = np.bincount(comp, weights=store["cost"][sub_idx], minlength=max_k)
     cts_k = np.bincount(comp, weights=store["cts"][sub_idx], minlength=max_k)
     pcs_k = np.bincount(comp, weights=store["pcs"][sub_idx], minlength=max_k)
-
-    active_keys = np.flatnonzero((pcs_k > 0) | (cts_k > 0) | (net_k != 0) | (pl_k != 0))
-    if len(active_keys) == 0:
-        return pd.DataFrame()
-
+    active = np.flatnonzero((pcs_k > 0) | (cts_k > 0) | (net_k != 0) | (pl_k != 0))
     d_sub = store["date_int"][sub_idx]
-    valid_d = d_sub > -2147483648
-    min_date_map = {}
-    if valid_d.any():
-        tmp_df = pd.DataFrame({"k": comp[valid_d], "d": d_sub[valid_d]})
-        min_date_map = tmp_df.groupby("k")["d"].min().to_dict()
-
+    vd = d_sub > -2147483648
+    min_d_map = pd.DataFrame({"k": comp[vd], "d": d_sub[vd]}).groupby("k")["d"].min().to_dict() if vd.any() else {}
     rows = []
-    for k in active_keys:
-        yi = int(k // 13)
-        mi = int(k % 13)
+    for k in active:
+        ym_k, wi = int(k // 6), int(k % 6)
+        yi, mi = int(ym_k // 13), int(ym_k % 13)
         yr_str = str(y_uniques[yi]).strip()
-        if yr_str == "Unknown" or mi < 1 or mi > 12:
+        if yr_str == "Unknown" or mi < 1 or mi > 12 or wi < 1 or wi > 5:
             continue
-        net_v = float(net_k[k])
-        pl_v = float(pl_k[k])
-        cost_v = float(cost_k[k])
-        cts_v = float(cts_k[k])
-        pcs_v = float(pcs_k[k])
+        net_v, pl_v, cost_v, cts_v, pcs_v = float(net_k[k]), float(pl_k[k]), float(cost_k[k]), float(cts_k[k]), float(pcs_k[k])
+        m_grp_lbl = f"{MONTH_NAMES[mi]}'{yr_str}"
         rows.append({
-            "Year_Lbl": yr_str,
-            "M_Num": mi,
-            "Month_Only": MONTH_NAMES[mi],
-            "Net_Sales": net_v,
-            "PL": pl_v,
-            "Cost": cost_v,
-            "Cts": cts_v,
-            "Pcs": pcs_v,
+            "X_Bottom": m_grp_lbl,
+            "X_Top": f"W{wi}",
+            "Hover_Lbl": f"{m_grp_lbl} - Week {wi}",
+            "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
             "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
             "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
             "Has_Data": True,
-            "_sort_d": min_date_map.get(int(k), 999999999),
+            "_yr": yr_str,
+            "_sort_d": min_d_map.get(int(k), 999999999),
+            "_sub": wi,
         })
-    if not rows:
-        return pd.DataFrame()
-    return pd.DataFrame(rows).sort_values(["Year_Lbl", "_sort_d", "M_Num"]).reset_index(drop=True)
+    return pd.DataFrame(rows).sort_values(["_yr", "_sort_d", "_sub"]).reset_index(drop=True) if rows else pd.DataFrame()
+
+
+def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_level="Month"):
+    """Year Comparison aggregation supporting Year, Month, and Week drill levels."""
+    yr_code = store["code_maps"]["Year"].get(str(year_val), -1)
+    y_codes = store["codes"]["Year"][idx_attr]
+    yr_mask = (y_codes == yr_code)
+    yr_str = str(year_val).strip()
+
+    if drill_level == "Year":
+        sub_idx = idx_attr[yr_mask]
+        net_v = float(store["net"][sub_idx].sum()) if len(sub_idx) else 0.0
+        pl_v = float(store["pl"][sub_idx].sum()) if len(sub_idx) else 0.0
+        cost_v = float(store["cost"][sub_idx].sum()) if len(sub_idx) else 0.0
+        cts_v = float(store["cts"][sub_idx].sum()) if len(sub_idx) else 0.0
+        pcs_v = float(store["pcs"][sub_idx].sum()) if len(sub_idx) else 0.0
+        has_act = (pcs_v > 0) or (cts_v > 0) or (net_v != 0) or (pl_v != 0)
+        return pd.DataFrame([{
+            "Seq_Idx": 0, "X_Bottom": "", "X_Top": yr_str, "Hover_Lbl": yr_str,
+            "Month_Only": yr_str, "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v,
+            "Cts": cts_v, "Pcs": pcs_v,
+            "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
+            "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
+            "Has_Data": has_act,
+        }])
+
+    m_sub = store["m_arr"][idx_attr]
+    order = MONTH_ORDERS[month_order_key]
+
+    if drill_level == "Month":
+        valid = yr_mask & (m_sub >= 1) & (m_sub <= 12)
+        sub_idx = idx_attr[valid]
+        m_valid = m_sub[valid]
+        net_m = np.bincount(m_valid, weights=store["net"][sub_idx], minlength=13)
+        pl_m = np.bincount(m_valid, weights=store["pl"][sub_idx], minlength=13)
+        cost_m = np.bincount(m_valid, weights=store["cost"][sub_idx], minlength=13)
+        cts_m = np.bincount(m_valid, weights=store["cts"][sub_idx], minlength=13)
+        pcs_m = np.bincount(m_valid, weights=store["pcs"][sub_idx], minlength=13)
+        rows = []
+        for seq_i, m in enumerate(order):
+            net_v, pl_v, cost_v, cts_v, pcs_v = float(net_m[m]), float(pl_m[m]), float(cost_m[m]), float(cts_m[m]), float(pcs_m[m])
+            has_act = (pcs_v > 0) or (cts_v > 0) or (net_v != 0) or (pl_v != 0)
+            rows.append({
+                "Seq_Idx": seq_i, "X_Bottom": yr_str, "X_Top": MONTH_NAMES[m],
+                "Hover_Lbl": f"{MONTH_NAMES[m]} {yr_str}", "Month_Only": MONTH_NAMES[m],
+                "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
+                "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
+                "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
+                "Has_Data": has_act,
+            })
+        return pd.DataFrame(rows)
+
+    w_sub = store["w_arr"][idx_attr]
+    valid = yr_mask & (m_sub >= 1) & (m_sub <= 12) & (w_sub >= 1) & (w_sub <= 5)
+    sub_idx = idx_attr[valid]
+    comp = m_sub[valid].astype(np.int32) * 6 + w_sub[valid].astype(np.int32)
+    net_k = np.bincount(comp, weights=store["net"][sub_idx], minlength=13 * 6)
+    pl_k = np.bincount(comp, weights=store["pl"][sub_idx], minlength=13 * 6)
+    cost_k = np.bincount(comp, weights=store["cost"][sub_idx], minlength=13 * 6)
+    cts_k = np.bincount(comp, weights=store["cts"][sub_idx], minlength=13 * 6)
+    pcs_k = np.bincount(comp, weights=store["pcs"][sub_idx], minlength=13 * 6)
+
+    rows = []
+    seq_i = 0
+    for m in order:
+        m_has_any = any(
+            (pcs_k[m * 6 + w] > 0) or (cts_k[m * 6 + w] > 0) or (net_k[m * 6 + w] != 0) or (pl_k[m * 6 + w] != 0)
+            for w in range(1, 6)
+        )
+        if not m_has_any:
+            rows.append({
+                "Seq_Idx": seq_i, "X_Bottom": MONTH_NAMES[m], "X_Top": "W1",
+                "Hover_Lbl": f"{MONTH_NAMES[m]} {yr_str} - Week 1", "Month_Only": f"{MONTH_NAMES[m]} W1",
+                "Net_Sales": 0.0, "PL": 0.0, "Cost": 0.0, "Cts": 0.0, "Pcs": 0.0,
+                "Sale_Per_Ct": 0.0, "PL_Pct": 0.0, "Has_Data": False,
+            })
+            seq_i += 1
+            continue
+        for w in range(1, 6):
+            k = m * 6 + w
+            net_v, pl_v, cost_v, cts_v, pcs_v = float(net_k[k]), float(pl_k[k]), float(cost_k[k]), float(cts_k[k]), float(pcs_k[k])
+            has_act = (pcs_v > 0) or (cts_v > 0) or (net_v != 0) or (pl_v != 0)
+            if has_act:
+                rows.append({
+                    "Seq_Idx": seq_i, "X_Bottom": MONTH_NAMES[m], "X_Top": f"W{w}",
+                    "Hover_Lbl": f"{MONTH_NAMES[m]} {yr_str} - Week {w}", "Month_Only": f"{MONTH_NAMES[m]} W{w}",
+                    "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
+                    "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
+                    "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
+                    "Has_Data": True,
+                })
+                seq_i += 1
+    return pd.DataFrame(rows)
 
 
 def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f6", height=400, y_range=None):
-    """Excel-style line chart with 2-level Year+Month X-axis, boxed labels, and Green High / Red Low highlights."""
+    """Excel-style line chart supporting Year / Month / Week drill levels with Green High & Red Low highlights."""
     m_meta = TREND_METRICS[metric_key]
     val_col = m_meta["col"]
 
@@ -790,8 +891,11 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
     if max_i == min_i:
         max_i = min_i = None
 
-    marker_colors = []
-    marker_sizes = []
+    use_multi = bool((m_df["X_Bottom"].astype(str).str.len() > 0).any())
+    x_data = [m_df["X_Bottom"].tolist(), m_df["X_Top"].tolist()] if use_multi else m_df["X_Top"].tolist()
+
+    marker_colors, marker_sizes = [], []
+    base_sz = 5 if len(m_df) > 28 else 7
     for i in range(len(y_vals)):
         if i == max_i:
             marker_colors.append("#22c55e")
@@ -801,27 +905,27 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
             marker_sizes.append(10)
         else:
             marker_colors.append(line_color)
-            marker_sizes.append(7)
-
-    x_multi = [m_df["Year_Lbl"].tolist(), m_df["Month_Only"].tolist()]
-    custom_lbls = [f"{m} {y}" for y, m in zip(m_df["Year_Lbl"], m_df["Month_Only"])]
+            marker_sizes.append(base_sz)
 
     fig = go.Figure()
     fig.add_trace(go.Scatter(
-        x=x_multi,
+        x=x_data,
         y=y_vals,
         mode="lines+markers",
         name=metric_key,
-        customdata=custom_lbls,
-        line=dict(color=line_color, width=2.8),
-        marker=dict(color=marker_colors, size=marker_sizes, line=dict(color="#ffffff", width=1.2)),
+        customdata=m_df["Hover_Lbl"].tolist(),
+        line=dict(color=line_color, width=2.6 if len(m_df) <= 28 else 2.0),
+        marker=dict(color=marker_colors, size=marker_sizes, line=dict(color="#ffffff", width=1.1)),
         hovertemplate=f"%{{customdata}}<br>{metric_key}: {m_meta['hover']}<extra></extra>",
         connectgaps=False,
     ))
 
     annotations = []
+    show_all_labels = len(valid_indices) <= 28
     font_sz = 10 if len(m_df) > 15 else 11
     for i in valid_indices:
+        if not show_all_labels and i not in (max_i, min_i):
+            continue
         v = y_vals[i]
         lbl_txt = _fmt_trend_label(v, metric_key)
         if i == max_i:
@@ -863,22 +967,47 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
     else:
         y_cfg = dict(title=m_meta["y_title"], showgrid=True, gridcolor="rgba(148, 163, 184, 0.16)")
 
+    x_cfg = dict(
+        type="multicategory" if use_multi else "category",
+        tickfont=dict(size=10 if len(m_df) > 24 else 11),
+    )
+    if use_multi:
+        x_cfg.update(showdividers=True, dividercolor="rgba(148, 163, 184, 0.45)", dividerwidth=1)
+
     fig.update_layout(
         title=dict(text=title_text, x=0.5, xanchor="center"),
         height=height,
         margin=dict(t=62, b=52, l=58, r=28),
-        xaxis=dict(
-            type="multicategory",
-            showdividers=True,
-            dividercolor="rgba(148, 163, 184, 0.45)",
-            dividerwidth=1,
-            tickfont=dict(size=11),
-        ),
+        xaxis=x_cfg,
         yaxis=y_cfg,
         annotations=annotations,
         showlegend=False,
     )
     return fig
+
+
+def render_drill_bar(key_prefix="trend"):
+    """Excel PivotChart style bottom-left breadcrumb + bottom-right [+] [-] drill buttons."""
+    idx = st.session_state.get("trend_drill_idx", 1)
+    pills = []
+    for i, lvl in enumerate(DRILL_LEVELS):
+        if i == idx:
+            pills.append(f'<span style="background:#2563eb;color:#ffffff;padding:3px 10px;border-radius:6px;font-weight:700;font-size:0.78rem;">{lvl}</span>')
+        else:
+            pills.append(f'<span style="color:var(--text-color);opacity:0.55;padding:3px 8px;font-size:0.78rem;font-weight:600;">{lvl}</span>')
+    crumb_html = '<div style="display:flex;align-items:center;gap:4px;padding-top:4px;">' + '<span style="opacity:0.4;">▸</span>'.join(pills) + '</div>'
+
+    c_left, _, c_plus, c_minus = st.columns([3.5, 5.1, 0.7, 0.7])
+    with c_left:
+        st.markdown(crumb_html, unsafe_allow_html=True)
+    with c_plus:
+        if st.button("➕", key=f"{key_prefix}_drill_in", help="Drill Down (Year → Month → Week)", disabled=(idx >= 2), use_container_width=True):
+            st.session_state["trend_drill_idx"] = min(2, idx + 1)
+            st.rerun()
+    with c_minus:
+        if st.button("➖", key=f"{key_prefix}_drill_out", help="Drill Up (Week → Month → Year)", disabled=(idx <= 0), use_container_width=True):
+            st.session_state["trend_drill_idx"] = max(0, idx - 1)
+            st.rerun()
 
 # --- Header & Load Data ---
 st.markdown(
@@ -1008,10 +1137,14 @@ with tab1:
         ])
 
         st.markdown("---")
+        if "trend_drill_idx" not in st.session_state:
+            st.session_state["trend_drill_idx"] = 1
+        drill_level = DRILL_LEVELS[st.session_state["trend_drill_idx"]]
+
         _, t_mid, _ = st.columns([0.5, 3.0, 0.5])
         with t_mid:
             trend_metric = st.radio(
-                "Month-wise Trend Metric:",
+                "Trend Metric:",
                 list(TREND_METRICS.keys()),
                 horizontal=True,
                 key="dash_trend_metric",
@@ -1019,8 +1152,8 @@ with tab1:
         t_col = TREND_METRICS[trend_metric]["col"]
 
         if enable_yoy and year_1 is not None and year_2 is not None:
-            y1_df = get_year_monthly_fast(store, idx_attr, year_1, month_order_key)
-            y2_df = get_year_monthly_fast(store, idx_attr, year_2, month_order_key)
+            y1_df = get_year_monthly_fast(store, idx_attr, year_1, month_order_key, drill_level)
+            y2_df = get_year_monthly_fast(store, idx_attr, year_2, month_order_key, drill_level)
 
             y_sync_range = None
             if sync_yaxis:
@@ -1043,8 +1176,8 @@ with tab1:
 
             y1_avg_ct = (y1_df["Net_Sales"].sum() / y1_df["Cts"].sum()) if y1_df["Cts"].sum() > 0 else 0.0
             y2_avg_ct = (y2_df["Net_Sales"].sum() / y2_df["Cts"].sum()) if y2_df["Cts"].sum() > 0 else 0.0
-            t1 = f"Year 1: {year_1} ({trend_metric}) — Avg $/Ct: ${y1_avg_ct:,.2f} | Net Sales: ${y1_df['Net_Sales'].sum():,.2f} | P/L: ${y1_df['PL'].sum():,.2f}"
-            t2 = f"Year 2: {year_2} ({trend_metric}) — Avg $/Ct: ${y2_avg_ct:,.2f} | Net Sales: ${y2_df['Net_Sales'].sum():,.2f} | P/L: ${y2_df['PL'].sum():,.2f}"
+            t1 = f"Year 1: {year_1} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y1_avg_ct:,.2f} | Net Sales: ${y1_df['Net_Sales'].sum():,.2f}"
+            t2 = f"Year 2: {year_2} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y2_avg_ct:,.2f} | Net Sales: ${y2_df['Net_Sales'].sum():,.2f}"
 
             st.plotly_chart(
                 make_excel_style_line_chart(y1_df, trend_metric, t1, line_color="#3b82f6", height=340, y_range=y_sync_range),
@@ -1056,11 +1189,14 @@ with tab1:
                 use_container_width=True,
                 theme="streamlit"
             )
+            render_drill_bar("yoy")
 
             with st.expander(f"📋 Month-wise Variance Table ({year_1} vs {year_2})", expanded=False):
+                y1_m = get_year_monthly_fast(store, idx_attr, year_1, month_order_key, "Month")
+                y2_m = get_year_monthly_fast(store, idx_attr, year_2, month_order_key, "Month")
                 m_cmp = pd.merge(
-                    y1_df[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
-                    y2_df[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
+                    y1_m[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
+                    y2_m[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
                     on="Seq_Idx",
                     how="outer",
                     suffixes=("_1", "_2")
@@ -1097,19 +1233,20 @@ with tab1:
                     hide_index=True
                 )
         else:
-            m_all_df = build_trend_all_months_fast(store, idx_f)
+            m_all_df = build_trend_df_fast(store, idx_f, drill_level)
             if not m_all_df.empty:
                 st.plotly_chart(
                     make_excel_style_line_chart(
                         m_all_df,
                         trend_metric,
-                        TREND_METRICS[trend_metric]["title"],
+                        f"{drill_level}-wise {TREND_METRICS[trend_metric]['title']}",
                         line_color="#3b82f6",
                         height=410,
                     ),
                     use_container_width=True,
                     theme="streamlit"
                 )
+                render_drill_bar("main")
 
         st.markdown("---")
         _, m_mid, _ = st.columns([1.2, 1.6, 1.2])
