@@ -564,61 +564,42 @@ def render_protected_table(df, fmt_dict, pl_cols=None, max_height=420):
 
 
 def inject_public_security_shield():
-    """Apply anti-copy CSS, print-blocker, subtle watermark, and focus-loss screenshot shield on public view."""
-    wm_stamp = f"CONFIDENTIAL • INTERNAL VIEW • {pd.Timestamp.now().strftime('%d-%b-%Y')}"
-    wm_svg = (
-        "<svg xmlns='http://www.w3.org/2000/svg' width='380' height='220'>"
-        "<text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' "
-        "transform='rotate(-24 190 110)' fill='rgba(148,163,184,0.11)' "
-        "font-family='sans-serif' font-size='13' font-weight='700' letter-spacing='1.5'>"
-        f"{html.escape(wm_stamp)}</text></svg>"
-    )
-    wm_b64 = base64.b64encode(wm_svg.encode("utf-8")).decode("utf-8")
-
-    st.markdown(f"""
+    """Apply anti-copy CSS, print-blocker, and focus-loss screenshot shield on public view."""
+    st.markdown("""
     <style>
-        html, body, .stApp, .stApp * {{
+        html, body, .stApp, .stApp * {
             -webkit-user-select: none !important;
             -moz-user-select: none !important;
             -ms-user-select: none !important;
             user-select: none !important;
             -webkit-touch-callout: none !important;
             -webkit-user-drag: none !important;
-        }}
-        .stApp input, .stApp textarea {{
+        }
+        .stApp input, .stApp textarea {
             -webkit-user-select: text !important;
             user-select: text !important;
-        }}
-        .stApp::after {{
-            content: "";
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            z-index: 9990;
-            background-image: url("data:image/svg+xml;base64,{wm_b64}");
-            background-repeat: repeat;
-        }}
-        @media print {{
-            html, body, .stApp, * {{
+        }
+        @media print {
+            html, body, .stApp, * {
                 display: none !important;
                 visibility: hidden !important;
-            }}
-        }}
-        .prot-tbl-wrap {{
+            }
+        }
+        .prot-tbl-wrap {
             width: 100%;
             overflow: auto;
             border: 1px solid rgba(128, 128, 128, 0.28);
             border-radius: 10px;
             background-color: var(--secondary-background-color);
             margin-bottom: 0.75rem;
-        }}
-        .prot-tbl {{
+        }
+        .prot-tbl {
             width: 100%;
             border-collapse: collapse;
             font-size: 0.87rem;
             color: var(--text-color);
-        }}
-        .prot-tbl thead th {{
+        }
+        .prot-tbl thead th {
             position: sticky;
             top: 0;
             z-index: 2;
@@ -627,25 +608,25 @@ def inject_public_security_shield():
             padding: 9px 12px;
             font-weight: 700;
             white-space: nowrap;
-        }}
-        .prot-tbl tbody td {{
+        }
+        .prot-tbl tbody td {
             padding: 7px 12px;
             border-bottom: 1px solid rgba(128, 128, 128, 0.16);
             white-space: nowrap;
-        }}
-        .prot-tbl tbody tr:hover {{
+        }
+        .prot-tbl tbody tr:hover {
             background-color: rgba(148, 163, 184, 0.08);
-        }}
-        .prot-tbl tbody tr.prot-total td {{
+        }
+        .prot-tbl tbody tr.prot-total td {
             background-color: rgba(148, 163, 184, 0.22) !important;
             font-weight: 700 !important;
             border-top: 2px solid rgba(148, 163, 184, 0.45);
-        }}
-        .prot-left {{ text-align: left !important; }}
-        .prot-right {{ text-align: right !important; }}
-        .prot-pos {{ color: #16a34a !important; font-weight: 600; }}
-        .prot-neg {{ color: #dc2626 !important; font-weight: 600; }}
-        iframe[height="0"] {{ display: none !important; }}
+        }
+        .prot-left { text-align: left !important; }
+        .prot-right { text-align: right !important; }
+        .prot-pos { color: #16a34a !important; font-weight: 600; }
+        .prot-neg { color: #dc2626 !important; font-weight: 600; }
+        iframe[height="0"] { display: none !important; }
     </style>
     """, unsafe_allow_html=True)
 
