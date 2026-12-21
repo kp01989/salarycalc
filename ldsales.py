@@ -1130,6 +1130,13 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
             marker_colors.append(line_color)
             marker_sizes.append(base_sz)
 
+    _hex = line_color.lstrip("#")
+    fill_rgba = (
+        f"rgba({int(_hex[0:2], 16)}, {int(_hex[2:4], 16)}, {int(_hex[4:6], 16)}, 0.22)"
+        if len(_hex) == 6
+        else "rgba(59, 130, 246, 0.22)"
+    )
+
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=x_pos,
@@ -1137,6 +1144,8 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
         mode="lines+markers",
         name=metric_key,
         customdata=m_df["Hover_Lbl"].tolist(),
+        fill="tozeroy",
+        fillcolor=fill_rgba,
         line=dict(color=line_color, width=2.6 if n_pts <= 28 else 2.0),
         marker=dict(color=marker_colors, size=marker_sizes, line=dict(color="#ffffff", width=1.1)),
         hovertemplate=f"%{{customdata}}<br>{metric_key}: {m_meta['hover']}<extra></extra>",
