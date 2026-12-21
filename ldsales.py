@@ -161,6 +161,21 @@ st.markdown("""
         font-weight: 700;
         white-space: nowrap;
     }
+    .slicer-lbl {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--text-color);
+        opacity: 0.88;
+        margin-bottom: 4px;
+        letter-spacing: 0.01em;
+    }
+    div[data-testid="stPills"] button {
+        padding: 2px 9px !important;
+        min-height: 28px !important;
+        font-size: 0.78rem !important;
+        font-weight: 600 !important;
+        border-radius: 7px !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -186,12 +201,12 @@ KEEP_COLS = [
 
 READ_COLS = [
     "Year", "Month", "Inv Date", "Age (In Days)", "Customer Name", "Customer Country",
-    "Sales Person", "Shape Type", "Cts", "Pcs", "Color", "Clarity", "Size Group",
+    "Sales Person", "Shape", "Shape Type", "Cts", "Pcs", "Color", "Clarity", "Size Group",
     "Size", "Cost Amount$", "Final Net Amount$", "P/L Amount$", "Sales Type", "Source", "Handler"
 ]
 
 CAT_DIMS = [
-    "Year", "Handler", "Month", "Size Group", "Size", "Shape Type", "Color", "Clarity",
+    "Year", "Handler", "Month", "Size Group", "Size", "Shape", "Shape Type", "Color", "Clarity",
     "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source", "Age Bucket"
 ]
 
@@ -424,11 +439,26 @@ def load_columnar_store():
     del df
     gc.collect()
 
+    pos_cts = cts[cts > 0]
+    min_cts = round(float(pos_cts.min()), 2) if len(pos_cts) > 0 else 0.0
+    max_cts = round(float(cts.max()), 2) if len(cts) > 0 else 0.0
+
+    def _shape_sort_key(val):
+        u = str(val).strip().upper()
+        if u in ("ROUND", "RBC", "BR", "RD"):
+            return (0, u)
+        if u == "UNKNOWN":
+            return (2, u)
+        return (1, u)
+
     opts = {
         "min_d": min_d,
         "max_d": max_d,
+        "min_cts": min_cts,
+        "max_cts": max_cts,
         "Year": sorted(uniques["Year"]),
         "Handler": sorted(uniques["Handler"]),
+        "Shape": sorted(uniques["Shape"], key=_shape_sort_key),
         "Shape Type": sorted(uniques["Shape Type"]),
         "Size": sorted(uniques["Size"], key=_size_key),
         "Color": sorted(uniques["Color"], key=lambda x: (COLOR_RANK.get(str(x), 999), str(x))),
@@ -1354,7 +1384,7 @@ if has_data:
 
     st.sidebar.markdown("---")
 
-    # 2. Filters (Pure NumPy int16 boolean masks -> < 5 ms even at 10 Lakh+ rows)
+    # 2. Sidebar Filters (Pure NumPy int16 boolean masks -> < 5 ms even at 10 Lakh+ rows)
     st.sidebar.header("Filters")
     date_range = []
     if opts["min_d"] is not None and opts["max_d"] is not None:
@@ -1362,18 +1392,77 @@ if has_data:
 
     sel_year = st.sidebar.multiselect("Year", opts["Year"], key="sb_year")
     sel_handler = st.sidebar.multiselect("Handler", opts["Handler"], key="sb_handler")
-    sel_shape = st.sidebar.multiselect("Shape Type", opts["Shape Type"], key="sb_shape")
-    sel_size = st.sidebar.multiselect("Size", opts["Size"], key="sb_size")
-    sel_color = st.sidebar.multiselect("Color", opts["Color"], key="sb_color")
-    sel_clarity = st.sidebar.multiselect("Clarity", opts["Clarity"], key="sb_clarity")
+    sel_shape_type = st.sidebar.multiselect("Shape Type", opts["Shape Type"], key="sb_shape_type")
     sel_country = st.sidebar.multiselect("Customer Country", opts["Customer Country"], key="sb_country")
     sel_sp = st.sidebar.multiselect("Sales Person", opts["Sales Person"], key="sb_sp")
+
+    # 3. Top Slicers: Shape, Size (Min-Max only), Color, Clarity
+    def _reset_top_slicers():
+        st.session_state["sl_shape"] = []
+        st.session_state["sl_color"] = []
+        st.session_state["sl_clarity"] = []
+        st.session_state["sl_size_min"] = None
+        st.session_state["sl_size_max"] = None
+
+    def _render_pill_slicer(label, options, key):
+        st.markdown(f'<div class="slicer-lbl">{label}</div>', unsafe_allow_html=True)
+        if hasattr(st, "pills"):
+            val = st.pills(label, options, selection_mode="multi", key=key, label_visibility="collapsed")
+            return list(val) if val else []
+        return st.multiselect(label, options, key=key, label_visibility="collapsed", placeholder=f"All {label}")
+
+    shape_slicer_col = "Shape" if any(v != "Unknown" for v in opts["Shape"]) else "Shape Type"
+    shape_opts = [v for v in opts[shape_slicer_col] if v != "Unknown"] or opts[shape_slicer_col]
+    color_opts = [v for v in opts["Color"] if v != "Unknown"] or opts["Color"]
+    clarity_opts = [v for v in opts["Clarity"] if v != "Unknown"] or opts["Clarity"]
+
+    with st.container(border=True):
+        s_r1_c1, s_r1_c2, s_r1_c3 = st.columns([3.3, 1.5, 0.45])
+        with s_r1_c1:
+            sel_shape = _render_pill_slicer("💎 Shape", shape_opts, "sl_shape")
+        with s_r1_c2:
+            st.markdown(
+                f'<div class="slicer-lbl">⚖️ Size (Cts) &nbsp;<span style="opacity:0.55;font-weight:500;">({opts["min_cts"]:.2f} – {opts["max_cts"]:.2f})</span></div>',
+                unsafe_allow_html=True,
+            )
+            sz_c1, sz_c2 = st.columns(2)
+            with sz_c1:
+                min_size = st.number_input(
+                    "Min Size",
+                    min_value=0.0,
+                    value=None,
+                    step=0.01,
+                    format="%.2f",
+                    placeholder="Min",
+                    key="sl_size_min",
+                    label_visibility="collapsed",
+                )
+            with sz_c2:
+                max_size = st.number_input(
+                    "Max Size",
+                    min_value=0.0,
+                    value=None,
+                    step=0.01,
+                    format="%.2f",
+                    placeholder="Max",
+                    key="sl_size_max",
+                    label_visibility="collapsed",
+                )
+        with s_r1_c3:
+            st.markdown('<div class="slicer-lbl">&nbsp;</div>', unsafe_allow_html=True)
+            st.button("↺", key="btn_reset_slicers", help="Reset Shape, Size, Color & Clarity slicers", on_click=_reset_top_slicers, use_container_width=True)
+
+        s_r2_c1, s_r2_c2 = st.columns([2.7, 2.55])
+        with s_r2_c1:
+            sel_color = _render_pill_slicer("🎨 Color", color_opts, "sl_color")
+        with s_r2_c2:
+            sel_clarity = _render_pill_slicer("✨ Clarity", clarity_opts, "sl_clarity")
 
     mask_attr = np.ones(n_total, dtype=bool)
     for col_name, sel_vals in [
         ("Handler", sel_handler),
-        ("Shape Type", sel_shape),
-        ("Size", sel_size),
+        ("Shape Type", sel_shape_type),
+        (shape_slicer_col, sel_shape),
         ("Color", sel_color),
         ("Clarity", sel_clarity),
         ("Customer Country", sel_country),
@@ -1383,6 +1472,15 @@ if has_data:
             cmap = store["code_maps"][col_name]
             target_codes = [cmap[v] for v in sel_vals if v in cmap]
             mask_attr &= np.isin(store["codes"][col_name], target_codes)
+
+    if min_size is not None and max_size is not None and min_size > max_size:
+        st.warning(f"Size Min ({min_size:.2f}) cannot be greater than Max ({max_size:.2f}).")
+        mask_attr[:] = False
+    else:
+        if min_size is not None:
+            mask_attr &= (store["cts"] >= float(min_size) - 1e-6)
+        if max_size is not None:
+            mask_attr &= (store["cts"] <= float(max_size) + 1e-6)
 
     idx_attr = np.flatnonzero(mask_attr)
 
@@ -1668,7 +1766,7 @@ with tab2:
     else:
         dim = st.selectbox(
             "Select Report Dimension",
-            ["Year", "Handler", "Month", "Size Group", "Size", "Shape Type", "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source"],
+            ["Year", "Handler", "Month", "Shape", "Shape Type", "Size Group", "Size", "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source"],
             key="tab2_dim"
         )
         rep_df = build_summary_fast(store, idx_f, dim)
@@ -1686,8 +1784,7 @@ with tab2:
             st.dataframe(
                 style_summary_table(rep_df, fmt_dict),
                 use_container_width=True,
-                hide_index=True,
-                height=420
+                hide_index=True
             )
             c_exp1, c_exp2 = st.columns([1, 3])
             with c_exp1:
