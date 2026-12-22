@@ -365,16 +365,12 @@ def save_data(df, sheet_name):
         pass
 
 def _upsert_att_entry(df, emp_n, date_s, day_s, in_t, out_t, stat, hols, is_admin=True):
-    if stat == "Absent" and not is_admin:
-        return df, "absent_denied"
     if stat in ("PL", "LWP", "Absent"):
         in_t, out_t = "00:00", "00:00"
     is_hol = date_s in hols
     m = df[(df["Employee Name"].astype(str).str.strip().str.lower() == emp_n.strip().lower()) & (df["Date"] == date_s)]
     if not m.empty:
         idx = m.index[0]
-        if not is_admin and str(df.at[idx, "Status"]).strip() == "Absent":
-            return df, "absent_locked"
         if stat not in ("PL", "LWP", "Absent"):
             ci, co = str(df.at[idx, "In Time"]), str(df.at[idx, "Out Time"])
             if check_time_overlap(ci, co, in_t, out_t):
