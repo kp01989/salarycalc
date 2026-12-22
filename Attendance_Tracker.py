@@ -593,6 +593,7 @@ def fetch_attendance_totals_for_salary(emp_name, month_name, year):
         "pl_days": pl_days,
         "pres_days": len(pres_dates)
     }
+
 # ==========================================
 # 5. SLIP & MASTER EXCEL GENERATORS + UI HELPERS
 # ==========================================
@@ -928,6 +929,9 @@ def logout():
 is_admin_unlocked = (st.session_state.is_logged_in and st.session_state.user_role == "Admin")
 is_employee_unlocked = (st.session_state.is_logged_in and st.session_state.user_role == "Employee")
 
+if not is_admin_unlocked:
+    st.markdown("""<style>[data-testid="stToolbar"],[data-testid="stToolbarActions"],[data-testid="stActionButton"],[data-testid="stMainMenu"],#MainMenu,[data-testid="stAppDeployButton"],.stAppDeployButton{display:none!important;visibility:hidden!important;}</style>""", unsafe_allow_html=True)
+
 st.markdown("""<style>
 html,body,.stApp,[data-testid="stAppViewContainer"]{overscroll-behavior-y:none!important;overflow:hidden!important;height:100%!important;}
 [data-testid="stMain"],section.main{height:100vh!important;height:100dvh!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;}
@@ -992,9 +996,15 @@ if not st.session_state.is_logged_in:
             st.markdown("<h2 class='login-card-marker' style='text-align:center;margin-top:0;'>📅 Advanced Attendance & Salary</h2>", unsafe_allow_html=True)
             if is_admin_portal:
                 st.markdown("<p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🛡️ Administrator Portal</p>", unsafe_allow_html=True)
-                admin_pwd = st.text_input("🔑 Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
-                ac1, ac2 = st.columns(2)
-                if ac1.button("Unlock Admin", type="primary", use_container_width=True):
+                with st.form("admin_login_form", border=False):
+                    admin_pwd = st.text_input("🔑 Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
+                    ac1, ac2 = st.columns(2)
+                    b_adm = ac1.form_submit_button("Unlock Admin", type="primary", use_container_width=True)
+                    b_emp = ac2.form_submit_button("← Employee Login", use_container_width=True)
+                if b_emp:
+                    st.query_params.pop("admin", None)
+                    st.rerun()
+                if b_adm:
                     cp = st.session_state.emp_dict.get("Administrator", {}).get("password", "1234")
                     if admin_pwd == cp:
                         st.session_state.update({"is_logged_in": True, "user_role": "Admin", "current_user": "Administrator"})
@@ -1002,15 +1012,14 @@ if not st.session_state.is_logged_in:
                         st.session_state.session_token = create_cloud_session("Administrator", "Admin", cp)
                         st.rerun()
                     st.error("❌ Incorrect Admin Password!")
-                if ac2.button("← Employee Login", use_container_width=True):
-                    st.query_params.pop("admin", None)
-                    st.rerun()
             else:
                 st.markdown("<p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🔒 Please Login to Continue</p>", unsafe_allow_html=True)
                 login_user = st.selectbox("Select Your Profile", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="login_select")
                 if login_user:
-                    pwd = st.text_input("🔑 Enter Password", type="password", placeholder="Enter your password...", key="login_pwd")
-                    if st.button("Unlock", type="primary"):
+                    with st.form(f"emp_login_form_{login_user}", border=False):
+                        pwd = st.text_input("🔑 Enter Password", type="password", placeholder="Enter your password...", key=f"login_pwd_{login_user}")
+                        b_unl = st.form_submit_button("Unlock", type="primary")
+                    if b_unl:
                         cp = st.session_state.emp_dict.get(login_user, {}).get("password", DEFAULT_EMP_PWD)
                         if pwd == cp:
                             st.session_state.update({"is_logged_in": True, "user_role": "Employee", "current_user": login_user, "session_token": create_cloud_session(login_user, "Employee", cp)})
