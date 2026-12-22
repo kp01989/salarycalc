@@ -1180,7 +1180,7 @@ if selected_tab == "📝 Add Attendance":
                             cout = time(18, 0) if cin < time(18, 0) else cin
                 st.session_state.update({"manual_in_time": cin, "manual_out_time": cout, "manual_status": "Regular", "synced_date_sig": date_sig})
 
-            status_opts = ["Regular", "Holiday", "PL", "LWP", "Absent"] if is_admin_unlocked else ["Regular", "Holiday", "PL", "LWP"]
+            status_opts = ["Regular", "Holiday", "PL", "LWP", "Absent"]
             if st.session_state.get("manual_status") not in status_opts:
                 st.session_state["manual_status"] = "Regular"
             entry_status = c2.selectbox("Status", status_opts, key="manual_status")
@@ -1201,10 +1201,6 @@ if selected_tab == "📝 Add Attendance":
                 df_m, res_tag = _upsert_att_entry(df_m, target_emp, ds, d_str, in_s, out_s, entry_status, hols_curr, is_admin=is_admin_unlocked)
                 if res_tag == "overlap":
                     st.error(f"⚠️ Overlap Error: The entered time ({in_s} to {out_s}) overlaps with an already existing entry!")
-                elif res_tag == "absent_denied":
-                    st.error("🔒 Only Administrator can mark Absent!")
-                elif res_tag == "absent_locked":
-                    st.error(f"🔒 {ds} is marked as Absent by Administrator. Only Admin can edit this date!")
                 else:
                     save_data(df_m, ts)
                     st.session_state.flash_msg = f"✅ {'Additional punch added' if res_tag == 'updated' else 'Record saved'} for {target_emp} on {ds}!"
@@ -1499,8 +1495,7 @@ elif selected_tab == "📊 Dashboard & History":
 
         for _, row in df_disp.iterrows():
             sc = "#ff4c4c" if row['Day'] == 'Sun' else ("#4da6ff" if (row['Status'] == 'Holiday' or row['Date'] in hols_hl) else ("#ffb366" if row['Status'] in ('PL', 'LWP', 'Absent') else ("#ffff66" if st.session_state.last_edited == f"{row['Employee Name']}_{row['Date']}" else "#5cd65c")))
-            is_abs_row = str(row.get('Status', '')).strip() == 'Absent'
-            can_ed = is_admin_unlocked or (is_employee_unlocked and not is_abs_row and row['Employee Name'].strip().lower() == st.session_state.current_user.strip().lower())
+            can_ed = is_admin_unlocked or (is_employee_unlocked and row['Employee Name'].strip().lower() == st.session_state.current_user.strip().lower())
             oi, osht = row['_Original_Index'], row['_Original_Sheet']
 
             with st.columns([8, 2])[0]:
@@ -1520,7 +1515,7 @@ elif selected_tab == "📊 Dashboard & History":
                             with st.form(f"edit_form_hist_{oi}_{osht}"):
                                 ce1, ce2, ce3, ce4, ce5, ce6 = st.columns([1.5, 1.5, 1, 1, 0.8, 0.8], vertical_alignment="bottom")
                                 e_dt = ce1.date_input("Date", value=datetime.strptime(rd["Date"], "%d/%m/%Y").date(), format="DD/MM/YYYY")
-                                stats = ["Regular", "Holiday", "PL", "LWP", "Absent"] if is_admin_unlocked else ["Regular", "Holiday", "PL", "LWP"]
+                                stats = ["Regular", "Holiday", "PL", "LWP", "Absent"]
                                 e_st = ce2.selectbox("Status", stats, index=stats.index(rd.get("Status", "Regular")) if rd.get("Status") in stats else 0)
                                 e_in = ce3.text_input("In Time", value=rd["In Time"], placeholder="HH:MM")
                                 e_out = ce4.text_input("Out Time", value=rd["Out Time"], placeholder="HH:MM")
