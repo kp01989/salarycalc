@@ -1018,11 +1018,12 @@ if not st.session_state.is_logged_in:
         with st.container(border=True):
             st.markdown("<h2 class='login-card-marker' style='text-align:center;margin-top:0;'>📅 Advanced Attendance & Salary</h2>", unsafe_allow_html=True)
             if is_admin_portal:
-                st.markdown("<p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🛡️ Administrator Portal</p>", unsafe_allow_html=True)
-                with st.form("admin_login_form", border=False):
-                    admin_pwd = st.text_input("🔑 Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
-                    b_adm = st.form_submit_button("Unlock Admin", type="primary", use_container_width=True)
-                if st.button("← Employee Login", use_container_width=True):
+                st.markdown("""<style>div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:10px!important;}div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn)>[data-testid="stColumn"],div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn)>[data-testid="column"]{flex:0 0 auto!important;width:fit-content!important;min-width:0!important;}div:has(.login-card-marker) .st-key-adm_unlock_btn,div:has(.login-card-marker) .st-key-adm_back_emp_btn,div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"]>button,div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"]>button{width:fit-content!important;min-width:0!important;white-space:nowrap!important;}</style><p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🛡️ Administrator Portal</p>""", unsafe_allow_html=True)
+                admin_pwd = st.text_input("🔑 Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
+                ac1, ac2 = st.columns(2, gap="small")
+                b_adm = ac1.button("Unlock Admin", type="primary", use_container_width=False, key="adm_unlock_btn")
+                b_emp = ac2.button("← Employee Login", use_container_width=False, key="adm_back_emp_btn")
+                if b_emp:
                     st.query_params.pop("admin", None)
                     st.rerun()
                 if b_adm:
