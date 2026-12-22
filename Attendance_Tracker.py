@@ -986,40 +986,36 @@ div[role="radiogroup"]{flex-wrap:wrap!important;gap:8px!important;}
 }
 </style>""", unsafe_allow_html=True)
 
+# --- GLOBAL ENTER-TO-SUBMIT FOR ALL FORMS (WORKS WITH AUTOFILL & DROPDOWNS) ---
+st.markdown("""<style>div[data-testid="stElementContainer"]:has(iframe[height="0"]),div.element-container:has(iframe[height="0"]){position:absolute!important;width:0!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;pointer-events:none!important;}</style>""", unsafe_allow_html=True)
+components.html("""<script>
+try {
+  const doc = window.parent.document;
+  if (doc._attEnterHandler) doc.removeEventListener('keydown', doc._attEnterHandler, true);
+  doc._attEnterHandler = function(e) {
+    if (e.key !== 'Enter' || e.isComposing || e.shiftKey) return;
+    const el = e.target;
+    if (!el || el.tagName !== 'INPUT') return;
+    if (el.type !== 'password' && el.type !== 'text' && el.type !== 'number') return;
+    if (el.closest('[data-baseweb="select"]') || el.getAttribute('role') === 'combobox') return;
+    const form = el.closest('[data-testid="stForm"]');
+    if (!form) return;
+    const btn = form.querySelector('button[data-testid="stBaseButton-primaryFormSubmit"], button[kind="primaryFormSubmit"]') || form.querySelector('div[data-testid="stFormSubmitButton"] button');
+    if (!btn || btn.disabled) return;
+    e.preventDefault();
+    e.stopPropagation();
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.blur();
+    setTimeout(function() { if (!btn.disabled) btn.click(); }, 100);
+  };
+  doc.addEventListener('keydown', doc._attEnterHandler, true);
+} catch (err) {}
+</script>""", height=0)
+
 # --- LOGIN PORTAL (?admin=1 FOR ADMIN) ---
 if not st.session_state.is_logged_in:
     st.markdown("""<style>div[data-testid="stVerticalBlockBorderWrapper"]:has(.login-card-marker):not(:has(div[data-testid="stVerticalBlockBorderWrapper"] .login-card-marker)),div[data-testid="stVerticalBlock"]:has(.login-card-marker):not(:has(div[data-testid="stVerticalBlock"] .login-card-marker)):not([data-testid="stVerticalBlockBorderWrapper"] div){border-radius:20px!important;border:1px solid rgba(255,255,255,0.2)!important;padding:35px 30px!important;background-color:rgba(255,255,255,0.03)!important;box-shadow:0 8px 30px rgba(0,0,0,0.45)!important;}</style>""", unsafe_allow_html=True)
     is_admin_portal = str(get_query_param("admin") or "").strip().lower() in ("1", "true", "yes")
-
-    def _do_admin_login(from_btn=False):
-        entered = st.session_state.get("admin_login_pwd", "")
-        if not entered:
-            if from_btn:
-                st.session_state["login_err_msg"] = "❌ Please enter Admin Password!"
-            return
-        cp = st.session_state.emp_dict.get("Administrator", {}).get("password", "1234")
-        if entered == cp:
-            st.session_state.update({"is_logged_in": True, "user_role": "Admin", "current_user": "Administrator", "login_err_msg": ""})
-            st.query_params.pop("admin", None)
-            st.session_state.session_token = create_cloud_session("Administrator", "Admin", cp)
-        else:
-            st.session_state["login_err_msg"] = "❌ Incorrect Admin Password!"
-
-    def _do_emp_login(u_name, pwd_k, from_btn=False):
-        entered = st.session_state.get(pwd_k, "")
-        if not entered:
-            if from_btn:
-                st.session_state["login_err_msg"] = "❌ Please enter your Password!"
-            return
-        cp = st.session_state.emp_dict.get(u_name, {}).get("password", DEFAULT_EMP_PWD)
-        if entered == cp:
-            st.session_state.update({"is_logged_in": True, "user_role": "Employee", "current_user": u_name, "session_token": create_cloud_session(u_name, "Employee", cp), "login_err_msg": ""})
-        else:
-            st.session_state["login_err_msg"] = "❌ Incorrect Password!"
-
-    def _clear_login_err():
-        st.session_state["login_err_msg"] = ""
-
     st.write(""); st.write("")
     _, col_l, _ = st.columns([2.5, 5, 2.5])
     with col_l:
@@ -1027,24 +1023,35 @@ if not st.session_state.is_logged_in:
             st.markdown("<h2 class='login-card-marker' style='text-align:center;margin-top:0;'>📅 Advanced Attendance & Salary</h2>", unsafe_allow_html=True)
             if is_admin_portal:
                 st.markdown("<p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🛡️ Administrator Portal</p>", unsafe_allow_html=True)
-                st.text_input("🔑 Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd", on_change=_do_admin_login)
-                ac1, ac2 = st.columns(2)
-                ac1.button("Unlock Admin", type="primary", use_container_width=True, on_click=_do_admin_login, args=(True,))
-                if ac2.button("← Employee Login", use_container_width=True):
-                    st.session_state["login_err_msg"] = ""
+                with st.form("admin_login_form", border=False):
+                    admin_pwd = st.text_input("🔑 Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
+                    b_adm = st.form_submit_button("Unlock Admin", type="primary", use_container_width=True)
+                if st.button("← Employee Login", use_container_width=True):
                     st.query_params.pop("admin", None)
                     st.rerun()
-                if st.session_state.get("login_err_msg"):
-                    st.error(st.session_state["login_err_msg"])
+                if b_adm:
+                    cp = str(st.session_state.emp_dict.get("Administrator", {}).get("password", "1234"))
+                    if admin_pwd == cp:
+                        st.session_state.update({"is_logged_in": True, "user_role": "Admin", "current_user": "Administrator"})
+                        st.query_params.pop("admin", None)
+                        st.session_state.session_token = create_cloud_session("Administrator", "Admin", cp)
+                        st.rerun()
+                    st.error("❌ Incorrect Admin Password!")
             else:
                 st.markdown("<p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🔒 Please Login to Continue</p>", unsafe_allow_html=True)
-                login_user = st.selectbox("Select Your Profile", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="login_select", on_change=_clear_login_err)
-                if login_user:
-                    pk = f"login_pwd_{login_user}"
-                    st.text_input("🔑 Enter Password", type="password", placeholder="Enter your password...", key=pk, on_change=_do_emp_login, args=(login_user, pk))
-                    st.button("Unlock", type="primary", on_click=_do_emp_login, args=(login_user, pk, True))
-                    if st.session_state.get("login_err_msg"):
-                        st.error(st.session_state["login_err_msg"])
+                with st.form("emp_login_form", border=False):
+                    login_user = st.selectbox("Select Your Profile", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="login_select")
+                    pwd = st.text_input("🔑 Enter Password", type="password", placeholder="Enter your password...", key="login_pwd")
+                    b_unl = st.form_submit_button("Unlock", type="primary")
+                if b_unl:
+                    if not login_user:
+                        st.error("❌ Please select your Profile first!")
+                    else:
+                        cp = str(st.session_state.emp_dict.get(login_user, {}).get("password", DEFAULT_EMP_PWD))
+                        if pwd == cp:
+                            st.session_state.update({"is_logged_in": True, "user_role": "Employee", "current_user": login_user, "session_token": create_cloud_session(login_user, "Employee", cp)})
+                            st.rerun()
+                        st.error("❌ Incorrect Password!")
     st.stop()
 
 # --- MANDATORY FIRST-TIME PASSWORD CHANGE ---
@@ -2044,7 +2051,7 @@ elif selected_tab == "🔑 Change Password":
         np_i = cp2.text_input("New Password", type="password", placeholder="Enter new password (min 4 chars)...")
         if cp3.form_submit_button("Update Password", type="primary"):
             cd = st.session_state.emp_dict.copy()
-            ap = cd.get(st.session_state.current_user, {}).get("password", DEFAULT_EMP_PWD)
+            ap = str(cd.get(st.session_state.current_user, {}).get("password", DEFAULT_EMP_PWD))
             nc = np_i.strip()
             if op != ap:
                 st.error("❌ Incorrect Current Password!")
