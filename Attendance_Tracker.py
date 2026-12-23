@@ -931,7 +931,7 @@ st.markdown("""<style>[data-testid="stToolbar"],[data-testid="stToolbarActions"]
 st.markdown("""<style>
 html,body,.stApp,[data-testid="stAppViewContainer"]{overscroll-behavior-y:none!important;overflow:hidden!important;height:100%!important;}
 [data-testid="stMain"],section.main{height:100vh!important;height:100dvh!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;}
-.block-container{overflow:visible!important;height:auto!important;}
+.block-container{overflow:visible!important;height:auto!important;padding-top:1.5rem!important;}
 [data-testid="stDataFrame"] canvas,[data-testid="stDataFrame"] div,[data-testid="stTable"]{touch-action:pan-x pan-y!important;overscroll-behavior:contain!important;}
 input[aria-label="Emp Code"],input[aria-label="PAN No"],input[aria-label="PF No"]{text-transform:uppercase!important;}
 input[aria-label="Department"],input[aria-label="Designation"],input[aria-label="Bank Name"],input[aria-label="Enter New Employee Name"],input[aria-label="Or Type New Name Manually"],input[aria-label="Occasion / Reason"],input[aria-label="Reason"]{text-transform:capitalize!important;}
@@ -1087,6 +1087,7 @@ if is_employee_unlocked:
         st.stop()
 
     st.markdown("<h1 style='text-align:center;margin:0;padding:1rem 0 1rem 0;'>📅 Advanced Attendance & Salary Tracker</h1>", unsafe_allow_html=True)
+st.markdown("<h1 style='text-align:center;margin:0;padding:0.2rem 0 0.8rem 0;'>📅 Advanced Attendance & Salary Tracker</h1>", unsafe_allow_html=True)
 if st.session_state.flash_msg:
     st.markdown(f'<div class="auto-hide-success">{st.session_state.flash_msg}</div>', unsafe_allow_html=True)
     st.session_state.flash_msg = ""
