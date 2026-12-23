@@ -926,8 +926,7 @@ def logout():
 is_admin_unlocked = (st.session_state.is_logged_in and st.session_state.user_role == "Admin")
 is_employee_unlocked = (st.session_state.is_logged_in and st.session_state.user_role == "Employee")
 
-if not is_admin_unlocked:
-    st.markdown("""<style>[data-testid="stToolbar"],[data-testid="stToolbarActions"],[data-testid="stActionButton"],[data-testid="stMainMenu"],#MainMenu,[data-testid="stAppDeployButton"],.stAppDeployButton{display:none!important;visibility:hidden!important;}</style>""", unsafe_allow_html=True)
+st.markdown("""<style>[data-testid="stToolbar"],[data-testid="stToolbarActions"],[data-testid="stActionButton"],[data-testid="stMainMenu"],#MainMenu,[data-testid="stAppDeployButton"],.stAppDeployButton,[data-testid="stHeader"]{display:none!important;visibility:hidden!important;}</style>""", unsafe_allow_html=True)
 
 st.markdown("""<style>
 html,body,.stApp,[data-testid="stAppViewContainer"]{overscroll-behavior-y:none!important;overflow:hidden!important;height:100%!important;}
