@@ -1088,7 +1088,7 @@ if is_employee_unlocked:
                         st.rerun()
         st.stop()
 
-st.markdown("<h1 style='text-align:center;margin:0;padding:0.2rem 0 0.8rem 0;'>📅 Advanced Attendance & Salary Tracker</h1>", unsafe_allow_html=True)
+st.markdown("""<style>[data-testid="stMain"],section.main{padding-bottom:24px!important;}.block-container,[data-testid="stMainBlockContainer"]{width:calc(100% - 36px)!important;max-width:calc(100% - 36px)!important;min-height:calc(100vh - 44px)!important;margin:18px auto 0 auto!important;padding:1.4rem 1.8rem 2rem 1.8rem!important;border:1px solid rgba(128,128,128,0.32)!important;border-color:color-mix(in srgb,var(--text-color) 20%,transparent)!important;border-radius:18px!important;background-color:rgba(128,128,128,0.03)!important;box-shadow:0 8px 28px rgba(0,0,0,0.28)!important;box-sizing:border-box!important;}@media (max-width:768px){[data-testid="stMain"],section.main{padding-bottom:16px!important;}.block-container,[data-testid="stMainBlockContainer"]{width:calc(100% - 14px)!important;max-width:calc(100% - 14px)!important;min-height:calc(100dvh - 26px)!important;margin:10px auto 0 auto!important;padding:1rem 0.7rem 1.5rem 0.7rem!important;border-radius:14px!important;}}</style><h1 style='text-align:center;margin:0;padding:0.2rem 0 0.8rem 0;'>📅 Advanced Attendance & Salary Tracker</h1>""", unsafe_allow_html=True)
 if st.session_state.flash_msg:
     st.markdown(f'<div class="auto-hide-success">{st.session_state.flash_msg}</div>', unsafe_allow_html=True)
     st.session_state.flash_msg = ""
