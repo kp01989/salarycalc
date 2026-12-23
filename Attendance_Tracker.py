@@ -1050,17 +1050,19 @@ if not st.session_state.is_logged_in:
                         st.error("❌ Incorrect Password!")
     st.stop()
 
-# --- MANDATORY FIRST-TIME PASSWORD CHANGE ---
+# --- MANDATORY FIRST-TIME / DEFAULT PASSWORD CHANGE ---
 if is_employee_unlocked:
     ud = st.session_state.emp_dict.get(st.session_state.current_user, {})
     up = str(ud.get("password", DEFAULT_EMP_PWD)).strip()
-    if bool(ud.get("must_change_pwd", False)) or up == DEFAULT_EMP_PWD:
+    def_p = str(ud.get("default_pwd", DEFAULT_EMP_PWD)).strip()
+    blocked_pwds = {DEFAULT_EMP_PWD, "1234", def_p}
+    if bool(ud.get("must_change_pwd", False)) or not up or len(up) < 4 or up in blocked_pwds:
         st.write(""); st.write("")
         _, col_fp, _ = st.columns([2.5, 5, 2.5])
         with col_fp:
             with st.container(border=True):
-                st.markdown("<h3 style='text-align:center;margin-top:0;'>🔐 First-Time Password Setup</h3>", unsafe_allow_html=True)
-                st.warning(f"Hi **{st.session_state.current_user}**, the default password (`{DEFAULT_EMP_PWD}`) is valid for first-time login only. Please set a new personal password to continue.")
+                st.markdown("<h3 style='text-align:center;margin-top:0;'>🔐 Password Change Required</h3>", unsafe_allow_html=True)
+                st.warning(f"Hi **{st.session_state.current_user}**, default password (`{up or DEFAULT_EMP_PWD}`) cannot be kept. Please set a new personal password (min 4 chars) to continue.")
                 with st.form("force_pwd_change_form"):
                     f_np = st.text_input("🔑 New Password", type="password", placeholder="Enter new password (min 4 chars)...")
                     f_cp = st.text_input("🔑 Confirm New Password", type="password", placeholder="Re-enter new password...")
@@ -1073,13 +1075,13 @@ if is_employee_unlocked:
                     np_c, cp_c = f_np.strip(), f_cp.strip()
                     if len(np_c) < 4:
                         st.error("❌ Password must be at least 4 characters long!")
-                    elif np_c in (DEFAULT_EMP_PWD, up):
-                        st.error(f"❌ You cannot reuse the default password ('{DEFAULT_EMP_PWD}') or your current password!")
+                    elif np_c in (blocked_pwds | {up}):
+                        st.error("❌ You cannot use a default password (e.g. 123 / 1234) or your current password!")
                     elif np_c != cp_c:
                         st.error("❌ New Password and Confirm Password do not match!")
                     else:
                         cd = st.session_state.emp_dict.copy()
-                        cd[st.session_state.current_user].update({"password": np_c, "must_change_pwd": False})
+                        cd[st.session_state.current_user].update({"password": np_c, "must_change_pwd": False, "default_pwd": def_p})
                         save_employee_dict(cd)
                         update_cloud_session_pwd(st.session_state.get("session_token"), np_c)
                         st.session_state.flash_msg = "✅ Password updated successfully! You can now access the application."
@@ -1905,8 +1907,9 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
             elif cn in st.session_state.emp_dict:
                 st.error("⚠️ Employee already exists!")
             else:
+                init_p = np_v.strip() or DEFAULT_EMP_PWD
                 cd = st.session_state.emp_dict.copy()
-                cd[cn] = {"password": np_v.strip() or DEFAULT_EMP_PWD, "details": "", "must_change_pwd": True}
+                cd[cn] = {"password": init_p, "default_pwd": init_p, "details": "", "must_change_pwd": True}
                 save_employee_dict(cd); st.session_state.flash_msg = f"✅ Employee '{cn}' successfully added!"; st.rerun()
 
     st.divider()
@@ -1923,7 +1926,14 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
                 cp = DEFAULT_EMP_PWD if (pd.isna(rp) or not str(rp).strip()) else str(rp).strip()
                 oi = st.session_state.emp_dict.get(en, {})
                 op = str(oi.get("password", "")).strip()
-                nd[en] = {"password": cp, "details": "" if pd.isna(r.get("Details/Phone")) else str(r["Details/Phone"]).strip(), "must_change_pwd": True if (cp == DEFAULT_EMP_PWD or (op and cp != op)) else bool(oi.get("must_change_pwd", False))}
+                old_def = str(oi.get("default_pwd", DEFAULT_EMP_PWD)).strip()
+                is_reset = (not oi) or (cp in {DEFAULT_EMP_PWD, "1234", old_def}) or (len(cp) < 4) or (op and cp != op)
+                nd[en] = {
+                    "password": cp,
+                    "default_pwd": cp if (not oi or (op and cp != op)) else old_def,
+                    "details": "" if pd.isna(r.get("Details/Phone")) else str(r["Details/Phone"]).strip(),
+                    "must_change_pwd": True if is_reset else bool(oi.get("must_change_pwd", False))
+                }
         save_employee_dict(nd); st.session_state.flash_msg = "✅ All passwords and details saved successfully!"; st.rerun()
 
 # ==========================================
@@ -1933,23 +1943,29 @@ elif selected_tab == "🔑 Change Password":
     st.subheader(f"🔑 Update Password for: **{st.session_state.current_user}**")
     st.markdown("Update your password below. Please do not share your new password with anyone.")
     with st.form("change_pwd_form"):
-        cp1, cp2, cp3 = st.columns([1.5, 1.5, 3], vertical_alignment="bottom")
+        cp1, cp2, cp3, cp4 = st.columns([1.5, 1.5, 1.5, 1.5], vertical_alignment="bottom")
         op = cp1.text_input("Current Password", type="password", placeholder="Enter current password...")
         np_i = cp2.text_input("New Password", type="password", placeholder="Enter new password (min 4 chars)...")
-        if cp3.form_submit_button("Update Password", type="primary"):
+        cp_i = cp3.text_input("Confirm New Password", type="password", placeholder="Re-enter new password...")
+        if cp4.form_submit_button("Update Password", type="primary"):
             cd = st.session_state.emp_dict.copy()
-            ap = str(cd.get(st.session_state.current_user, {}).get("password", DEFAULT_EMP_PWD))
-            nc = np_i.strip()
-            if op != ap:
+            u_rec = cd.get(st.session_state.current_user, {})
+            ap = str(u_rec.get("password", DEFAULT_EMP_PWD)).strip()
+            def_p = str(u_rec.get("default_pwd", DEFAULT_EMP_PWD)).strip()
+            nc, cc = np_i.strip(), cp_i.strip()
+            blocked_set = {DEFAULT_EMP_PWD} if is_admin_unlocked else {DEFAULT_EMP_PWD, "1234", def_p}
+            if op.strip() != ap:
                 st.error("❌ Incorrect Current Password!")
             elif len(nc) < 4:
                 st.error("❌ New password must be at least 4 characters long!")
-            elif nc == DEFAULT_EMP_PWD:
-                st.error(f"❌ Default password ('{DEFAULT_EMP_PWD}') cannot be used!")
-            elif op == nc:
+            elif nc in blocked_set:
+                st.error("❌ Default password cannot be used! Please choose a personal password.")
+            elif nc != cc:
+                st.error("❌ New Password and Confirm Password do not match!")
+            elif op.strip() == nc:
                 st.warning("⚠️ New password cannot be the same as the current password.")
             else:
-                cd[st.session_state.current_user].update({"password": nc, "must_change_pwd": False})
+                cd[st.session_state.current_user].update({"password": nc, "must_change_pwd": False, "default_pwd": def_p})
                 save_employee_dict(cd)
                 update_cloud_session_pwd(st.session_state.get("session_token"), nc)
                 st.success("✅ Your new password has been successfully updated!")
