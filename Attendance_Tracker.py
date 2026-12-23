@@ -1087,7 +1087,7 @@ if is_employee_unlocked:
                         st.rerun()
         st.stop()
 
-st.title("📅 Advanced Attendance & Salary Tracker")
+    st.markdown("<h1 style='text-align:center;margin:0;padding:1rem 0;'>📅 Advanced Attendance & Salary Tracker</h1>", unsafe_allow_html=True)
 if st.session_state.flash_msg:
     st.markdown(f'<div class="auto-hide-success">{st.session_state.flash_msg}</div>', unsafe_allow_html=True)
     st.session_state.flash_msg = ""
