@@ -1703,16 +1703,36 @@ elif selected_tab == "💰 Salary & Payroll":
                     pay_sal, bank_sal = in_hand - ot_sal, in_hand + diff_v
                     pres_str, fin_str, lt_s, ea_s, ot_s = f"{int(p_hi)}:{int(p_mi):02d}", _mins_to_hm(tot_m, False), _mins_to_hm(lt_m, False), _mins_to_hm(out_m, False), _mins_to_hm(ot_m, False)
 
-                    box_bg = "rgba(28,74,34,0.45)" if in_hand >= 0 else "rgba(74,28,28,0.45)"
-                    box_bd = "#2ecc71" if in_hand >= 0 else "#ff6b6b"
-                    val_cl = "#99ff99" if in_hand >= 0 else "#ff9999"
+                    _th = getattr(getattr(st, "context", None), "theme", None)
+                    _tt = (_th.get("type") if isinstance(_th, dict) else getattr(_th, "type", None)) if _th else None
+                    _is_lt = (str(_tt or "").lower() == "light")
+                    if _is_lt:
+                        box_bg = "#e8f5e9" if in_hand >= 0 else "#fdecea"
+                        box_bd = "#16a34a" if in_hand >= 0 else "#dc2626"
+                        val_cl = "#14532d" if in_hand >= 0 else "#991b1b"
+                        pay_st = "color:#1f2937;font-weight:600;"
+                        sub_st = "color:#1f2937;font-weight:500;"
+                    else:
+                        box_bg = "rgba(28,74,34,0.45)" if in_hand >= 0 else "rgba(74,28,28,0.45)"
+                        box_bd = "#2ecc71" if in_hand >= 0 else "#ff6b6b"
+                        val_cl = "#99ff99" if in_hand >= 0 else "#ff9999"
+                        pay_st = "opacity:0.85;"
+                        sub_st = "opacity:0.75;"
+                    _lt_css = "" if _tt else (
+                        "<style>@media (prefers-color-scheme:light){"
+                        f".live-sal-card{{background:{'#e8f5e9' if in_hand >= 0 else '#fdecea'}!important;border-color:{'#16a34a' if in_hand >= 0 else '#dc2626'}!important;}}"
+                        f".live-sal-val{{color:{'#14532d' if in_hand >= 0 else '#991b1b'}!important;}}"
+                        ".live-sal-pay,.live-sal-sub{color:#1f2937!important;opacity:1!important;font-weight:600!important;}"
+                        "}</style>"
+                    )
                     bank_part = f" &nbsp;|&nbsp; <span style='font-size:0.8rem;opacity:0.85;font-weight:500;'>Bank: ₹ {int(bank_sal):,}</span>" if diff_v != 0 else ""
                     st.markdown(
+                        f"{_lt_css}"
                         f"<div style='font-size:14px;margin-bottom:5px;color:var(--text-color);'>⚡ Live In-Hand Salary</div>"
-                        f"<div style='background:{box_bg};border:1px solid {box_bd};border-radius:8px;min-height:40px;padding:6px 12px;display:flex;align-items:center;justify-content:space-between;'>"
-                        f"<span style='color:{val_cl};font-size:1.05rem;font-weight:700;'>₹ {int(in_hand):,}{bank_part}</span>"
-                        f"<span style='font-size:0.78rem;opacity:0.85;'>Pay: {tph_str}</span></div>"
-                        f"<div style='font-size:0.76rem;opacity:0.75;margin-top:4px;'>LWP: ₹ {int(lwp_v):,} &nbsp;|&nbsp; OT: ₹ {int(ot_sal):,} &nbsp;|&nbsp; PL Bal: {fin_pl}</div>",
+                        f"<div class='live-sal-card' style='background:{box_bg};border:1px solid {box_bd};border-radius:8px;min-height:40px;padding:6px 12px;display:flex;align-items:center;justify-content:space-between;'>"
+                        f"<span class='live-sal-val' style='color:{val_cl};font-size:1.05rem;font-weight:700;'>₹ {int(in_hand):,}{bank_part}</span>"
+                        f"<span class='live-sal-pay' style='font-size:0.78rem;{pay_st}'>Pay: {tph_str}</span></div>"
+                        f"<div class='live-sal-sub' style='font-size:0.76rem;{sub_st}margin-top:4px;'>LWP: ₹ {int(lwp_v):,} &nbsp;|&nbsp; OT: ₹ {int(ot_sal):,} &nbsp;|&nbsp; PL Bal: {fin_pl}</div>",
                         unsafe_allow_html=True
                     )
 
