@@ -14,7 +14,56 @@ import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
 
-st.set_page_config(page_title="Sales Analytics & Reports", page_icon="📊", layout="wide")
+def _build_page_icon():
+    """Generate a crisp faceted diamond favicon for the browser tab (fallback: 💎)."""
+    try:
+        from PIL import Image, ImageDraw
+        s = 128
+        yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
+        t = np.clip((xx * 0.55 + yy * 0.45) / s, 0.0, 1.0)
+        u1 = np.clip(t / 0.5, 0.0, 1.0)
+        u2 = np.clip((t - 0.5) / 0.5, 0.0, 1.0)
+        lo = t < 0.5
+        r = np.where(lo, 15 + 14 * u1, 29 - 7 * u2).astype(np.uint8)
+        g = np.where(lo, 23 + 55 * u1, 78 + 85 * u2).astype(np.uint8)
+        b = np.where(lo, 42 + 174 * u1, 216 - 142 * u2).astype(np.uint8)
+        a = np.full((s, s), 255, dtype=np.uint8)
+        bg = Image.fromarray(np.dstack([r, g, b, a]), mode="RGBA")
+
+        img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        mask = Image.new("L", (s, s), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([4, 4, s - 5, s - 5], radius=28, fill=255)
+        img.paste(bg, (0, 0), mask)
+
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle([6, 6, s - 7, s - 7], radius=26, outline=(255, 255, 255, 72), width=2)
+
+        cx, top_y, mid_y, bot_y = s // 2, 26, 52, 104
+        lx, rx, tl, tr, ml, mr = 21, s - 21, 39, s - 39, 48, s - 48
+        draw.polygon([(tl, top_y), (tr, top_y), (mr, mid_y), (ml, mid_y)], fill=(255, 255, 255, 248))
+        draw.polygon([(lx, mid_y), (tl, top_y), (ml, mid_y)], fill=(187, 247, 208, 245))
+        draw.polygon([(tr, top_y), (rx, mid_y), (mr, mid_y)], fill=(191, 219, 254, 245))
+        draw.polygon([(lx, mid_y), (ml, mid_y), (cx, bot_y)], fill=(134, 239, 172, 238))
+        draw.polygon([(ml, mid_y), (mr, mid_y), (cx, bot_y)], fill=(240, 253, 244, 248))
+        draw.polygon([(mr, mid_y), (rx, mid_y), (cx, bot_y)], fill=(147, 197, 253, 238))
+
+        lc = (15, 23, 42, 75)
+        draw.line([(lx, mid_y), (rx, mid_y)], fill=lc, width=2)
+        draw.line([(tl, top_y), (ml, mid_y), (cx, bot_y)], fill=lc, width=2)
+        draw.line([(tr, top_y), (mr, mid_y), (cx, bot_y)], fill=lc, width=2)
+
+        sx, sy = 102, 24
+        draw.polygon(
+            [(sx, sy - 8), (sx + 2, sy - 2), (sx + 8, sy), (sx + 2, sy + 2),
+             (sx, sy + 8), (sx - 2, sy + 2), (sx - 8, sy), (sx - 2, sy - 2)],
+            fill=(254, 249, 195, 255),
+        )
+        return img.resize((64, 64), Image.Resampling.LANCZOS)
+    except Exception:
+        return "💎"
+
+
+st.set_page_config(page_title="Sales Analytics & Reports", page_icon=_build_page_icon(), layout="wide")
 
 # --- Light & Dark Theme Adaptive Styling ---
 st.markdown("""
@@ -2041,16 +2090,19 @@ def render_drill_bar(key_prefix="trend"):
 
 APP_LOGO_SVG = (
     '<svg class="app-logo" width="42" height="42" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">'
-    '<defs><linearGradient id="sarGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">'
-    '<stop offset="0%" stop-color="#16a34a"/><stop offset="100%" stop-color="#2563eb"/>'
+    '<defs><linearGradient id="sarGrad" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#0f172a"/><stop offset="50%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#16a34a"/>'
     '</linearGradient></defs>'
     '<rect x="2" y="2" width="36" height="36" rx="10" fill="url(#sarGrad)"/>'
-    '<rect x="2.75" y="2.75" width="34.5" height="34.5" rx="9.25" stroke="white" stroke-opacity="0.24" stroke-width="1.5"/>'
-    '<rect x="10" y="21" width="4" height="9" rx="1.5" fill="white" fill-opacity="0.85"/>'
-    '<rect x="16.5" y="16.5" width="4" height="13.5" rx="1.5" fill="white" fill-opacity="0.92"/>'
-    '<rect x="23" y="12" width="4" height="18" rx="1.5" fill="white"/>'
-    '<path d="M10 17L16.5 13L22 14.5L30 8.5" stroke="#bbf7d0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
-    '<path d="M26.2 8.2H30.3V12.3" stroke="#bbf7d0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<rect x="2.75" y="2.75" width="34.5" height="34.5" rx="9.25" stroke="white" stroke-opacity="0.28" stroke-width="1.3"/>'
+    '<polygon points="12.5,9.5 27.5,9.5 25,17 15,17" fill="#ffffff" fill-opacity="0.97"/>'
+    '<polygon points="7.5,17 12.5,9.5 15,17" fill="#bbf7d0" fill-opacity="0.95"/>'
+    '<polygon points="27.5,9.5 32.5,17 25,17" fill="#bfdbfe" fill-opacity="0.95"/>'
+    '<polygon points="7.5,17 15,17 20,32.5" fill="#86efac" fill-opacity="0.92"/>'
+    '<polygon points="15,17 25,17 20,32.5" fill="#f0fdf4" fill-opacity="0.97"/>'
+    '<polygon points="25,17 32.5,17 20,32.5" fill="#93c5fd" fill-opacity="0.92"/>'
+    '<path d="M7.5 17H32.5M12.5 9.5L15 17L20 32.5M27.5 9.5L25 17L20 32.5" stroke="#0f172a" stroke-opacity="0.28" stroke-width="0.9" stroke-linejoin="round"/>'
+    '<path d="M32 6.5L32.8 8.7L35 9.5L32.8 10.3L32 12.5L31.2 10.3L29 9.5L31.2 8.7Z" fill="#fef9c3"/>'
     '</svg>'
 )
 
