@@ -161,20 +161,113 @@ st.markdown("""
         font-weight: 700;
         white-space: nowrap;
     }
+    .slicer-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 5px;
+    }
     .slicer-lbl {
         font-size: 0.78rem;
         font-weight: 700;
         color: var(--text-color);
-        opacity: 0.88;
+        opacity: 0.9;
         margin-bottom: 4px;
         letter-spacing: 0.01em;
     }
-    div[data-testid="stPills"] button {
-        padding: 2px 9px !important;
-        min-height: 28px !important;
-        font-size: 0.78rem !important;
-        font-weight: 600 !important;
-        border-radius: 7px !important;
+    .slicer-hdr .slicer-lbl {
+        margin-bottom: 0;
+    }
+    .ds-hint {
+        font-size: 0.68rem;
+        font-weight: 500;
+        opacity: 0.52;
+        margin-left: 4px;
+    }
+    .ds-count {
+        display: inline-block;
+        background: rgba(22, 163, 74, 0.18);
+        color: #16a34a;
+        border: 1px solid rgba(22, 163, 74, 0.35);
+        border-radius: 999px;
+        padding: 0 6px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        margin-left: 5px;
+    }
+    .ds-clear-chip {
+        appearance: none;
+        -webkit-appearance: none;
+        background: rgba(220, 38, 38, 0.12);
+        color: #ef4444;
+        border: 1px solid rgba(220, 38, 38, 0.32);
+        border-radius: 999px;
+        padding: 1px 8px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        cursor: pointer;
+        line-height: 1.3;
+    }
+    .ds-clear-chip:hover {
+        background: rgba(220, 38, 38, 0.22);
+    }
+    .ds-pill-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: pan-y;
+        padding: 2px 0;
+    }
+    .ds-pill {
+        appearance: none;
+        -webkit-appearance: none;
+        padding: 4px 10px;
+        min-height: 28px;
+        border-radius: 7px;
+        border: 1px solid rgba(148, 163, 184, 0.36);
+        background: rgba(148, 163, 184, 0.10);
+        color: var(--text-color);
+        font-size: 0.77rem;
+        font-weight: 600;
+        line-height: 1.15;
+        cursor: pointer;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-user-drag: none;
+        touch-action: none;
+        transition: background-color 0.08s ease, border-color 0.08s ease, color 0.08s ease;
+    }
+    .ds-pill:hover {
+        border-color: #16a34a;
+        background: rgba(22, 163, 74, 0.14);
+    }
+    .ds-pill.active {
+        background: #16a34a !important;
+        border-color: #22c55e !important;
+        color: #ffffff !important;
+        font-weight: 700;
+        box-shadow: 0 1px 5px rgba(22, 163, 74, 0.32);
+    }
+    div.element-container:has(input[aria-label="__ds_slicer_bridge__"]),
+    div[data-testid="stElementContainer"]:has(input[aria-label="__ds_slicer_bridge__"]),
+    div[data-testid="stTextInput"]:has(input[aria-label="__ds_slicer_bridge__"]) {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 1px !important;
+        height: 1px !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        overflow: hidden !important;
+        z-index: -1 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    iframe[height="0"] {
+        display: none !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -264,6 +357,165 @@ def render_kpi_row(cards):
         )
     parts.append("</div>")
     st.markdown("".join(parts), unsafe_allow_html=True)
+
+
+def render_drag_slicer(label, slicer_key, options, selected_vals):
+    """Render Excel-style clickable & drag-to-select pill slicer."""
+    sel_set = set(selected_vals)
+    cnt_html = f'<span class="ds-count">{len(sel_set)}</span>' if sel_set else ""
+    clr_html = (
+        f'<button type="button" class="ds-clear-chip" data-clear="{html.escape(slicer_key, quote=True)}">Clear ×</button>'
+        if sel_set
+        else ""
+    )
+    parts = [
+        f'<div class="slicer-hdr">'
+        f'<div class="slicer-lbl">{label}{cnt_html}<span class="ds-hint">(Click or Drag)</span></div>'
+        f'{clr_html}</div>',
+        f'<div class="ds-pill-grid" data-slicer="{html.escape(slicer_key, quote=True)}">',
+    ]
+    for opt in options:
+        opt_s = str(opt)
+        cls = "ds-pill active" if opt_s in sel_set else "ds-pill"
+        esc_val = html.escape(opt_s, quote=True)
+        parts.append(f'<button type="button" class="{cls}" data-val="{esc_val}" draggable="false">{html.escape(opt_s)}</button>')
+    parts.append("</div>")
+    st.markdown("".join(parts), unsafe_allow_html=True)
+
+
+def inject_drag_slicer_js():
+    """Enable smooth click-and-drag range selection & deselection on Shape, Color, and Clarity slicers."""
+    components.html("""
+    <script>
+    (function() {
+        try {
+            const w = window.parent;
+            const d = w.document;
+            if (!d || w.__sarDragSlicerInstalled) return;
+            w.__sarDragSlicerInstalled = true;
+
+            let drag = null;
+            let commitTimer = null;
+
+            function readAllSlicers() {
+                const payload = { shape: [], color: [], clarity: [] };
+                d.querySelectorAll(".ds-pill-grid").forEach(function(grid) {
+                    const key = grid.getAttribute("data-slicer");
+                    if (!key) return;
+                    const vals = [];
+                    grid.querySelectorAll(".ds-pill.active").forEach(function(btn) {
+                        vals.push(btn.getAttribute("data-val"));
+                    });
+                    payload[key] = vals;
+                });
+                return payload;
+            }
+
+            function syncToStreamlit(payload) {
+                const inputEl = d.querySelector('input[aria-label="__ds_slicer_bridge__"], input[placeholder="__ds_slicer_bridge__"]');
+                if (!inputEl) return;
+                const nextVal = JSON.stringify(payload);
+                if (inputEl.value === nextVal) return;
+
+                if (commitTimer) {
+                    w.clearTimeout(commitTimer);
+                    commitTimer = null;
+                }
+
+                try { inputEl.focus({ preventScroll: true }); } catch (err) {}
+                const desc = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value");
+                if (desc && desc.set) {
+                    desc.set.call(inputEl, nextVal);
+                } else {
+                    inputEl.value = nextVal;
+                }
+                inputEl.dispatchEvent(new w.Event("input", { bubbles: true }));
+                inputEl.dispatchEvent(new w.Event("change", { bubbles: true }));
+
+                commitTimer = w.setTimeout(function() {
+                    const enterOpts = {
+                        key: "Enter",
+                        code: "Enter",
+                        keyCode: 13,
+                        which: 13,
+                        bubbles: true,
+                        cancelable: true
+                    };
+                    inputEl.dispatchEvent(new w.KeyboardEvent("keydown", enterOpts));
+                    inputEl.dispatchEvent(new w.KeyboardEvent("keyup", enterOpts));
+                    try { inputEl.blur(); } catch (err) {}
+                }, 35);
+            }
+
+            d.addEventListener("pointerdown", function(e) {
+                if (e.button !== undefined && e.button !== 0) return;
+
+                const clearBtn = e.target && e.target.closest ? e.target.closest(".ds-clear-chip") : null;
+                if (clearBtn) {
+                    e.preventDefault();
+                    const key = clearBtn.getAttribute("data-clear");
+                    const grid = d.querySelector('.ds-pill-grid[data-slicer="' + key + '"]');
+                    if (grid) {
+                        grid.querySelectorAll(".ds-pill.active").forEach(function(b) {
+                            b.classList.remove("active");
+                        });
+                        syncToStreamlit(readAllSlicers());
+                    }
+                    return;
+                }
+
+                const pill = e.target && e.target.closest ? e.target.closest(".ds-pill") : null;
+                if (!pill) return;
+                const grid = pill.closest(".ds-pill-grid");
+                if (!grid) return;
+
+                e.preventDefault();
+                const pills = Array.from(grid.querySelectorAll(".ds-pill"));
+                const startIdx = pills.indexOf(pill);
+                if (startIdx < 0) return;
+
+                const initialStates = pills.map(function(b) { return b.classList.contains("active"); });
+                const targetActive = !initialStates[startIdx];
+
+                drag = {
+                    grid: grid,
+                    pills: pills,
+                    startIdx: startIdx,
+                    initialStates: initialStates,
+                    targetActive: targetActive
+                };
+                pill.classList.toggle("active", targetActive);
+            }, true);
+
+            d.addEventListener("pointermove", function(e) {
+                if (!drag) return;
+                const el = d.elementFromPoint(e.clientX, e.clientY);
+                const pill = el && el.closest ? el.closest(".ds-pill") : null;
+                if (!pill || pill.closest(".ds-pill-grid") !== drag.grid) return;
+
+                const currIdx = drag.pills.indexOf(pill);
+                if (currIdx < 0) return;
+
+                const lo = Math.min(drag.startIdx, currIdx);
+                const hi = Math.max(drag.startIdx, currIdx);
+                for (let i = 0; i < drag.pills.length; i++) {
+                    const shouldBeActive = (i >= lo && i <= hi) ? drag.targetActive : drag.initialStates[i];
+                    drag.pills[i].classList.toggle("active", shouldBeActive);
+                }
+            }, true);
+
+            function finishDrag() {
+                if (!drag) return;
+                drag = null;
+                syncToStreamlit(readAllSlicers());
+            }
+
+            w.addEventListener("pointerup", finishDrag, true);
+            w.addEventListener("pointercancel", finishDrag, true);
+        } catch (err) {}
+    })();
+    </script>
+    """, height=0)
 
 
 def gh_headers(raw=False):
@@ -1396,30 +1648,46 @@ if has_data:
     sel_country = st.sidebar.multiselect("Customer Country", opts["Customer Country"], key="sb_country")
     sel_sp = st.sidebar.multiselect("Sales Person", opts["Sales Person"], key="sb_sp")
 
-    # 3. Top Slicers: Shape, Size (Min-Max only), Color, Clarity
+    # 3. Top Slicers: Drag-and-Select Pills (Shape, Color, Clarity) + Size (Min-Max only)
+    _DEFAULT_SLICER_JSON = '{"shape":[],"color":[],"clarity":[]}'
+    if "slicer_sync_json" not in st.session_state:
+        st.session_state["slicer_sync_json"] = _DEFAULT_SLICER_JSON
+
     def _reset_top_slicers():
-        st.session_state["sl_shape"] = []
-        st.session_state["sl_color"] = []
-        st.session_state["sl_clarity"] = []
+        st.session_state["slicer_sync_json"] = _DEFAULT_SLICER_JSON
         st.session_state["sl_size_min"] = None
         st.session_state["sl_size_max"] = None
 
-    def _render_pill_slicer(label, options, key):
-        st.markdown(f'<div class="slicer-lbl">{label}</div>', unsafe_allow_html=True)
-        if hasattr(st, "pills"):
-            val = st.pills(label, options, selection_mode="multi", key=key, label_visibility="collapsed")
-            return list(val) if val else []
-        return st.multiselect(label, options, key=key, label_visibility="collapsed", placeholder=f"All {label}")
+    raw_slicer_json = st.text_input(
+        "__ds_slicer_bridge__",
+        key="slicer_sync_json",
+        placeholder="__ds_slicer_bridge__",
+        label_visibility="collapsed",
+    )
+    try:
+        _parsed_sl = json.loads(raw_slicer_json) if raw_slicer_json else {}
+        if not isinstance(_parsed_sl, dict):
+            _parsed_sl = {}
+    except Exception:
+        _parsed_sl = {}
 
     shape_slicer_col = "Shape" if any(v != "Unknown" for v in opts["Shape"]) else "Shape Type"
     shape_opts = [v for v in opts[shape_slicer_col] if v != "Unknown"] or opts[shape_slicer_col]
     color_opts = [v for v in opts["Color"] if v != "Unknown"] or opts["Color"]
     clarity_opts = [v for v in opts["Clarity"] if v != "Unknown"] or opts["Clarity"]
 
+    _shape_set = set(shape_opts)
+    _color_set = set(color_opts)
+    _clarity_set = set(clarity_opts)
+
+    sel_shape = [v for v in _parsed_sl.get("shape", []) if v in _shape_set]
+    sel_color = [v for v in _parsed_sl.get("color", []) if v in _color_set]
+    sel_clarity = [v for v in _parsed_sl.get("clarity", []) if v in _clarity_set]
+
     with st.container(border=True):
         s_r1_c1, s_r1_c2, s_r1_c3 = st.columns([3.3, 1.5, 0.45])
         with s_r1_c1:
-            sel_shape = _render_pill_slicer("💎 Shape", shape_opts, "sl_shape")
+            render_drag_slicer("💎 Shape", "shape", shape_opts, sel_shape)
         with s_r1_c2:
             st.markdown(
                 f'<div class="slicer-lbl">⚖️ Size (Cts) &nbsp;<span style="opacity:0.55;font-weight:500;">({opts["min_cts"]:.2f} – {opts["max_cts"]:.2f})</span></div>',
@@ -1454,9 +1722,11 @@ if has_data:
 
         s_r2_c1, s_r2_c2 = st.columns([2.7, 2.55])
         with s_r2_c1:
-            sel_color = _render_pill_slicer("🎨 Color", color_opts, "sl_color")
+            render_drag_slicer("🎨 Color", "color", color_opts, sel_color)
         with s_r2_c2:
-            sel_clarity = _render_pill_slicer("✨ Clarity", clarity_opts, "sl_clarity")
+            render_drag_slicer("✨ Clarity", "clarity", clarity_opts, sel_clarity)
+
+    inject_drag_slicer_js()
 
     mask_attr = np.ones(n_total, dtype=bool)
     for col_name, sel_vals in [
