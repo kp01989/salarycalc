@@ -2,6 +2,7 @@ import gc
 import os
 import tempfile
 import io
+import hmac
 import html
 import json
 import base64
@@ -252,6 +253,18 @@ try:
     GH_BRANCH = str(_gh.get("branch") or st.secrets.get("GITHUB_BRANCH", "main")).strip()
 except Exception:
     GH_TOKEN, GH_REPO, GH_BRANCH = "", "", "main"
+
+# --- Admin Password Config (via Streamlit Secrets) ---
+try:
+    _admin_sec = st.secrets.get("admin", {})
+    ADMIN_PASSWORD = str(
+        st.secrets.get("ADMIN_PASSWORD")
+        or _admin_sec.get("password")
+        or st.secrets.get("ADMIN_URL_KEY")
+        or _admin_sec.get("key", "")
+    ).strip()
+except Exception:
+    ADMIN_PASSWORD = ""
 
 DATA_PATH = "sales_data.parquet"
 LOG_PATH = "upload_log.json"
@@ -2026,13 +2039,6 @@ def render_drill_bar(key_prefix="trend"):
             st.session_state["trend_drill_idx"] = max(0, idx - 1)
             st.rerun()
 
-# --- URL Route Check (?admin=1 -> Full Admin Version | Normal URL -> Reports-Only User Version) ---
-_q_admin = str(st.query_params.get("admin", "")).strip()
-is_admin_url = (_q_admin == "1")
-
-if not is_admin_url:
-    inject_public_security_shield()
-
 APP_LOGO_SVG = (
     '<svg class="app-logo" width="42" height="42" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">'
     '<defs><linearGradient id="sarGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">'
@@ -2047,6 +2053,55 @@ APP_LOGO_SVG = (
     '<path d="M26.2 8.2H30.3V12.3" stroke="#bbf7d0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
     '</svg>'
 )
+
+# --- URL Route Check (?admin=1 -> Password-Protected Full Admin | Normal URL -> Reports-Only User Version) ---
+_q_admin = str(st.query_params.get("admin", "")).strip()
+wants_admin = (_q_admin == "1")
+
+if wants_admin:
+    if "admin_authenticated" not in st.session_state:
+        st.session_state["admin_authenticated"] = False
+
+    if not st.session_state["admin_authenticated"]:
+        st.markdown("""
+        <style>
+            section[data-testid="stSidebar"],
+            div[data-testid="stSidebarCollapsedControl"],
+            div[data-testid="collapsedControl"] {
+                display: none !important;
+            }
+        </style>
+        """, unsafe_allow_html=True)
+
+        st.markdown(
+            f'<div class="header-wrap">{APP_LOGO_SVG}'
+            '<span class="main-title">Sales Analytics &amp; Reports</span></div>',
+            unsafe_allow_html=True,
+        )
+
+        _, mid_col, _ = st.columns([1.25, 1.5, 1.25])
+        with mid_col:
+            with st.container(border=True):
+                st.subheader("🔒 Admin Login")
+                if not ADMIN_PASSWORD:
+                    st.warning("Admin access enable karva mate Streamlit Secrets ma `ADMIN_PASSWORD` set karo.")
+                else:
+                    st.caption("Full Admin Dashboard, Excel Export ane Data Upload access karva password nakho.")
+                    with st.form("admin_login_form", clear_on_submit=True):
+                        pwd_input = st.text_input("Admin Password", type="password", placeholder="Enter admin password...")
+                        submitted = st.form_submit_button("🔓 Unlock Admin Version", type="primary", use_container_width=True)
+                        if submitted:
+                            if hmac.compare_digest(pwd_input.strip(), ADMIN_PASSWORD):
+                                st.session_state["admin_authenticated"] = True
+                                st.rerun()
+                            else:
+                                st.error("Invalid password. Fari try karo.")
+        st.stop()
+
+    is_admin_url = True
+else:
+    is_admin_url = False
+    inject_public_security_shield()
 
 st.markdown(
     f'<div class="header-wrap">{APP_LOGO_SVG}'
@@ -2098,6 +2153,12 @@ if has_data:
     sel_shape_type = st.sidebar.multiselect("Shape Type", opts["Shape Type"], key="sb_shape_type")
     sel_country = st.sidebar.multiselect("Customer Country", opts["Customer Country"], key="sb_country")
     sel_sp = st.sidebar.multiselect("Sales Person", opts["Sales Person"], key="sb_sp")
+
+    if is_admin_url:
+        st.sidebar.markdown("---")
+        if st.sidebar.button("🔒 Lock Admin Session", use_container_width=True, key="sb_lock_admin"):
+            st.session_state["admin_authenticated"] = False
+            st.rerun()
 
     # 3. Top Slicers: Bidirectional Click & Drag-to-Select (Year, Shape, Color, Clarity) + Size (Min-Max only)
     year_opts = [v for v in opts["Year"] if v != "Unknown"] or opts["Year"]
@@ -2514,7 +2575,13 @@ with tab2:
 # --- TAB 3: UPLOAD & GITHUB DB (ADMIN URL ?admin=1 ONLY) ---
 if is_admin_url and tab3 is not None:
     with tab3:
-        st.subheader("Append / Replace Sales Data in GitHub DB")
+        hdr_l, hdr_r = st.columns([4.2, 1])
+        with hdr_l:
+            st.subheader("Append / Replace Sales Data in GitHub DB")
+        with hdr_r:
+            if st.button("🔒 Lock Admin", use_container_width=True, key="btn_lock_admin_tab3"):
+                st.session_state["admin_authenticated"] = False
+                st.rerun()
 
         if has_data:
             _opts = store["opts"]
