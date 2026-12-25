@@ -398,7 +398,7 @@ def inject_drag_slicer_js():
             let commitTimer = null;
 
             function readAllSlicers() {
-                const payload = { shape: [], color: [], clarity: [] };
+                const payload = { year: [], shape: [], color: [], clarity: [] };
                 d.querySelectorAll(".ds-pill-grid").forEach(function(grid) {
                     const key = grid.getAttribute("data-slicer");
                     if (!key) return;
@@ -1642,14 +1642,13 @@ if has_data:
     if opts["min_d"] is not None and opts["max_d"] is not None:
         date_range = st.sidebar.date_input("Invoice Date Range", [opts["min_d"], opts["max_d"]], key="sb_date_range")
 
-    sel_year = st.sidebar.multiselect("Year", opts["Year"], key="sb_year")
     sel_handler = st.sidebar.multiselect("Handler", opts["Handler"], key="sb_handler")
     sel_shape_type = st.sidebar.multiselect("Shape Type", opts["Shape Type"], key="sb_shape_type")
     sel_country = st.sidebar.multiselect("Customer Country", opts["Customer Country"], key="sb_country")
     sel_sp = st.sidebar.multiselect("Sales Person", opts["Sales Person"], key="sb_sp")
 
-    # 3. Top Slicers: Drag-and-Select Pills (Shape, Color, Clarity) + Size (Min-Max only)
-    _DEFAULT_SLICER_JSON = '{"shape":[],"color":[],"clarity":[]}'
+    # 3. Top Slicers: Drag-and-Select Pills (Year, Shape, Color, Clarity) + Size (Min-Max only)
+    _DEFAULT_SLICER_JSON = '{"year":[],"shape":[],"color":[],"clarity":[]}'
     if "slicer_sync_json" not in st.session_state:
         st.session_state["slicer_sync_json"] = _DEFAULT_SLICER_JSON
 
@@ -1671,21 +1670,26 @@ if has_data:
     except Exception:
         _parsed_sl = {}
 
+    year_opts = [v for v in opts["Year"] if v != "Unknown"] or opts["Year"]
     shape_slicer_col = "Shape" if any(v != "Unknown" for v in opts["Shape"]) else "Shape Type"
     shape_opts = [v for v in opts[shape_slicer_col] if v != "Unknown"] or opts[shape_slicer_col]
     color_opts = [v for v in opts["Color"] if v != "Unknown"] or opts["Color"]
     clarity_opts = [v for v in opts["Clarity"] if v != "Unknown"] or opts["Clarity"]
 
+    _year_set = set(year_opts)
     _shape_set = set(shape_opts)
     _color_set = set(color_opts)
     _clarity_set = set(clarity_opts)
 
+    sel_year = [v for v in _parsed_sl.get("year", []) if v in _year_set]
     sel_shape = [v for v in _parsed_sl.get("shape", []) if v in _shape_set]
     sel_color = [v for v in _parsed_sl.get("color", []) if v in _color_set]
     sel_clarity = [v for v in _parsed_sl.get("clarity", []) if v in _clarity_set]
 
     with st.container(border=True):
-        s_r1_c1, s_r1_c2, s_r1_c3 = st.columns([3.3, 1.5, 0.45])
+        s_r1_c0, s_r1_c1, s_r1_c2, s_r1_c3 = st.columns([1.2, 2.55, 1.35, 0.4])
+        with s_r1_c0:
+            render_drag_slicer("📅 Year", "year", year_opts, sel_year)
         with s_r1_c1:
             render_drag_slicer("💎 Shape", "shape", shape_opts, sel_shape)
         with s_r1_c2:
@@ -1718,9 +1722,9 @@ if has_data:
                 )
         with s_r1_c3:
             st.markdown('<div class="slicer-lbl">&nbsp;</div>', unsafe_allow_html=True)
-            st.button("↺", key="btn_reset_slicers", help="Reset Shape, Size, Color & Clarity slicers", on_click=_reset_top_slicers, use_container_width=True)
+            st.button("↺", key="btn_reset_slicers", help="Reset Year, Shape, Size, Color & Clarity slicers", on_click=_reset_top_slicers, use_container_width=True)
 
-        s_r2_c1, s_r2_c2 = st.columns([2.7, 2.55])
+        s_r2_c1, s_r2_c2 = st.columns([2.75, 2.75])
         with s_r2_c1:
             render_drag_slicer("🎨 Color", "color", color_opts, sel_color)
         with s_r2_c2:
