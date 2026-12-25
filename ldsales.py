@@ -1,4 +1,6 @@
 import gc
+import os
+import tempfile
 import io
 import html
 import json
@@ -161,111 +163,6 @@ st.markdown("""
         font-weight: 700;
         white-space: nowrap;
     }
-    .slicer-hdr {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        margin-bottom: 5px;
-    }
-    .slicer-lbl {
-        font-size: 0.78rem;
-        font-weight: 700;
-        color: var(--text-color);
-        opacity: 0.9;
-        margin-bottom: 4px;
-        letter-spacing: 0.01em;
-    }
-    .slicer-hdr .slicer-lbl {
-        margin-bottom: 0;
-    }
-    .ds-hint {
-        font-size: 0.68rem;
-        font-weight: 500;
-        opacity: 0.52;
-        margin-left: 4px;
-    }
-    .ds-count {
-        display: inline-block;
-        background: rgba(22, 163, 74, 0.18);
-        color: #16a34a;
-        border: 1px solid rgba(22, 163, 74, 0.35);
-        border-radius: 999px;
-        padding: 0 6px;
-        font-size: 0.68rem;
-        font-weight: 700;
-        margin-left: 5px;
-    }
-    .ds-clear-chip {
-        appearance: none;
-        -webkit-appearance: none;
-        background: rgba(220, 38, 38, 0.12);
-        color: #ef4444;
-        border: 1px solid rgba(220, 38, 38, 0.32);
-        border-radius: 999px;
-        padding: 1px 8px;
-        font-size: 0.68rem;
-        font-weight: 700;
-        cursor: pointer;
-        line-height: 1.3;
-    }
-    .ds-clear-chip:hover {
-        background: rgba(220, 38, 38, 0.22);
-    }
-    .ds-pill-grid {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
-        user-select: none;
-        -webkit-user-select: none;
-        touch-action: pan-y;
-        padding: 2px 0;
-    }
-    .ds-pill {
-        appearance: none;
-        -webkit-appearance: none;
-        padding: 4px 10px;
-        min-height: 28px;
-        border-radius: 7px;
-        border: 1px solid rgba(148, 163, 184, 0.36);
-        background: rgba(148, 163, 184, 0.10);
-        color: var(--text-color);
-        font-size: 0.77rem;
-        font-weight: 600;
-        line-height: 1.15;
-        cursor: pointer;
-        user-select: none;
-        -webkit-user-select: none;
-        -webkit-user-drag: none;
-        touch-action: none;
-        transition: background-color 0.08s ease, border-color 0.08s ease, color 0.08s ease;
-    }
-    .ds-pill:hover {
-        border-color: #16a34a;
-        background: rgba(22, 163, 74, 0.14);
-    }
-    .ds-pill.active {
-        background: #16a34a !important;
-        border-color: #22c55e !important;
-        color: #ffffff !important;
-        font-weight: 700;
-        box-shadow: 0 1px 5px rgba(22, 163, 74, 0.32);
-    }
-    div.element-container:has(input[aria-label="__ds_slicer_bridge__"]),
-    div[data-testid="stElementContainer"]:has(input[aria-label="__ds_slicer_bridge__"]),
-    div[data-testid="stTextInput"]:has(input[aria-label="__ds_slicer_bridge__"]) {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        width: 1px !important;
-        height: 1px !important;
-        opacity: 0 !important;
-        pointer-events: none !important;
-        overflow: hidden !important;
-        z-index: -1 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }
     iframe[height="0"] {
         display: none !important;
     }
@@ -359,163 +256,616 @@ def render_kpi_row(cards):
     st.markdown("".join(parts), unsafe_allow_html=True)
 
 
-def render_drag_slicer(label, slicer_key, options, selected_vals):
-    """Render Excel-style clickable & drag-to-select pill slicer."""
-    sel_set = set(selected_vals)
-    cnt_html = f'<span class="ds-count">{len(sel_set)}</span>' if sel_set else ""
-    clr_html = (
-        f'<button type="button" class="ds-clear-chip" data-clear="{html.escape(slicer_key, quote=True)}">Clear ×</button>'
-        if sel_set
-        else ""
+_DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --bg: #0e1117;
+    --sec-bg: #161b22;
+    --txt: #fafafa;
+    --muted: rgba(250, 250, 250, 0.58);
+    --border: rgba(148, 163, 184, 0.28);
+    --pill-bg: rgba(148, 163, 184, 0.11);
+    --pill-brd: rgba(148, 163, 184, 0.34);
+    --input-bg: rgba(15, 23, 42, 0.55);
+    --font: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--txt);
+    font-family: var(--font);
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .slicer-card {
+    background: var(--sec-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .row-1 {
+    display: grid;
+    grid-template-columns: minmax(150px, 1.15fr) minmax(240px, 2.55fr) minmax(170px, 1.3fr) 38px;
+    gap: 12px;
+    align-items: start;
+  }
+  .row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .row-1 {
+      grid-template-columns: 1fr 1fr;
+    }
+    .row-2 {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 560px) {
+    .row-1 {
+      grid-template-columns: 1fr;
+    }
+  }
+  .slicer-box {
+    min-width: 0;
+  }
+  .slicer-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+    min-height: 20px;
+  }
+  .slicer-lbl {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--txt);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    letter-spacing: 0.01em;
+  }
+  .ds-hint {
+    font-size: 0.67rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .ds-count {
+    display: inline-block;
+    background: rgba(22, 163, 74, 0.20);
+    color: #22c55e;
+    border: 1px solid rgba(34, 197, 94, 0.42);
+    border-radius: 999px;
+    padding: 0 6px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .ds-clear-chip {
+    appearance: none;
+    -webkit-appearance: none;
+    background: rgba(220, 38, 38, 0.14);
+    color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.36);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 0.67rem;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .ds-clear-chip:hover {
+    background: rgba(220, 38, 38, 0.25);
+  }
+  .ds-pill-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    touch-action: none;
+  }
+  .ds-pill {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 4px 10px;
+    min-height: 28px;
+    border-radius: 7px;
+    border: 1px solid var(--pill-brd);
+    background: var(--pill-bg);
+    color: var(--txt);
+    font-family: var(--font);
+    font-size: 0.77rem;
+    font-weight: 600;
+    line-height: 1.15;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    transition: background-color 0.06s ease, border-color 0.06s ease, color 0.06s ease;
+  }
+  .ds-pill:hover {
+    border-color: #16a34a;
+    background: rgba(22, 163, 74, 0.16);
+  }
+  .ds-pill.active {
+    background: #16a34a !important;
+    border-color: #22c55e !important;
+    color: #ffffff !important;
+    font-weight: 700;
+    box-shadow: 0 1px 5px rgba(22, 163, 74, 0.32);
+  }
+  .size-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .size-input {
+    width: 100%;
+    height: 30px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--pill-brd);
+    background: var(--input-bg);
+    color: var(--txt);
+    font-family: var(--font);
+    font-size: 0.80rem;
+    font-weight: 600;
+    outline: none;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .size-input:focus {
+    border-color: #16a34a;
+    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.22);
+  }
+  .size-input::placeholder {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .reset-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .reset-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 30px;
+    width: 100%;
+    border-radius: 7px;
+    border: 1px solid var(--pill-brd);
+    background: var(--pill-bg);
+    color: var(--txt);
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.1s ease, border-color 0.1s ease;
+  }
+  .reset-btn:hover {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.16);
+    color: #ef4444;
+  }
+</style>
+</head>
+<body>
+<div class="slicer-card" id="slicerCard">
+  <div class="row-1">
+    <div class="slicer-box" id="box-year"></div>
+    <div class="slicer-box" id="box-shape"></div>
+    <div class="slicer-box">
+      <div class="slicer-hdr">
+        <div class="slicer-lbl">⚖️ Size (Cts) <span class="ds-hint" id="sizeHint"></span></div>
+      </div>
+      <div class="size-inputs">
+        <input type="number" step="0.01" min="0" class="size-input" id="minSize" placeholder="Min" />
+        <input type="number" step="0.01" min="0" class="size-input" id="maxSize" placeholder="Max" />
+      </div>
+    </div>
+    <div class="reset-wrap">
+      <div class="slicer-hdr"><div class="slicer-lbl">&nbsp;</div></div>
+      <button type="button" class="reset-btn" id="resetBtn" title="Reset Year, Shape, Size, Color & Clarity slicers">↺</button>
+    </div>
+  </div>
+  <div class="row-2">
+    <div class="slicer-box" id="box-color"></div>
+    <div class="slicer-box" id="box-clarity"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  function sendToStreamlit(type, data) {
+    window.parent.postMessage(
+      Object.assign({ isStreamlitMessage: true, type: type }, data || {}),
+      "*"
+    );
+  }
+
+  const cardEl = document.getElementById("slicerCard");
+  const minInput = document.getElementById("minSize");
+  const maxInput = document.getElementById("maxSize");
+  const sizeHint = document.getElementById("sizeHint");
+  const resetBtn = document.getElementById("resetBtn");
+
+  const SLICER_META = [
+    { key: "year", boxId: "box-year", label: "📅 Year", optKey: "year_opts" },
+    { key: "shape", boxId: "box-shape", label: "💎 Shape", optKey: "shape_opts" },
+    { key: "color", boxId: "box-color", label: "🎨 Color", optKey: "color_opts" },
+    { key: "clarity", boxId: "box-clarity", label: "✨ Clarity", optKey: "clarity_opts" }
+  ];
+
+  let optionsMap = { year: [], shape: [], color: [], clarity: [] };
+  let state = { year: [], shape: [], color: [], clarity: [], min_size: null, max_size: null };
+  let lastSentJson = "";
+  let drag = null;
+  let sizeTimer = null;
+
+  function updateHeight() {
+    if (!cardEl) return;
+    const h = Math.ceil(cardEl.getBoundingClientRect().height) + 4;
+    if (h > 20) sendToStreamlit("streamlit:setFrameHeight", { height: h });
+  }
+
+  function applyTheme(theme) {
+    if (!theme) return;
+    const root = document.documentElement;
+    const isLight = theme.base === "light";
+    if (theme.backgroundColor) root.style.setProperty("--bg", theme.backgroundColor);
+    if (theme.secondaryBackgroundColor) root.style.setProperty("--sec-bg", theme.secondaryBackgroundColor);
+    if (theme.textColor) root.style.setProperty("--txt", theme.textColor);
+    if (theme.font) root.style.setProperty("--font", theme.font);
+    if (isLight) {
+      root.style.setProperty("--muted", "rgba(15, 23, 42, 0.56)");
+      root.style.setProperty("--border", "rgba(15, 23, 42, 0.16)");
+      root.style.setProperty("--pill-bg", "rgba(15, 23, 42, 0.05)");
+      root.style.setProperty("--pill-brd", "rgba(15, 23, 42, 0.22)");
+      root.style.setProperty("--input-bg", "#ffffff");
+    } else {
+      root.style.setProperty("--muted", "rgba(248, 250, 252, 0.56)");
+      root.style.setProperty("--border", "rgba(148, 163, 184, 0.28)");
+      root.style.setProperty("--pill-bg", "rgba(148, 163, 184, 0.11)");
+      root.style.setProperty("--pill-brd", "rgba(148, 163, 184, 0.34)");
+      root.style.setProperty("--input-bg", "rgba(15, 23, 42, 0.55)");
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function parseNum(str) {
+    if (str === null || str === undefined) return null;
+    const t = String(str).trim();
+    if (t === "") return null;
+    const n = Number(t);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+
+  function renderOneSlicer(meta) {
+    const box = document.getElementById(meta.boxId);
+    if (!box) return;
+    const opts = optionsMap[meta.key] || [];
+    const selSet = new Set(state[meta.key] || []);
+    const cntHtml = selSet.size > 0 ? '<span class="ds-count">' + selSet.size + "</span>" : "";
+    const clrHtml = selSet.size > 0
+      ? '<button type="button" class="ds-clear-chip" data-clear="' + meta.key + '">Clear ×</button>'
+      : "";
+
+    let html =
+      '<div class="slicer-hdr">' +
+      '<div class="slicer-lbl">' + meta.label + cntHtml + '<span class="ds-hint">(Click / Drag)</span></div>' +
+      clrHtml +
+      "</div>" +
+      '<div class="ds-pill-grid" data-slicer="' + meta.key + '">';
+
+    for (let i = 0; i < opts.length; i++) {
+      const val = String(opts[i]);
+      const cls = selSet.has(val) ? "ds-pill active" : "ds-pill";
+      html += '<button type="button" class="' + cls + '" data-idx="' + i + '" data-val="' + escapeHtml(val) + '" draggable="false">' + escapeHtml(val) + "</button>";
+    }
+    html += "</div>";
+    box.innerHTML = html;
+  }
+
+  function renderAll() {
+    for (let i = 0; i < SLICER_META.length; i++) {
+      renderOneSlicer(SLICER_META[i]);
+    }
+    if (document.activeElement !== minInput) {
+      minInput.value = state.min_size !== null && state.min_size !== undefined ? String(state.min_size) : "";
+    }
+    if (document.activeElement !== maxInput) {
+      maxInput.value = state.max_size !== null && state.max_size !== undefined ? String(state.max_size) : "";
+    }
+    updateHeight();
+  }
+
+  function commitState() {
+    const payload = {
+      year: state.year.slice(),
+      shape: state.shape.slice(),
+      color: state.color.slice(),
+      clarity: state.clarity.slice(),
+      min_size: state.min_size,
+      max_size: state.max_size
+    };
+    const serialized = JSON.stringify(payload);
+    if (serialized === lastSentJson) return;
+    lastSentJson = serialized;
+    sendToStreamlit("streamlit:setComponentValue", {
+      value: payload,
+      dataType: "json"
+    });
+  }
+
+  function findPillAtPoint(grid, pills, clientX, clientY) {
+    const el = document.elementFromPoint(clientX, clientY);
+    const direct = el && el.closest ? el.closest(".ds-pill") : null;
+    if (direct && direct.closest(".ds-pill-grid") === grid) return direct;
+
+    const gRect = grid.getBoundingClientRect();
+    if (clientX < gRect.left - 8 || clientX > gRect.right + 8 || clientY < gRect.top - 8 || clientY > gRect.bottom + 8) {
+      return null;
+    }
+    let bestPill = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < pills.length; i++) {
+      const r = pills[i].getBoundingClientRect();
+      const dx = clientX < r.left ? r.left - clientX : (clientX > r.right ? clientX - r.right : 0);
+      const dy = clientY < r.top ? r.top - clientY : (clientY > r.bottom ? clientY - r.bottom : 0);
+      const dist = dx * dx + dy * dy * 4;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestPill = pills[i];
+      }
+    }
+    return bestDist <= 400 ? bestPill : null;
+  }
+
+  document.addEventListener("pointerdown", function(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+
+    const clearBtn = e.target && e.target.closest ? e.target.closest(".ds-clear-chip") : null;
+    if (clearBtn) {
+      e.preventDefault();
+      const key = clearBtn.getAttribute("data-clear");
+      if (key && state[key]) {
+        state[key] = [];
+        const meta = SLICER_META.find(function(m) { return m.key === key; });
+        if (meta) renderOneSlicer(meta);
+        updateHeight();
+        commitState();
+      }
+      return;
+    }
+
+    const pill = e.target && e.target.closest ? e.target.closest(".ds-pill") : null;
+    if (!pill) return;
+    const grid = pill.closest(".ds-pill-grid");
+    if (!grid) return;
+    const key = grid.getAttribute("data-slicer");
+    if (!key) return;
+
+    e.preventDefault();
+    const pills = Array.from(grid.querySelectorAll(".ds-pill"));
+    const startIdx = pills.indexOf(pill);
+    if (startIdx < 0) return;
+
+    const initialStates = pills.map(function(b) { return b.classList.contains("active"); });
+    const targetActive = !initialStates[startIdx];
+
+    drag = {
+      key: key,
+      grid: grid,
+      pills: pills,
+      startIdx: startIdx,
+      initialStates: initialStates,
+      targetActive: targetActive
+    };
+    pill.classList.toggle("active", targetActive);
+  });
+
+  document.addEventListener("pointermove", function(e) {
+    if (!drag) return;
+    const pill = findPillAtPoint(drag.grid, drag.pills, e.clientX, e.clientY);
+    if (!pill) return;
+    const currIdx = drag.pills.indexOf(pill);
+    if (currIdx < 0) return;
+
+    const lo = Math.min(drag.startIdx, currIdx);
+    const hi = Math.max(drag.startIdx, currIdx);
+    for (let i = 0; i < drag.pills.length; i++) {
+      const active = (i >= lo && i <= hi) ? drag.targetActive : drag.initialStates[i];
+      drag.pills[i].classList.toggle("active", active);
+    }
+  });
+
+  function finishDrag() {
+    if (!drag) return;
+    const activeDrag = drag;
+    drag = null;
+
+    const nextVals = [];
+    for (let i = 0; i < activeDrag.pills.length; i++) {
+      if (activeDrag.pills[i].classList.contains("active")) {
+        nextVals.push(activeDrag.pills[i].getAttribute("data-val"));
+      }
+    }
+    state[activeDrag.key] = nextVals;
+    const meta = SLICER_META.find(function(m) { return m.key === activeDrag.key; });
+    if (meta) renderOneSlicer(meta);
+    updateHeight();
+    commitState();
+  }
+
+  window.addEventListener("pointerup", finishDrag);
+  window.addEventListener("pointercancel", finishDrag);
+
+  function syncSizeInputs(immediate) {
+    state.min_size = parseNum(minInput.value);
+    state.max_size = parseNum(maxInput.value);
+    if (sizeTimer) {
+      clearTimeout(sizeTimer);
+      sizeTimer = null;
+    }
+    if (immediate) {
+      commitState();
+    } else {
+      sizeTimer = setTimeout(function() {
+        sizeTimer = null;
+        commitState();
+      }, 650);
+    }
+  }
+
+  minInput.addEventListener("input", function() { syncSizeInputs(false); });
+  maxInput.addEventListener("input", function() { syncSizeInputs(false); });
+  minInput.addEventListener("change", function() { syncSizeInputs(true); });
+  maxInput.addEventListener("change", function() { syncSizeInputs(true); });
+  minInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") { syncSizeInputs(true); minInput.blur(); }
+  });
+  maxInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") { syncSizeInputs(true); maxInput.blur(); }
+  });
+
+  resetBtn.addEventListener("click", function() {
+    if (sizeTimer) {
+      clearTimeout(sizeTimer);
+      sizeTimer = null;
+    }
+    state = { year: [], shape: [], color: [], clarity: [], min_size: null, max_size: null };
+    minInput.value = "";
+    maxInput.value = "";
+    renderAll();
+    commitState();
+  });
+
+  window.addEventListener("message", function(event) {
+    const data = event.data;
+    if (!data || data.type !== "streamlit:render") return;
+    if (data.theme) applyTheme(data.theme);
+
+    const args = data.args || {};
+    optionsMap = {
+      year: Array.isArray(args.year_opts) ? args.year_opts : [],
+      shape: Array.isArray(args.shape_opts) ? args.shape_opts : [],
+      color: Array.isArray(args.color_opts) ? args.color_opts : [],
+      clarity: Array.isArray(args.clarity_opts) ? args.clarity_opts : []
+    };
+
+    if (typeof args.min_cts === "number" && typeof args.max_cts === "number") {
+      sizeHint.textContent = "(" + args.min_cts.toFixed(2) + " – " + args.max_cts.toFixed(2) + ")";
+    }
+
+    if (drag) return;
+
+    if (args.selected && typeof args.selected === "object") {
+      state = {
+        year: Array.isArray(args.selected.year) ? args.selected.year.slice() : [],
+        shape: Array.isArray(args.selected.shape) ? args.selected.shape.slice() : [],
+        color: Array.isArray(args.selected.color) ? args.selected.color.slice() : [],
+        clarity: Array.isArray(args.selected.clarity) ? args.selected.clarity.slice() : [],
+        min_size: args.selected.min_size !== undefined ? args.selected.min_size : null,
+        max_size: args.selected.max_size !== undefined ? args.selected.max_size : null
+      };
+      lastSentJson = JSON.stringify(state);
+    }
+
+    renderAll();
+  });
+
+  if (typeof ResizeObserver !== "undefined" && cardEl) {
+    const ro = new ResizeObserver(function() { updateHeight(); });
+    ro.observe(cardEl);
+  }
+  window.addEventListener("resize", updateHeight);
+
+  sendToStreamlit("streamlit:componentReady", { apiVersion: 1 });
+  updateHeight();
+})();
+</script>
+</body>
+</html>
+"""
+
+_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v2")
+
+
+def _ensure_drag_slicer_files():
+    os.makedirs(_SLICER_COMP_DIR, exist_ok=True)
+    html_path = os.path.join(_SLICER_COMP_DIR, "index.html")
+    need_write = True
+    if os.path.exists(html_path):
+        try:
+            with open(html_path, "r", encoding="utf-8") as _f:
+                if _f.read() == _DRAG_SLICER_COMPONENT_HTML:
+                    need_write = False
+        except Exception:
+            need_write = True
+    if need_write:
+        with open(html_path, "w", encoding="utf-8") as _f:
+            _f.write(_DRAG_SLICER_COMPONENT_HTML)
+
+
+@st.cache_resource
+def _get_drag_slicer_component():
+    _ensure_drag_slicer_files()
+    return components.declare_component("sar_drag_slicer_v2", path=_SLICER_COMP_DIR)
+
+
+def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, min_cts, max_cts):
+    """Render native bidirectional Click & Drag-to-Select slicers for Year, Shape, Size (Min-Max), Color, Clarity."""
+    _ensure_drag_slicer_files()
+    comp = _get_drag_slicer_component()
+    default_state = {
+        "year": [],
+        "shape": [],
+        "color": [],
+        "clarity": [],
+        "min_size": None,
+        "max_size": None,
+    }
+    prev_state = st.session_state.get("top_drag_slicers")
+    if not isinstance(prev_state, dict):
+        prev_state = default_state
+
+    res = comp(
+        year_opts=year_opts,
+        shape_opts=shape_opts,
+        color_opts=color_opts,
+        clarity_opts=clarity_opts,
+        min_cts=float(min_cts),
+        max_cts=float(max_cts),
+        selected=prev_state,
+        default=default_state,
+        key="top_drag_slicers",
     )
-    parts = [
-        f'<div class="slicer-hdr">'
-        f'<div class="slicer-lbl">{label}{cnt_html}<span class="ds-hint">(Click or Drag)</span></div>'
-        f'{clr_html}</div>',
-        f'<div class="ds-pill-grid" data-slicer="{html.escape(slicer_key, quote=True)}">',
-    ]
-    for opt in options:
-        opt_s = str(opt)
-        cls = "ds-pill active" if opt_s in sel_set else "ds-pill"
-        esc_val = html.escape(opt_s, quote=True)
-        parts.append(f'<button type="button" class="{cls}" data-val="{esc_val}" draggable="false">{html.escape(opt_s)}</button>')
-    parts.append("</div>")
-    st.markdown("".join(parts), unsafe_allow_html=True)
-
-
-def inject_drag_slicer_js():
-    """Enable smooth click-and-drag range selection & deselection on Shape, Color, and Clarity slicers."""
-    components.html("""
-    <script>
-    (function() {
-        try {
-            const w = window.parent;
-            const d = w.document;
-            if (!d || w.__sarDragSlicerInstalled) return;
-            w.__sarDragSlicerInstalled = true;
-
-            let drag = null;
-            let commitTimer = null;
-
-            function readAllSlicers() {
-                const payload = { year: [], shape: [], color: [], clarity: [] };
-                d.querySelectorAll(".ds-pill-grid").forEach(function(grid) {
-                    const key = grid.getAttribute("data-slicer");
-                    if (!key) return;
-                    const vals = [];
-                    grid.querySelectorAll(".ds-pill.active").forEach(function(btn) {
-                        vals.push(btn.getAttribute("data-val"));
-                    });
-                    payload[key] = vals;
-                });
-                return payload;
-            }
-
-            function syncToStreamlit(payload) {
-                const inputEl = d.querySelector('input[aria-label="__ds_slicer_bridge__"], input[placeholder="__ds_slicer_bridge__"]');
-                if (!inputEl) return;
-                const nextVal = JSON.stringify(payload);
-                if (inputEl.value === nextVal) return;
-
-                if (commitTimer) {
-                    w.clearTimeout(commitTimer);
-                    commitTimer = null;
-                }
-
-                try { inputEl.focus({ preventScroll: true }); } catch (err) {}
-                const desc = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value");
-                if (desc && desc.set) {
-                    desc.set.call(inputEl, nextVal);
-                } else {
-                    inputEl.value = nextVal;
-                }
-                inputEl.dispatchEvent(new w.Event("input", { bubbles: true }));
-                inputEl.dispatchEvent(new w.Event("change", { bubbles: true }));
-
-                commitTimer = w.setTimeout(function() {
-                    const enterOpts = {
-                        key: "Enter",
-                        code: "Enter",
-                        keyCode: 13,
-                        which: 13,
-                        bubbles: true,
-                        cancelable: true
-                    };
-                    inputEl.dispatchEvent(new w.KeyboardEvent("keydown", enterOpts));
-                    inputEl.dispatchEvent(new w.KeyboardEvent("keyup", enterOpts));
-                    try { inputEl.blur(); } catch (err) {}
-                }, 35);
-            }
-
-            d.addEventListener("pointerdown", function(e) {
-                if (e.button !== undefined && e.button !== 0) return;
-
-                const clearBtn = e.target && e.target.closest ? e.target.closest(".ds-clear-chip") : null;
-                if (clearBtn) {
-                    e.preventDefault();
-                    const key = clearBtn.getAttribute("data-clear");
-                    const grid = d.querySelector('.ds-pill-grid[data-slicer="' + key + '"]');
-                    if (grid) {
-                        grid.querySelectorAll(".ds-pill.active").forEach(function(b) {
-                            b.classList.remove("active");
-                        });
-                        syncToStreamlit(readAllSlicers());
-                    }
-                    return;
-                }
-
-                const pill = e.target && e.target.closest ? e.target.closest(".ds-pill") : null;
-                if (!pill) return;
-                const grid = pill.closest(".ds-pill-grid");
-                if (!grid) return;
-
-                e.preventDefault();
-                const pills = Array.from(grid.querySelectorAll(".ds-pill"));
-                const startIdx = pills.indexOf(pill);
-                if (startIdx < 0) return;
-
-                const initialStates = pills.map(function(b) { return b.classList.contains("active"); });
-                const targetActive = !initialStates[startIdx];
-
-                drag = {
-                    grid: grid,
-                    pills: pills,
-                    startIdx: startIdx,
-                    initialStates: initialStates,
-                    targetActive: targetActive
-                };
-                pill.classList.toggle("active", targetActive);
-            }, true);
-
-            d.addEventListener("pointermove", function(e) {
-                if (!drag) return;
-                const el = d.elementFromPoint(e.clientX, e.clientY);
-                const pill = el && el.closest ? el.closest(".ds-pill") : null;
-                if (!pill || pill.closest(".ds-pill-grid") !== drag.grid) return;
-
-                const currIdx = drag.pills.indexOf(pill);
-                if (currIdx < 0) return;
-
-                const lo = Math.min(drag.startIdx, currIdx);
-                const hi = Math.max(drag.startIdx, currIdx);
-                for (let i = 0; i < drag.pills.length; i++) {
-                    const shouldBeActive = (i >= lo && i <= hi) ? drag.targetActive : drag.initialStates[i];
-                    drag.pills[i].classList.toggle("active", shouldBeActive);
-                }
-            }, true);
-
-            function finishDrag() {
-                if (!drag) return;
-                drag = null;
-                syncToStreamlit(readAllSlicers());
-            }
-
-            w.addEventListener("pointerup", finishDrag, true);
-            w.addEventListener("pointercancel", finishDrag, true);
-        } catch (err) {}
-    })();
-    </script>
-    """, height=0)
+    return res if isinstance(res, dict) else default_state
 
 
 def gh_headers(raw=False):
@@ -997,7 +1347,16 @@ def inject_public_security_shield():
                 }
             }, true);
 
-            w.addEventListener("blur", function() { showCurtain(0); });
+            w.addEventListener("blur", function() {
+                w.setTimeout(function() {
+                    const active = d.activeElement;
+                    if (active && active.tagName === "IFRAME") {
+                        const info = ((active.src || "") + " " + (active.title || "")).toLowerCase();
+                        if (info.indexOf("sar_drag_slicer") >= 0) return;
+                    }
+                    if (!d.hasFocus || !d.hasFocus()) showCurtain(0);
+                }, 35);
+            });
             w.addEventListener("focus", function() { hideCurtain(); });
             d.addEventListener("visibilitychange", function() {
                 if (d.hidden) showCurtain(0);
@@ -1647,90 +2006,43 @@ if has_data:
     sel_country = st.sidebar.multiselect("Customer Country", opts["Customer Country"], key="sb_country")
     sel_sp = st.sidebar.multiselect("Sales Person", opts["Sales Person"], key="sb_sp")
 
-    # 3. Top Slicers: Drag-and-Select Pills (Year, Shape, Color, Clarity) + Size (Min-Max only)
-    _DEFAULT_SLICER_JSON = '{"year":[],"shape":[],"color":[],"clarity":[]}'
-    if "slicer_sync_json" not in st.session_state:
-        st.session_state["slicer_sync_json"] = _DEFAULT_SLICER_JSON
-
-    def _reset_top_slicers():
-        st.session_state["slicer_sync_json"] = _DEFAULT_SLICER_JSON
-        st.session_state["sl_size_min"] = None
-        st.session_state["sl_size_max"] = None
-
-    raw_slicer_json = st.text_input(
-        "__ds_slicer_bridge__",
-        key="slicer_sync_json",
-        placeholder="__ds_slicer_bridge__",
-        label_visibility="collapsed",
-    )
-    try:
-        _parsed_sl = json.loads(raw_slicer_json) if raw_slicer_json else {}
-        if not isinstance(_parsed_sl, dict):
-            _parsed_sl = {}
-    except Exception:
-        _parsed_sl = {}
-
+    # 3. Top Slicers: Bidirectional Click & Drag-to-Select (Year, Shape, Color, Clarity) + Size (Min-Max only)
     year_opts = [v for v in opts["Year"] if v != "Unknown"] or opts["Year"]
     shape_slicer_col = "Shape" if any(v != "Unknown" for v in opts["Shape"]) else "Shape Type"
     shape_opts = [v for v in opts[shape_slicer_col] if v != "Unknown"] or opts[shape_slicer_col]
     color_opts = [v for v in opts["Color"] if v != "Unknown"] or opts["Color"]
     clarity_opts = [v for v in opts["Clarity"] if v != "Unknown"] or opts["Clarity"]
 
+    sl_val = render_top_drag_slicers(
+        year_opts=year_opts,
+        shape_opts=shape_opts,
+        color_opts=color_opts,
+        clarity_opts=clarity_opts,
+        min_cts=opts["min_cts"],
+        max_cts=opts["max_cts"],
+    )
+
     _year_set = set(year_opts)
     _shape_set = set(shape_opts)
     _color_set = set(color_opts)
     _clarity_set = set(clarity_opts)
 
-    sel_year = [v for v in _parsed_sl.get("year", []) if v in _year_set]
-    sel_shape = [v for v in _parsed_sl.get("shape", []) if v in _shape_set]
-    sel_color = [v for v in _parsed_sl.get("color", []) if v in _color_set]
-    sel_clarity = [v for v in _parsed_sl.get("clarity", []) if v in _clarity_set]
+    sel_year = [v for v in sl_val.get("year", []) if v in _year_set]
+    sel_shape = [v for v in sl_val.get("shape", []) if v in _shape_set]
+    sel_color = [v for v in sl_val.get("color", []) if v in _color_set]
+    sel_clarity = [v for v in sl_val.get("clarity", []) if v in _clarity_set]
 
-    with st.container(border=True):
-        s_r1_c0, s_r1_c1, s_r1_c2, s_r1_c3 = st.columns([1.2, 2.55, 1.35, 0.4])
-        with s_r1_c0:
-            render_drag_slicer("📅 Year", "year", year_opts, sel_year)
-        with s_r1_c1:
-            render_drag_slicer("💎 Shape", "shape", shape_opts, sel_shape)
-        with s_r1_c2:
-            st.markdown(
-                f'<div class="slicer-lbl">⚖️ Size (Cts) &nbsp;<span style="opacity:0.55;font-weight:500;">({opts["min_cts"]:.2f} – {opts["max_cts"]:.2f})</span></div>',
-                unsafe_allow_html=True,
-            )
-            sz_c1, sz_c2 = st.columns(2)
-            with sz_c1:
-                min_size = st.number_input(
-                    "Min Size",
-                    min_value=0.0,
-                    value=None,
-                    step=0.01,
-                    format="%.2f",
-                    placeholder="Min",
-                    key="sl_size_min",
-                    label_visibility="collapsed",
-                )
-            with sz_c2:
-                max_size = st.number_input(
-                    "Max Size",
-                    min_value=0.0,
-                    value=None,
-                    step=0.01,
-                    format="%.2f",
-                    placeholder="Max",
-                    key="sl_size_max",
-                    label_visibility="collapsed",
-                )
-        with s_r1_c3:
-            st.markdown('<div class="slicer-lbl">&nbsp;</div>', unsafe_allow_html=True)
-            st.button("↺", key="btn_reset_slicers", help="Reset Year, Shape, Size, Color & Clarity slicers", on_click=_reset_top_slicers, use_container_width=True)
+    def _safe_float(val):
+        if val is None or val == "":
+            return None
+        try:
+            f = float(val)
+            return f if f >= 0 else None
+        except Exception:
+            return None
 
-        s_r2_c1, s_r2_c2 = st.columns([2.75, 2.75])
-        with s_r2_c1:
-            render_drag_slicer("🎨 Color", "color", color_opts, sel_color)
-        with s_r2_c2:
-            render_drag_slicer("✨ Clarity", "clarity", clarity_opts, sel_clarity)
-
-    inject_drag_slicer_js()
+    min_size = _safe_float(sl_val.get("min_size"))
+    max_size = _safe_float(sl_val.get("max_size"))
 
     mask_attr = np.ones(n_total, dtype=bool)
     for col_name, sel_vals in [
