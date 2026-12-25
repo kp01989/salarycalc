@@ -166,6 +166,63 @@ st.markdown("""
     iframe[srcdoc][height="0"] {
         display: none !important;
     }
+    div.element-container:has(.trend-radio-anchor),
+    div[data-testid="stElementContainer"]:has(.trend-radio-anchor) {
+        display: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .st-key-dash_trend_metric div[data-testid="stRadio"],
+    div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]),
+    div.element-container:has(.trend-radio-anchor) + div.element-container div[data-testid="stRadio"],
+    div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"] {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+        gap: 12px !important;
+        flex-wrap: nowrap !important;
+        width: 100% !important;
+    }
+    .st-key-dash_trend_metric div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"],
+    div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]) > label[data-testid="stWidgetLabel"],
+    div.element-container:has(.trend-radio-anchor) + div.element-container div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"],
+    div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] {
+        margin-bottom: 0 !important;
+        padding-bottom: 0 !important;
+        min-height: auto !important;
+        width: auto !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+    }
+    .st-key-dash_trend_metric div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] p,
+    div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]) > label[data-testid="stWidgetLabel"] p,
+    div.element-container:has(.trend-radio-anchor) + div.element-container div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] p,
+    div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] p {
+        font-weight: 700 !important;
+        font-size: 0.86rem !important;
+        margin: 0 !important;
+    }
+    .st-key-dash_trend_metric div[role="radiogroup"],
+    div[role="radiogroup"][aria-label="Trend Metric:"],
+    div.element-container:has(.trend-radio-anchor) + div.element-container div[role="radiogroup"],
+    div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[role="radiogroup"] {
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 12px !important;
+        width: auto !important;
+    }
+    @media (max-width: 640px) {
+        .st-key-dash_trend_metric div[data-testid="stRadio"],
+        div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"],
+        .st-key-dash_trend_metric div[role="radiogroup"],
+        div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[role="radiogroup"] {
+            flex-wrap: wrap !important;
+            justify-content: flex-start !important;
+        }
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -1507,10 +1564,8 @@ def export_excel(summary_df, sheet_name="Summary"):
 DRILL_LEVELS = ["Year", "Month", "Week"]
 
 TREND_METRICS = {
-    "Sale $/Cts": {"col": "Sale_Per_Ct", "y_title": "Sale $/Cts ($)", "title": "Sale $/Cts", "hover": "$%{y:,.2f}/Ct"},
     "Net Sales ($)": {"col": "Net_Sales", "y_title": "Net Sales ($)", "title": "Net Sales ($)", "hover": "$%{y:,.2f}"},
     "P/L ($)": {"col": "PL", "y_title": "P/L ($)", "title": "P/L ($)", "hover": "$%{y:,.2f}"},
-    "P/L %": {"col": "PL_Pct", "y_title": "P/L %", "title": "P/L %", "hover": "%{y:+.2f}%"},
     "Cts": {"col": "Cts", "y_title": "Total Cts", "title": "Cts", "hover": "%{y:,.2f} Cts"},
     "Pcs": {"col": "Pcs", "y_title": "Stones (Pcs)", "title": "Pcs", "hover": "%{y:,.0f} Pcs"},
 }
@@ -2145,14 +2200,15 @@ with tab1:
             st.session_state["trend_drill_idx"] = 1
         drill_level = DRILL_LEVELS[st.session_state["trend_drill_idx"]]
 
-        _, t_mid, _ = st.columns([0.5, 3.0, 0.5])
-        with t_mid:
-            trend_metric = st.radio(
-                "Trend Metric:",
-                list(TREND_METRICS.keys()),
-                horizontal=True,
-                key="dash_trend_metric",
-            )
+        if st.session_state.get("dash_trend_metric") not in TREND_METRICS:
+            st.session_state["dash_trend_metric"] = "Net Sales ($)"
+        st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
+        trend_metric = st.radio(
+            "Trend Metric:",
+            list(TREND_METRICS.keys()),
+            horizontal=True,
+            key="dash_trend_metric",
+        )
         t_col = TREND_METRICS[trend_metric]["col"]
 
         if enable_yoy and year_1 is not None and year_2 is not None:
