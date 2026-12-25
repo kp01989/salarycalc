@@ -172,17 +172,30 @@ st.markdown("""
         margin: 0 !important;
         padding: 0 !important;
     }
+    .st-key-dash_trend_metric,
+    div.element-container:has(div[role="radiogroup"][aria-label="Trend Metric:"]),
+    div[data-testid="stElementContainer"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]),
+    div.element-container:has(.trend-radio-anchor) + div.element-container,
+    div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        display: flex !important;
+        justify-content: flex-end !important;
+        align-self: flex-end !important;
+        margin-left: auto !important;
+    }
     .st-key-dash_trend_metric div[data-testid="stRadio"],
     div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]),
     div.element-container:has(.trend-radio-anchor) + div.element-container div[data-testid="stRadio"],
     div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"] {
-        display: flex !important;
+        display: inline-flex !important;
         flex-direction: row !important;
         align-items: center !important;
         justify-content: flex-end !important;
         gap: 12px !important;
         flex-wrap: nowrap !important;
-        width: 100% !important;
+        width: fit-content !important;
+        margin-left: auto !important;
     }
     .st-key-dash_trend_metric div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"],
     div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]) > label[data-testid="stWidgetLabel"],
@@ -215,12 +228,17 @@ st.markdown("""
         width: auto !important;
     }
     @media (max-width: 640px) {
+        .st-key-dash_trend_metric,
+        div[data-testid="stElementContainer"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]) {
+            justify-content: flex-start !important;
+        }
         .st-key-dash_trend_metric div[data-testid="stRadio"],
         div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"],
         .st-key-dash_trend_metric div[role="radiogroup"],
         div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[role="radiogroup"] {
             flex-wrap: wrap !important;
             justify-content: flex-start !important;
+            margin-left: 0 !important;
         }
     }
 </style>
