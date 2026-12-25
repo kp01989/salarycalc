@@ -15,52 +15,113 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 def _build_page_icon():
-    """Generate a crisp faceted diamond favicon for the browser tab (fallback: 💎)."""
+    """Generate a sleek executive Sales Analytics favicon (rising gradient bars + glowing growth arrow)."""
     try:
-        from PIL import Image, ImageDraw
-        s = 128
+        from PIL import Image, ImageDraw, ImageFilter
+        s = 192
         yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
-        t = np.clip((xx * 0.55 + yy * 0.45) / s, 0.0, 1.0)
-        u1 = np.clip(t / 0.5, 0.0, 1.0)
-        u2 = np.clip((t - 0.5) / 0.5, 0.0, 1.0)
-        lo = t < 0.5
-        r = np.where(lo, 15 + 14 * u1, 29 - 7 * u2).astype(np.uint8)
-        g = np.where(lo, 23 + 55 * u1, 78 + 85 * u2).astype(np.uint8)
-        b = np.where(lo, 42 + 174 * u1, 216 - 142 * u2).astype(np.uint8)
+        nx, ny = xx / s, yy / s
+
+        r = np.full((s, s), 8.0, dtype=np.float32)
+        g = np.full((s, s), 14.0, dtype=np.float32)
+        b = np.full((s, s), 27.0, dtype=np.float32)
+
+        d_em = np.sqrt((nx - 0.84) ** 2 + (ny - 0.16) ** 2)
+        glow_em = np.clip(1.0 - d_em / 0.85, 0.0, 1.0) ** 2.1
+        r += glow_em * 10.0
+        g += glow_em * 124.0
+        b += glow_em * 82.0
+
+        d_bl = np.sqrt((nx - 0.16) ** 2 + (ny - 0.86) ** 2)
+        glow_bl = np.clip(1.0 - d_bl / 0.88, 0.0, 1.0) ** 2.0
+        r += glow_bl * 16.0
+        g += glow_bl * 56.0
+        b += glow_bl * 145.0
+
+        sheen = np.clip(1.0 - ny / 0.38, 0.0, 1.0) ** 2.3 * 16.0
+        r = np.clip(r + sheen, 0, 255).astype(np.uint8)
+        g = np.clip(g + sheen, 0, 255).astype(np.uint8)
+        b = np.clip(b + sheen, 0, 255).astype(np.uint8)
         a = np.full((s, s), 255, dtype=np.uint8)
         bg = Image.fromarray(np.dstack([r, g, b, a]), mode="RGBA")
 
         img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        pad = max(2, int(round(s * 0.03)))
+        rad = int(round(s * 0.23))
         mask = Image.new("L", (s, s), 0)
-        ImageDraw.Draw(mask).rounded_rectangle([4, 4, s - 5, s - 5], radius=28, fill=255)
+        ImageDraw.Draw(mask).rounded_rectangle([pad, pad, s - pad - 1, s - pad - 1], radius=rad, fill=255)
         img.paste(bg, (0, 0), mask)
 
-        draw = ImageDraw.Draw(img)
-        draw.rounded_rectangle([6, 6, s - 7, s - 7], radius=26, outline=(255, 255, 255, 72), width=2)
+        grid_layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(grid_layer)
+        for frac in (0.34, 0.57, 0.80):
+            y_ln = int(round(s * frac))
+            gd.line([(int(s * 0.14), y_ln), (int(s * 0.86), y_ln)], fill=(255, 255, 255, 16), width=max(1, s // 128))
+        img = Image.alpha_composite(img, grid_layer)
 
-        cx, top_y, mid_y, bot_y = s // 2, 26, 52, 104
-        lx, rx, tl, tr, ml, mr = 21, s - 21, 39, s - 39, 48, s - 48
-        draw.polygon([(tl, top_y), (tr, top_y), (mr, mid_y), (ml, mid_y)], fill=(255, 255, 255, 248))
-        draw.polygon([(lx, mid_y), (tl, top_y), (ml, mid_y)], fill=(187, 247, 208, 245))
-        draw.polygon([(tr, top_y), (rx, mid_y), (mr, mid_y)], fill=(191, 219, 254, 245))
-        draw.polygon([(lx, mid_y), (ml, mid_y), (cx, bot_y)], fill=(134, 239, 172, 238))
-        draw.polygon([(ml, mid_y), (mr, mid_y), (cx, bot_y)], fill=(240, 253, 244, 248))
-        draw.polygon([(mr, mid_y), (rx, mid_y), (cx, bot_y)], fill=(147, 197, 253, 238))
+        base_y = int(s * 0.82)
+        bw = int(s * 0.145)
+        br = max(3, int(s * 0.036))
+        bar_specs = [
+            (int(s * 0.18), int(s * 0.64), (56, 189, 248), (2, 132, 199)),
+            (int(s * 0.425), int(s * 0.52), (96, 165, 250), (37, 99, 235)),
+            (int(s * 0.67), int(s * 0.39), (74, 222, 128), (21, 128, 61)),
+        ]
+        for bx, by_top, c_top, c_bot in bar_specs:
+            bh = max(1, base_y - by_top)
+            grad_y = np.linspace(0.0, 1.0, bh, dtype=np.float32)[:, None]
+            bar_r = np.broadcast_to((c_top[0] + (c_bot[0] - c_top[0]) * grad_y).astype(np.uint8), (bh, bw))
+            bar_g = np.broadcast_to((c_top[1] + (c_bot[1] - c_top[1]) * grad_y).astype(np.uint8), (bh, bw))
+            bar_b = np.broadcast_to((c_top[2] + (c_bot[2] - c_top[2]) * grad_y).astype(np.uint8), (bh, bw))
+            bar_a = np.full((bh, bw), 248, dtype=np.uint8)
+            bar_img = Image.fromarray(np.dstack([bar_r, bar_g, bar_b, bar_a]), mode="RGBA")
 
-        lc = (15, 23, 42, 75)
-        draw.line([(lx, mid_y), (rx, mid_y)], fill=lc, width=2)
-        draw.line([(tl, top_y), (ml, mid_y), (cx, bot_y)], fill=lc, width=2)
-        draw.line([(tr, top_y), (mr, mid_y), (cx, bot_y)], fill=lc, width=2)
+            b_mask = Image.new("L", (bw, bh), 0)
+            ImageDraw.Draw(b_mask).rounded_rectangle([0, 0, bw - 1, bh - 1], radius=br, fill=255)
+            bar_layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+            bar_layer.paste(bar_img, (bx, by_top), b_mask)
+            img = Image.alpha_composite(img, bar_layer)
 
-        sx, sy = 102, 24
-        draw.polygon(
-            [(sx, sy - 8), (sx + 2, sy - 2), (sx + 8, sy), (sx + 2, sy + 2),
-             (sx, sy + 8), (sx - 2, sy + 2), (sx - 8, sy), (sx - 2, sy - 2)],
-            fill=(254, 249, 195, 255),
-        )
+        p1 = (int(s * 0.19), int(s * 0.50))
+        p2 = (int(s * 0.41), int(s * 0.35))
+        p3 = (int(s * 0.56), int(s * 0.41))
+        p4 = (int(s * 0.79), int(s * 0.20))
+
+        glow_line = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        ImageDraw.Draw(glow_line).line([p1, p2, p3, p4], fill=(74, 222, 128, 130), width=max(5, int(s * 0.068)), joint="curve")
+        glow_line = glow_line.filter(ImageFilter.GaussianBlur(radius=max(2, s // 42)))
+        img = Image.alpha_composite(img, glow_line)
+
+        line_layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(line_layer)
+        lw = max(4, int(s * 0.042))
+        ld.line([p1, p2, p3, p4], fill=(248, 250, 252, 255), width=lw, joint="curve")
+        cr = lw // 2
+        for pt in (p1, p2, p3):
+            ld.ellipse([pt[0] - cr, pt[1] - cr, pt[0] + cr, pt[1] + cr], fill=(248, 250, 252, 255))
+
+        vx, vy = float(p4[0] - p3[0]), float(p4[1] - p3[1])
+        vlen = max((vx * vx + vy * vy) ** 0.5, 1.0)
+        ux, uy = vx / vlen, vy / vlen
+        px_p, py_p = -uy, ux
+        tip_len, wing_w = s * 0.13, s * 0.075
+        tip = (p4[0] + ux * (s * 0.035), p4[1] + uy * (s * 0.035))
+        base_c = (tip[0] - ux * tip_len, tip[1] - uy * tip_len)
+        w1 = (base_c[0] + px_p * wing_w, base_c[1] + py_p * wing_w)
+        w2 = (base_c[0] - px_p * wing_w, base_c[1] - py_p * wing_w)
+        ld.polygon([tip, w1, w2], fill=(74, 222, 128, 255))
+
+        nr = max(3, int(s * 0.032))
+        ld.ellipse([p1[0] - nr, p1[1] - nr, p1[0] + nr, p1[1] + nr], fill=(56, 189, 248, 255), outline=(255, 255, 255, 255), width=max(2, s // 90))
+        ld.ellipse([p2[0] - nr, p2[1] - nr, p2[0] + nr, p2[1] + nr], fill=(37, 99, 235, 255), outline=(255, 255, 255, 255), width=max(2, s // 90))
+
+        bpad = pad + max(1, s // 128)
+        ld.rounded_rectangle([bpad, bpad, s - bpad - 1, s - bpad - 1], radius=max(4, rad - 2), outline=(255, 255, 255, 62), width=max(2, s // 85))
+
+        img = Image.alpha_composite(img, line_layer)
         return img.resize((64, 64), Image.Resampling.LANCZOS)
     except Exception:
-        return "💎"
+        return "📈"
 
 
 st.set_page_config(page_title="Sales Analytics & Reports", page_icon=_build_page_icon(), layout="wide")
@@ -2089,20 +2150,29 @@ def render_drill_bar(key_prefix="trend"):
             st.rerun()
 
 APP_LOGO_SVG = (
-    '<svg class="app-logo" width="42" height="42" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">'
-    '<defs><linearGradient id="sarGrad" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">'
-    '<stop offset="0%" stop-color="#0f172a"/><stop offset="50%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#16a34a"/>'
-    '</linearGradient></defs>'
-    '<rect x="2" y="2" width="36" height="36" rx="10" fill="url(#sarGrad)"/>'
-    '<rect x="2.75" y="2.75" width="34.5" height="34.5" rx="9.25" stroke="white" stroke-opacity="0.28" stroke-width="1.3"/>'
-    '<polygon points="12.5,9.5 27.5,9.5 25,17 15,17" fill="#ffffff" fill-opacity="0.97"/>'
-    '<polygon points="7.5,17 12.5,9.5 15,17" fill="#bbf7d0" fill-opacity="0.95"/>'
-    '<polygon points="27.5,9.5 32.5,17 25,17" fill="#bfdbfe" fill-opacity="0.95"/>'
-    '<polygon points="7.5,17 15,17 20,32.5" fill="#86efac" fill-opacity="0.92"/>'
-    '<polygon points="15,17 25,17 20,32.5" fill="#f0fdf4" fill-opacity="0.97"/>'
-    '<polygon points="25,17 32.5,17 20,32.5" fill="#93c5fd" fill-opacity="0.92"/>'
-    '<path d="M7.5 17H32.5M12.5 9.5L15 17L20 32.5M27.5 9.5L25 17L20 32.5" stroke="#0f172a" stroke-opacity="0.28" stroke-width="0.9" stroke-linejoin="round"/>'
-    '<path d="M32 6.5L32.8 8.7L35 9.5L32.8 10.3L32 12.5L31.2 10.3L29 9.5L31.2 8.7Z" fill="#fef9c3"/>'
+    '<svg class="app-logo" width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    '<defs>'
+    '<radialGradient id="sarBgEm" cx="84%" cy="16%" r="82%"><stop offset="0%" stop-color="#148a5b" stop-opacity="0.88"/><stop offset="100%" stop-color="#080e1b" stop-opacity="0"/></radialGradient>'
+    '<radialGradient id="sarBgBl" cx="16%" cy="86%" r="85%"><stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.72"/><stop offset="100%" stop-color="#080e1b" stop-opacity="0"/></radialGradient>'
+    '<linearGradient id="sarBar1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0284c7"/></linearGradient>'
+    '<linearGradient id="sarBar2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>'
+    '<linearGradient id="sarBar3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#15803d"/></linearGradient>'
+    '</defs>'
+    '<rect x="2" y="2" width="40" height="40" rx="10" fill="#080e1b"/>'
+    '<rect x="2" y="2" width="40" height="40" rx="10" fill="url(#sarBgEm)"/>'
+    '<rect x="2" y="2" width="40" height="40" rx="10" fill="url(#sarBgBl)"/>'
+    '<rect x="2.75" y="2.75" width="38.5" height="38.5" rx="9.25" stroke="#ffffff" stroke-opacity="0.24" stroke-width="1.25"/>'
+    '<line x1="7" y1="15.5" x2="37" y2="15.5" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>'
+    '<line x1="7" y1="25.5" x2="37" y2="25.5" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>'
+    '<line x1="7" y1="35.5" x2="37" y2="35.5" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>'
+    '<rect x="8.5" y="27.5" width="6.2" height="8.5" rx="1.8" fill="url(#sarBar1)"/>'
+    '<rect x="18.9" y="22.5" width="6.2" height="13.5" rx="1.8" fill="url(#sarBar2)"/>'
+    '<rect x="29.3" y="17" width="6.2" height="19" rx="1.8" fill="url(#sarBar3)"/>'
+    '<path d="M9 22L18 15.5L24.5 18L33.5 9.8" stroke="#4ade80" stroke-opacity="0.45" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<path d="M9 22L18 15.5L24.5 18L33.5 9.8" stroke="#f8fafc" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<polygon points="36.2,7.4 30.2,9.2 34.4,13.5" fill="#4ade80"/>'
+    '<circle cx="9" cy="22" r="2.1" fill="#38bdf8" stroke="#ffffff" stroke-width="1.1"/>'
+    '<circle cx="18" cy="15.5" r="2.1" fill="#2563eb" stroke="#ffffff" stroke-width="1.1"/>'
     '</svg>'
 )
 
