@@ -1568,47 +1568,49 @@ def build_trend_df_fast(store, idx_f, drill_level="Month"):
         return pd.DataFrame(rows).sort_values("_sort_k").reset_index(drop=True) if rows else pd.DataFrame()
 
     m_arr = store["m_arr"][idx_f]
+    cy_arr = store["yr_arr"][idx_f]
     if drill_level == "Month":
-        valid = (m_arr >= 1) & (m_arr <= 12)
+        valid = (cy_arr > 0) & (m_arr >= 1) & (m_arr <= 12)
         if not valid.any():
             return pd.DataFrame()
         sub_idx = idx_f[valid]
-        y_v = y_codes[valid]
+        cy_v = cy_arr[valid].astype(np.int32)
         m_v = m_arr[valid].astype(np.int32)
-        comp = y_v * 13 + m_v
-        max_k = n_y * 13
+
+        min_cy = int(cy_v.min())
+        max_cy = int(cy_v.max())
+        n_cy = max_cy - min_cy + 1
+        comp = (cy_v - min_cy) * 13 + m_v
+        max_k = n_cy * 13
+
         net_k = np.bincount(comp, weights=store["net"][sub_idx], minlength=max_k)
         pl_k = np.bincount(comp, weights=store["pl"][sub_idx], minlength=max_k)
         cost_k = np.bincount(comp, weights=store["cost"][sub_idx], minlength=max_k)
         cts_k = np.bincount(comp, weights=store["cts"][sub_idx], minlength=max_k)
         pcs_k = np.bincount(comp, weights=store["pcs"][sub_idx], minlength=max_k)
         active = np.flatnonzero((pcs_k > 0) | (cts_k > 0) | (net_k != 0) | (pl_k != 0))
-        d_sub = store["date_int"][sub_idx]
-        vd = d_sub > -2147483648
-        min_d_map = pd.DataFrame({"k": comp[vd], "d": d_sub[vd]}).groupby("k")["d"].min().to_dict() if vd.any() else {}
+
         rows = []
         for k in active:
-            yi, mi = int(k // 13), int(k % 13)
-            yr_str = str(y_uniques[yi]).strip()
-            if yr_str == "Unknown" or mi < 1 or mi > 12:
+            cy_off, mi = int(k // 13), int(k % 13)
+            cy_val = min_cy + cy_off
+            if mi < 1 or mi > 12:
                 continue
             net_v, pl_v, cost_v, cts_v, pcs_v = float(net_k[k]), float(pl_k[k]), float(cost_k[k]), float(cts_k[k]), float(pcs_k[k])
+            m_lbl = f"{MONTH_NAMES[mi]}'{str(cy_val)[-2:]}"
             rows.append({
-                "X_Bottom": yr_str,
-                "X_Top": MONTH_NAMES[mi],
-                "Hover_Lbl": f"{MONTH_NAMES[mi]} {yr_str}",
+                "X_Bottom": "",
+                "X_Top": m_lbl,
+                "Hover_Lbl": f"{MONTH_NAMES[mi]} {cy_val}",
                 "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
                 "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
                 "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
                 "Has_Data": True,
-                "_yr": yr_str,
-                "_sort_d": min_d_map.get(int(k), 999999999),
-                "_sub": mi,
+                "_sort_key": cy_val * 100 + mi,
             })
-        return pd.DataFrame(rows).sort_values(["_yr", "_sort_d", "_sub"]).reset_index(drop=True) if rows else pd.DataFrame()
+        return pd.DataFrame(rows).sort_values("_sort_key").reset_index(drop=True) if rows else pd.DataFrame()
 
     # Week level: true chronological (Calendar Year, Month, Week 1..5)
-    cy_arr = store["yr_arr"][idx_f]
     w_arr = store["w_arr"][idx_f]
     valid = (cy_arr > 0) & (m_arr >= 1) & (m_arr <= 12) & (w_arr >= 1) & (w_arr <= 5)
     if not valid.any():
@@ -1688,13 +1690,25 @@ def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_leve
         cost_m = np.bincount(m_valid, weights=store["cost"][sub_idx], minlength=13)
         cts_m = np.bincount(m_valid, weights=store["cts"][sub_idx], minlength=13)
         pcs_m = np.bincount(m_valid, weights=store["pcs"][sub_idx], minlength=13)
+
+        yr_digits = "".join(ch for ch in yr_str[:4] if ch.isdigit())
+        base_yr = int(yr_digits) if len(yr_digits) == 4 else None
+        start_m = order[0]
+
         rows = []
         for seq_i, m in enumerate(order):
             net_v, pl_v, cost_v, cts_v, pcs_v = float(net_m[m]), float(pl_m[m]), float(cost_m[m]), float(cts_m[m]), float(pcs_m[m])
             has_act = (pcs_v > 0) or (cts_v > 0) or (net_v != 0) or (pl_v != 0)
+            if base_yr is not None:
+                disp_yr = base_yr if (start_m == 1 or m >= start_m) else (base_yr + 1)
+                x_lbl = f"{MONTH_NAMES[m]}'{str(disp_yr)[-2:]}"
+                hov_lbl = f"{MONTH_NAMES[m]} {disp_yr} ({yr_str})"
+            else:
+                x_lbl = MONTH_NAMES[m]
+                hov_lbl = f"{MONTH_NAMES[m]} {yr_str}"
             rows.append({
-                "Seq_Idx": seq_i, "X_Bottom": yr_str, "X_Top": MONTH_NAMES[m],
-                "Hover_Lbl": f"{MONTH_NAMES[m]} {yr_str}", "Month_Only": MONTH_NAMES[m],
+                "Seq_Idx": seq_i, "X_Bottom": "", "X_Top": x_lbl,
+                "Hover_Lbl": hov_lbl, "Month_Only": MONTH_NAMES[m],
                 "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
                 "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
                 "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
@@ -1831,7 +1845,7 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
             font=dict(size=font_sz, color=txt_c),
         ))
 
-    tick_angle = 0 if n_pts <= 40 else -90
+    tick_angle = 0 if n_pts <= 24 else (-45 if n_pts <= 45 else -90)
     bottom_margin = 52
     if use_multi and n_pts > 0:
         bottom_margin = 82 if tick_angle == -90 else 72
