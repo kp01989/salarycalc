@@ -163,7 +163,7 @@ st.markdown("""
         font-weight: 700;
         white-space: nowrap;
     }
-    iframe[height="0"] {
+    iframe[srcdoc][height="0"] {
         display: none !important;
     }
 </style>
@@ -522,8 +522,11 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
 
   function updateHeight() {
     if (!cardEl) return;
-    const h = Math.ceil(cardEl.getBoundingClientRect().height) + 4;
-    if (h > 20) sendToStreamlit("streamlit:setFrameHeight", { height: h });
+    const rectH = Math.ceil(cardEl.getBoundingClientRect().height || 0);
+    const scrollH = Math.ceil(cardEl.scrollHeight || 0);
+    const offsetH = Math.ceil(cardEl.offsetHeight || 0);
+    const h = Math.max(rectH, scrollH, offsetH);
+    sendToStreamlit("streamlit:setFrameHeight", { height: h > 20 ? h + 6 : 148 });
   }
 
   function applyTheme(theme) {
@@ -807,13 +810,16 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
 
   sendToStreamlit("streamlit:componentReady", { apiVersion: 1 });
   updateHeight();
+  requestAnimationFrame(updateHeight);
+  setTimeout(updateHeight, 120);
+  setTimeout(updateHeight, 350);
 })();
 </script>
 </body>
 </html>
 """
 
-_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v2")
+_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v3")
 
 
 def _ensure_drag_slicer_files():
@@ -835,7 +841,7 @@ def _ensure_drag_slicer_files():
 @st.cache_resource
 def _get_drag_slicer_component():
     _ensure_drag_slicer_files()
-    return components.declare_component("sar_drag_slicer_v2", path=_SLICER_COMP_DIR)
+    return components.declare_component("sar_drag_slicer_v3", path=_SLICER_COMP_DIR)
 
 
 def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, min_cts, max_cts):
@@ -1248,7 +1254,7 @@ def inject_public_security_shield():
         .prot-right { text-align: right !important; }
         .prot-pos { color: #16a34a !important; font-weight: 600; }
         .prot-neg { color: #dc2626 !important; font-weight: 600; }
-        iframe[height="0"] { display: none !important; }
+        iframe[srcdoc][height="0"] { display: none !important; }
     </style>
     """, unsafe_allow_html=True)
 
@@ -2520,3 +2526,4 @@ if is_admin_url and tab3 is not None:
                 st.dataframe(log_df, use_container_width=True, hide_index=True)
             else:
                 st.caption("No uploads logged yet.")
+
