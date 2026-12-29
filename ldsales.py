@@ -129,6 +129,37 @@ st.set_page_config(page_title="Sales Analytics & Reports", page_icon=_build_page
 # --- Light & Dark Theme Adaptive Styling ---
 st.markdown("""
 <style>
+    @import url('https://fonts.googleapis.com/css2?family=Didact+Gothic&family=Questrial&display=swap');
+    :root {
+        --cg-font: "Century Gothic", "CenturyGothic", "AppleGothic", "Didact Gothic", "Questrial", sans-serif;
+    }
+    html, body, .stApp,
+    .stApp p, .stApp span, .stApp div, .stApp label,
+    .stApp input, .stApp textarea, .stApp select, .stApp button,
+    .stApp li, .stApp td, .stApp th, .stApp a,
+    .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+    section[data-testid="stSidebar"] * {
+        font-family: var(--cg-font) !important;
+    }
+    /* Preserve Streamlit Material icon fonts so sidebar & expander icons render properly */
+    [data-testid="stIconMaterial"],
+    .material-symbols-rounded,
+    .material-symbols-outlined,
+    .material-icons,
+    span[translate="no"] {
+        font-family: "Material Symbols Rounded", "Material Icons" !important;
+    }
+    html, body, .stApp,
+    section[data-testid="stSidebar"],
+    .stApp p, .stApp label, .stApp input, .stApp textarea,
+    .stApp button, .stApp li,
+    div[data-testid="stWidgetLabel"] p,
+    div[data-baseweb="select"] *,
+    div[data-baseweb="input"] input,
+    div[data-testid="stMarkdownContainer"] p,
+    div[data-testid="stAlert"] p {
+        font-size: 10pt !important;
+    }
     #MainMenu,
     footer {
         display: none !important;
@@ -154,7 +185,7 @@ st.markdown("""
         filter: drop-shadow(0 3px 8px rgba(22, 163, 74, 0.28));
     }
     .main-title {
-        font-size: clamp(1.65rem, 2.3vw, 2.2rem);
+        font-size: clamp(1.55rem, 2.1vw, 2.0rem) !important;
         font-weight: 800;
         letter-spacing: -0.02em;
         color: var(--text-color);
@@ -185,6 +216,7 @@ st.markdown("""
         align-items: center;
         padding: 8px 18px !important;
         border-radius: 9px 9px 0 0 !important;
+        font-size: 10pt !important;
         font-weight: 600 !important;
         transition: all 0.2s ease;
     }
@@ -228,7 +260,7 @@ st.markdown("""
         background-color: rgba(128, 128, 128, 0.12);
         border-bottom: 1px solid rgba(128, 128, 128, 0.22);
         padding: 8px 6px;
-        font-size: 0.82rem;
+        font-size: 10pt;
         font-weight: 600;
         color: var(--text-color);
         opacity: 0.88;
@@ -255,7 +287,7 @@ st.markdown("""
         white-space: nowrap;
     }
     .kpi-value {
-        font-size: clamp(0.84rem, 1.08vw, 1.32rem);
+        font-size: clamp(10pt, 1.08vw, 13pt) !important;
         font-weight: 700;
         color: var(--text-color);
         white-space: nowrap;
@@ -264,13 +296,13 @@ st.markdown("""
     }
     .kpi-delta-pos {
         color: #16a34a;
-        font-size: clamp(0.72rem, 0.88vw, 0.96rem);
+        font-size: clamp(9pt, 0.88vw, 10pt) !important;
         font-weight: 700;
         white-space: nowrap;
     }
     .kpi-delta-neg {
         color: #dc2626;
-        font-size: clamp(0.72rem, 0.88vw, 0.96rem);
+        font-size: clamp(9pt, 0.88vw, 10pt) !important;
         font-weight: 700;
         white-space: nowrap;
     }
@@ -335,7 +367,7 @@ st.markdown("""
     div.element-container:has(.trend-radio-anchor) + div.element-container div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] p,
     div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] p {
         font-weight: 700 !important;
-        font-size: 0.86rem !important;
+        font-size: 10pt !important;
         margin: 0 !important;
     }
     .st-key-dash_trend_metric div[role="radiogroup"],
@@ -375,7 +407,7 @@ st.markdown("""
         border: 1px solid rgba(148, 163, 184, 0.34) !important;
         background-color: rgba(148, 163, 184, 0.11) !important;
         color: var(--text-color) !important;
-        font-size: 0.79rem !important;
+        font-size: 10pt !important;
         font-weight: 600 !important;
         transition: background-color 0.08s ease, border-color 0.08s ease, color 0.08s ease !important;
     }
@@ -505,7 +537,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Didact+Gothic&family=Questrial&display=swap" />
 <style>
   :root {
     --bg: #0e1117;
@@ -516,7 +548,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     --pill-bg: rgba(148, 163, 184, 0.11);
     --pill-brd: rgba(148, 163, 184, 0.34);
     --input-bg: rgba(15, 23, 42, 0.55);
-    --font: "Source Sans 3", "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font: "Century Gothic", "CenturyGothic", "AppleGothic", "Didact Gothic", "Questrial", sans-serif;
   }
   * {
     box-sizing: border-box;
@@ -577,7 +609,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     min-height: 20px;
   }
   .slicer-lbl {
-    font-size: 0.78rem;
+    font-size: 10pt;
     font-weight: 700;
     color: var(--txt);
     display: flex;
@@ -587,7 +619,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     letter-spacing: 0.01em;
   }
   .ds-hint {
-    font-size: 0.67rem;
+    font-size: 8.5pt;
     font-weight: 500;
     color: var(--muted);
   }
@@ -598,7 +630,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     border: 1px solid rgba(34, 197, 94, 0.42);
     border-radius: 999px;
     padding: 0 6px;
-    font-size: 0.68rem;
+    font-size: 8.5pt;
     font-weight: 700;
     line-height: 1.35;
   }
@@ -610,7 +642,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     border: 1px solid rgba(239, 68, 68, 0.36);
     border-radius: 999px;
     padding: 1px 8px;
-    font-size: 0.67rem;
+    font-size: 8.5pt;
     font-weight: 700;
     cursor: pointer;
     line-height: 1.35;
@@ -635,7 +667,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     background: var(--pill-bg);
     color: var(--txt);
     font-family: var(--font);
-    font-size: 0.77rem;
+    font-size: 10pt;
     font-weight: 600;
     line-height: 1.15;
     cursor: pointer;
@@ -669,7 +701,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     background: var(--input-bg);
     color: var(--txt);
     font-family: var(--font);
-    font-size: 0.80rem;
+    font-size: 10pt;
     font-weight: 600;
     outline: none;
     -webkit-user-select: text;
@@ -697,7 +729,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     border: 1px solid var(--pill-brd);
     background: var(--pill-bg);
     color: var(--txt);
-    font-size: 0.95rem;
+    font-size: 11pt;
     font-weight: 700;
     cursor: pointer;
     display: flex;
@@ -781,18 +813,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     if (theme.backgroundColor) root.style.setProperty("--bg", theme.backgroundColor);
     if (theme.secondaryBackgroundColor) root.style.setProperty("--sec-bg", theme.secondaryBackgroundColor);
     if (theme.textColor) root.style.setProperty("--txt", theme.textColor);
-    if (theme.font) {
-      const f = String(theme.font).trim().toLowerCase();
-      if (f === "sans serif" || f === "sans-serif" || f === "") {
-        root.style.setProperty("--font", '"Source Sans 3", "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
-      } else if (f === "serif") {
-        root.style.setProperty("--font", 'Georgia, "Times New Roman", serif');
-      } else if (f === "monospace") {
-        root.style.setProperty("--font", '"Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace');
-      } else {
-        root.style.setProperty("--font", theme.font + ', "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
-      }
-    }
+    root.style.setProperty("--font", '"Century Gothic", "CenturyGothic", "AppleGothic", "Didact Gothic", "Questrial", sans-serif');
     if (isLight) {
       root.style.setProperty("--muted", "rgba(15, 23, 42, 0.56)");
       root.style.setProperty("--border", "rgba(15, 23, 42, 0.16)");
@@ -1075,7 +1096,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v5")
+_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v6")
 
 
 def _ensure_drag_slicer_files():
@@ -1097,7 +1118,7 @@ def _ensure_drag_slicer_files():
 @st.cache_resource
 def _get_drag_slicer_component():
     _ensure_drag_slicer_files()
-    return components.declare_component("sar_drag_slicer_v5", path=_SLICER_COMP_DIR)
+    return components.declare_component("sar_drag_slicer_v6", path=_SLICER_COMP_DIR)
 
 
 def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, min_cts, max_cts):
@@ -1135,7 +1156,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Didact+Gothic&family=Questrial&display=swap" />
 <style>
   :root {
     --bg: #0e1117;
@@ -1151,7 +1172,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     --accent: #22c55e;
     --pos: #16a34a;
     --neg: #ef4444;
-    --font: "Source Sans 3", "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font: "Century Gothic", "CenturyGothic", "AppleGothic", "Didact Gothic", "Questrial", sans-serif;
   }
   * {
     box-sizing: border-box;
@@ -1184,7 +1205,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     border-collapse: separate;
     border-spacing: 0;
     font-family: var(--font);
-    font-size: 0.875rem;
+    font-size: 10pt;
     font-weight: 400;
     line-height: 1.35;
     color: var(--txt);
@@ -1321,18 +1342,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     if (theme.backgroundColor) root.style.setProperty("--bg", theme.backgroundColor);
     if (theme.secondaryBackgroundColor) root.style.setProperty("--sec-bg", theme.secondaryBackgroundColor);
     if (theme.textColor) root.style.setProperty("--txt", theme.textColor);
-    if (theme.font) {
-      const f = String(theme.font).trim().toLowerCase();
-      if (f === "sans serif" || f === "sans-serif" || f === "") {
-        root.style.setProperty("--font", '"Source Sans 3", "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
-      } else if (f === "serif") {
-        root.style.setProperty("--font", 'Georgia, "Times New Roman", serif');
-      } else if (f === "monospace") {
-        root.style.setProperty("--font", '"Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace');
-      } else {
-        root.style.setProperty("--font", theme.font + ', "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
-      }
-    }
+    root.style.setProperty("--font", '"Century Gothic", "CenturyGothic", "AppleGothic", "Didact Gothic", "Questrial", sans-serif');
     if (isLight) {
       root.style.setProperty("--sec-bg", "#ffffff");
       root.style.setProperty("--hdr-bg", "#f1f5f9");
@@ -1531,7 +1541,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v2")
+_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v3")
 
 
 def _ensure_sortable_table_files():
@@ -1553,7 +1563,7 @@ def _ensure_sortable_table_files():
 @st.cache_resource
 def _get_sortable_table_component():
     _ensure_sortable_table_files()
-    return components.declare_component("sar_sortable_table_v2", path=_SORTABLE_TBL_COMP_DIR)
+    return components.declare_component("sar_sortable_table_v3", path=_SORTABLE_TBL_COMP_DIR)
 
 
 def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, protected=False, key="tbl", table_id="tbl"):
@@ -1958,7 +1968,8 @@ def inject_public_security_shield():
         .prot-tbl {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.87rem;
+            font-family: "Century Gothic", "CenturyGothic", "AppleGothic", "Didact Gothic", "Questrial", sans-serif;
+            font-size: 10pt;
             color: var(--text-color);
         }
         .prot-tbl thead th {
@@ -2009,7 +2020,7 @@ def inject_public_security_shield():
                     "position:fixed", "inset:0", "z-index:2147483647",
                     "display:none", "flex-direction:column", "align-items:center", "justify-content:center",
                     "background:rgba(10,14,22,0.96)", "backdrop-filter:blur(22px)", "-webkit-backdrop-filter:blur(22px)",
-                    "color:#f8fafc", "font-family:sans-serif", "text-align:center", "padding:24px", "cursor:pointer"
+                    "color:#f8fafc", "font-family:Century Gothic,CenturyGothic,sans-serif", "text-align:center", "padding:24px", "cursor:pointer"
                 ].join(";");
                 curtain.innerHTML = (
                     '<div style="font-size:2.2rem;margin-bottom:10px;">🔒</div>' +
@@ -2190,16 +2201,18 @@ def export_excel(summary_df, sheet_name="Summary"):
         ws = writer.sheets[sheet_name]
         ws.freeze_panes(1, 0)
         ws.set_row(0, 26)
+        base_font = {"font_name": "Century Gothic", "font_size": 10}
         hdr_fmt = wb.add_format({
-            "bold": True, "bg_color": "#1f2937", "font_color": "#ffffff",
+            **base_font, "bold": True, "bg_color": "#1f2937", "font_color": "#ffffff",
             "border": 1, "align": "center", "valign": "vcenter"
         })
-        curr_fmt = wb.add_format({"num_format": "$#,##0.00"})
-        dec_fmt = wb.add_format({"num_format": "#,##0.00"})
-        pct_fmt = wb.add_format({"num_format": '0.00"%"'})
-        int_fmt = wb.add_format({"num_format": "#,##0"})
+        txt_fmt = wb.add_format(base_font)
+        curr_fmt = wb.add_format({**base_font, "num_format": "$#,##0.00"})
+        dec_fmt = wb.add_format({**base_font, "num_format": "#,##0.00"})
+        pct_fmt = wb.add_format({**base_font, "num_format": '0.00"%"'})
+        int_fmt = wb.add_format({**base_font, "num_format": "#,##0"})
 
-        tot_base = {"bold": True, "bg_color": "#e2e8f0", "top": 1, "bottom": 6}
+        tot_base = {**base_font, "bold": True, "bg_color": "#e2e8f0", "top": 1, "bottom": 6}
         tot_txt = wb.add_format(tot_base)
         tot_curr = wb.add_format({**tot_base, "num_format": "$#,##0.00"})
         tot_dec = wb.add_format({**tot_base, "num_format": "#,##0.00"})
@@ -2218,7 +2231,7 @@ def export_excel(summary_df, sheet_name="Summary"):
             elif col_name in ["Pcs", "Avg_Age"]:
                 ws.set_column(col_idx, col_idx, width, int_fmt)
             else:
-                ws.set_column(col_idx, col_idx, 24)
+                ws.set_column(col_idx, col_idx, 24, txt_fmt)
 
         if not summary_df.empty and str(summary_df.iloc[-1, 0]) == "GRAND TOTAL":
             last_row = len(summary_df)
@@ -2238,6 +2251,7 @@ def export_excel(summary_df, sheet_name="Summary"):
     return buf.getvalue()
 
 
+PLOTLY_FONT = dict(family="Century Gothic, CenturyGothic, AppleGothic, Didact Gothic, sans-serif", size=13)
 DRILL_LEVELS = ["Year", "Month", "Week"]
 
 TREND_METRICS = {
@@ -2639,7 +2653,8 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
         y_cfg = dict(title=m_meta["y_title"], showgrid=True, gridcolor="rgba(148, 163, 184, 0.16)")
 
     fig.update_layout(
-        title=dict(text=title_text, x=0.5, xanchor="center"),
+        font=PLOTLY_FONT,
+        title=dict(text=title_text, x=0.5, xanchor="center", font=dict(family=PLOTLY_FONT["family"], size=14)),
         height=height,
         margin=dict(t=62, b=bottom_margin, l=58, r=28),
         xaxis=dict(
@@ -2668,9 +2683,9 @@ def render_drill_bar(key_prefix="trend"):
     pills = []
     for i, lvl in enumerate(DRILL_LEVELS):
         if i == idx:
-            pills.append(f'<span style="background:#2563eb;color:#ffffff;padding:3px 10px;border-radius:6px;font-weight:700;font-size:0.78rem;">{lvl}</span>')
+            pills.append(f'<span style="background:#2563eb;color:#ffffff;padding:3px 10px;border-radius:6px;font-weight:700;font-size:10pt;">{lvl}</span>')
         else:
-            pills.append(f'<span style="color:var(--text-color);opacity:0.55;padding:3px 8px;font-size:0.78rem;font-weight:600;">{lvl}</span>')
+            pills.append(f'<span style="color:var(--text-color);opacity:0.55;padding:3px 8px;font-size:10pt;font-weight:600;">{lvl}</span>')
     crumb_html = '<div style="display:flex;align-items:center;gap:4px;padding-top:4px;">' + '<span style="opacity:0.4;">▸</span>'.join(pills) + '</div>'
 
     c_left, _, c_plus, c_minus = st.columns([3.5, 5.1, 0.7, 0.7])
@@ -3101,14 +3116,14 @@ with tab1:
             h_grp = _dim_chart_df("Handler").sort_values(m_col)
             fig_h = px.bar(h_grp, x=m_col, y="Handler", orientation="h", title=f"{m_short} by Handler")
             fig_h.update_traces(hovertemplate=m_cfg["bar_hover"])
-            fig_h.update_layout(title_x=0.5, title_xanchor="center")
+            fig_h.update_layout(font=PLOTLY_FONT, title_x=0.5, title_xanchor="center")
             st.plotly_chart(fig_h, use_container_width=True, theme="streamlit")
 
         with col_r:
             c_grp = _dim_chart_df("Customer Country").nlargest(10, m_col).sort_values(m_col)
             fig_c = px.bar(c_grp, x=m_col, y="Customer Country", orientation="h", title=f"Top 10 Countries by {m_short}", color_discrete_sequence=["#10b981"])
             fig_c.update_traces(hovertemplate=m_cfg["bar_hover"])
-            fig_c.update_layout(title_x=0.5, title_xanchor="center")
+            fig_c.update_layout(font=PLOTLY_FONT, title_x=0.5, title_xanchor="center")
             st.plotly_chart(fig_c, use_container_width=True, theme="streamlit")
 
         col_l2, col_r2 = st.columns(2)
@@ -3116,7 +3131,7 @@ with tab1:
             sp_grp = _dim_chart_df("Sales Person").nlargest(10, m_col).sort_values(m_col)
             fig_sp = px.bar(sp_grp, x=m_col, y="Sales Person", orientation="h", title=f"Top 10 Sales Persons by {m_short}", color_discrete_sequence=["#f59e0b"])
             fig_sp.update_traces(hovertemplate=m_cfg["bar_hover"])
-            fig_sp.update_layout(title_x=0.5, title_xanchor="center")
+            fig_sp.update_layout(font=PLOTLY_FONT, title_x=0.5, title_xanchor="center")
             st.plotly_chart(fig_sp, use_container_width=True, theme="streamlit")
 
         with col_r2:
@@ -3151,6 +3166,7 @@ with tab1:
                 )
             )
             fig_src.update_layout(
+                font=PLOTLY_FONT,
                 title=dict(text=f"Sales Mix by Source ({m_short})", x=0.5, xanchor="center"),
                 height=430,
                 margin=dict(t=70, b=55, l=20, r=20),
