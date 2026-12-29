@@ -1133,9 +1133,8 @@ selected_tab = st.session_state.active_nav_tab
 # TAB 1: ADD ATTENDANCE (MANUAL, PENDING & BULK)
 # ==========================================
 if selected_tab == "📝 Add Attendance":
-    entry_mode = st.radio("Choose Entry Method:", ["✏️ Manual Entry", "📂 Bulk Upload (Excel/CSV)"], horizontal=True) if is_admin_unlocked else "✏️ Manual Entry"
-    if is_admin_unlocked:
-        st.divider()
+    entry_mode = st.radio("Choose Entry Method:", ["✏️ Manual Entry", "📂 Bulk Upload (Excel/CSV)"], horizontal=True)
+    st.divider()
 
     if entry_mode == "✏️ Manual Entry":
         if is_admin_unlocked:
@@ -1214,60 +1213,62 @@ if selected_tab == "📝 Add Attendance":
 
         st.divider()
         if is_admin_unlocked:
-            st.subheader(f"⏳ Pending Attendance & Bulk Entry ({target_emp or 'All Employees'})")
-            all_sh = list(dict.fromkeys(get_all_sheet_names() + [today_sheet]))
-            pend_opts = sorted(all_sh, key=_parse_sheet_ym, reverse=True)
-            pf1, pf2, _ = st.columns([2, 3, 5], vertical_alignment="bottom")
-            sel_pm = pf1.selectbox("📅 Select Month", options=pend_opts, key="admin_pend_month")
-            sel_all = pf2.checkbox("✅ Select All Pending Rows", value=False, key=f"sel_all_pend_{sel_pm}_{target_emp or 'ALL'}_{st.session_state.form_reset_counter}")
+            pend_title = (target_emp or 'All Employees') if is_admin_unlocked else target_emp
+        st.subheader(f"⏳ Pending Attendance & Bulk Entry ({pend_title})")
+        all_sh = list(dict.fromkeys(get_all_sheet_names() + [today_sheet]))
+        pend_opts = sorted(all_sh, key=_parse_sheet_ym, reverse=True)
+        pf1, pf2, _ = st.columns([2, 3, 5], vertical_alignment="bottom")
+        sel_pm = pf1.selectbox("📅 Select Month", options=pend_opts, key="pend_bulk_month")
+        sel_all = pf2.checkbox("✅ Select All Pending Rows", value=False, key=f"sel_all_pend_{sel_pm}_{target_emp or 'ALL'}_{st.session_state.form_reset_counter}")
 
-            py, pm = _parse_sheet_ym(sel_pm)
-            m_start, m_end = date(py, pm, 1), date(py, pm, calendar.monthrange(py, pm)[1])
-            scan_end = None if (py, pm) > (today_ist.year, today_ist.month) else (today_ist if (py, pm) == (today_ist.year, today_ist.month) else m_end)
-            df_ps = st.session_state.cached_data.setdefault(sel_pm, load_data(sel_pm))
-            target_emps_pend = [target_emp] if target_emp else st.session_state.emp_list
-            p_rows = _collect_pending_rows(df_ps, target_emps_pend, m_start, scan_end, today_ist, hols_curr, mark_val=sel_all)
+        py, pm = _parse_sheet_ym(sel_pm)
+        m_start, m_end = date(py, pm, 1), date(py, pm, calendar.monthrange(py, pm)[1])
+        scan_end = None if (py, pm) > (today_ist.year, today_ist.month) else (today_ist if (py, pm) == (today_ist.year, today_ist.month) else m_end)
+        df_ps = st.session_state.cached_data.setdefault(sel_pm, load_data(sel_pm))
+        target_emps_pend = ([target_emp] if target_emp else st.session_state.emp_list) if is_admin_unlocked else ([target_emp] if target_emp else [])
+        p_rows = _collect_pending_rows(df_ps, target_emps_pend, m_start, scan_end, today_ist, hols_curr, mark_val=sel_all)
 
-            if p_rows:
-                ed_p = st.data_editor(
-                    pd.DataFrame(p_rows), use_container_width=True, hide_index=True,
-                    column_config={
-                        "Mark": st.column_config.CheckboxColumn("Mark", default=False),
-                        "Employee Name": st.column_config.TextColumn("Employee Name", disabled=True),
-                        "Date": st.column_config.TextColumn("Pending Date", disabled=True),
-                        "Day": st.column_config.TextColumn("Day", disabled=True),
-                        "Pending Type": st.column_config.TextColumn("Pending Type", disabled=True),
-                        "Status": st.column_config.SelectboxColumn("Status", options=["Regular", "Holiday", "PL", "LWP", "Absent"], required=True),
-                        "In Time": st.column_config.TextColumn("In Time", required=True),
-                        "Out Time": st.column_config.TextColumn("Out Time", required=True),
-                    },
-                    key=f"admin_pend_ed_{sel_pm}_{sel_all}_{target_emp or 'ALL'}_{st.session_state.form_reset_counter}"
-                )
-                if st.button("💾 Save Selected Pending Entries", type="primary", use_container_width=False, key="save_pending_bulk_btn"):
-                    to_save = ed_p[ed_p["Mark"] == True]
-                    if to_save.empty:
-                        st.warning("⚠️ Please tick at least one row in the 'Mark' column to save.")
-                    else:
-                        df_t, saved, skipped = df_ps.copy(), 0, 0
-                        for _, r in to_save.iterrows():
-                            st_v = str(r["Status"]).strip() if pd.notna(r["Status"]) else "Regular"
-                            st_v = st_v if st_v in ("Regular", "Holiday", "PL", "LWP", "Absent") else "Regular"
-                            it = str(r["In Time"]).strip() if pd.notna(r["In Time"]) and str(r["In Time"]).strip() else "08:00"
-                            ot = str(r["Out Time"]).strip() if pd.notna(r["Out Time"]) and str(r["Out Time"]).strip() else "18:00"
-                            if st_v not in ("PL", "LWP", "Absent") and parse_time(ot) < parse_time(it):
-                                skipped += 1; continue
-                            df_t, tag = _upsert_att_entry(df_t, str(r["Employee Name"]).strip(), str(r["Date"]).strip(), str(r["Day"]).strip(), it, ot, st_v, hols_curr, is_admin=True)
-                            if tag == "overlap":
-                                skipped += 1
-                            else:
-                                saved += 1
-                        if saved:
-                            save_data(df_t, sel_pm)
-                            st.session_state.update({"filter_month_dash": sel_pm, "form_reset_counter": st.session_state.form_reset_counter + 1, "flash_msg": f"✅ {saved} pending entry(s) saved for {sel_pm}!" + (f" ({skipped} skipped)" if skipped else "")})
-                            st.rerun()
-                        st.error("⚠️ Could not save selected entries (check for overlapping or invalid In/Out times).")
-            else:
-                st.success(f"✅ No pending attendance for {sel_pm}!")
+        if p_rows:
+            ed_p = st.data_editor(
+                pd.DataFrame(p_rows), use_container_width=True, hide_index=True,
+                column_config={
+                    "Mark": st.column_config.CheckboxColumn("Mark", default=False),
+                    "Employee Name": st.column_config.TextColumn("Employee Name", disabled=True),
+                    "Date": st.column_config.TextColumn("Pending Date", disabled=True),
+                    "Day": st.column_config.TextColumn("Day", disabled=True),
+                    "Pending Type": st.column_config.TextColumn("Pending Type", disabled=True),
+                    "Status": st.column_config.SelectboxColumn("Status", options=["Regular", "Holiday", "PL", "LWP", "Absent"], required=True),
+                    "In Time": st.column_config.TextColumn("In Time", required=True),
+                    "Out Time": st.column_config.TextColumn("Out Time", required=True),
+                },
+                key=f"pend_bulk_ed_{sel_pm}_{sel_all}_{target_emp or 'ALL'}_{st.session_state.form_reset_counter}"
+            )
+            if st.button("💾 Save Selected Pending Entries", type="primary", use_container_width=False, key="save_pending_bulk_btn"):
+                to_save = ed_p[ed_p["Mark"] == True]
+                if to_save.empty:
+                    st.warning("⚠️ Please tick at least one row in the 'Mark' column to save.")
+                else:
+                    df_t, saved, skipped = df_ps.copy(), 0, 0
+                    for _, r in to_save.iterrows():
+                        emp_n = str(r["Employee Name"]).strip() if is_admin_unlocked else st.session_state.current_user
+                        st_v = str(r["Status"]).strip() if pd.notna(r["Status"]) else "Regular"
+                        st_v = st_v if st_v in ("Regular", "Holiday", "PL", "LWP", "Absent") else "Regular"
+                        it = str(r["In Time"]).strip() if pd.notna(r["In Time"]) and str(r["In Time"]).strip() else "08:00"
+                        ot = str(r["Out Time"]).strip() if pd.notna(r["Out Time"]) and str(r["Out Time"]).strip() else "18:00"
+                        if st_v not in ("PL", "LWP", "Absent") and parse_time(ot) < parse_time(it):
+                            skipped += 1; continue
+                        df_t, tag = _upsert_att_entry(df_t, emp_n, str(r["Date"]).strip(), str(r["Day"]).strip(), it, ot, st_v, hols_curr, is_admin=is_admin_unlocked)
+                        if tag == "overlap":
+                            skipped += 1
+                        else:
+                            saved += 1
+                    if saved:
+                        save_data(df_t, sel_pm)
+                        st.session_state.update({"filter_month_dash": sel_pm, "form_reset_counter": st.session_state.form_reset_counter + 1, "flash_msg": f"✅ {saved} pending entry(s) saved for {sel_pm}!" + (f" ({skipped} skipped)" if skipped else "")})
+                        st.rerun()
+                    st.error("⚠️ Could not save selected entries (check for overlapping or invalid In/Out times).")
+        else:
+            st.success(f"✅ No pending attendance for {sel_pm}!")
         else:
             act_d = max(today_ist, entry_date)
             emp_ps = get_sheet_name(act_d)
@@ -1279,11 +1280,14 @@ if selected_tab == "📝 Add Attendance":
                 else:
                     st.success(f"✅ No pending attendance for {emp_ps}!")
 
-    elif entry_mode == "📂 Bulk Upload (Excel/CSV)" and is_admin_unlocked:
+    elif entry_mode == "📂 Bulk Upload (Excel/CSV)":
         st.subheader("📂 Upload Monthly Excel/CSV")
         with st.columns([6, 4])[0]:
             st.markdown("**Instructions:** Columns required: `Employee Name`, `Date` (DD/MM/YYYY), `In Time` (HH:MM), `Out Time` (HH:MM), `Status` (Optional). Overlap protection auto-skips duplicates.")
-            tpl = pd.DataFrame({"Employee Name": ["Manoj Kumar", "Ramesh Patel", "Suresh Desai"], "Date": ["01/11/2026", "02/11/2026", "03/11/2026"], "In Time": ["08:00", "09:15", ""], "Out Time": ["18:00", "18:00", ""], "Status": ["Regular", "Holiday", "PL"]})
+            if not is_admin_unlocked:
+                st.info(f"ℹ️ You can upload attendance records for your own profile (**{st.session_state.current_user}**) only.")
+            tpl_names = ["Manoj Kumar", "Ramesh Patel", "Suresh Desai"] if is_admin_unlocked else [st.session_state.current_user] * 3
+            tpl = pd.DataFrame({"Employee Name": tpl_names, "Date": ["01/11/2026", "02/11/2026", "03/11/2026"], "In Time": ["08:00", "09:15", ""], "Out Time": ["18:00", "18:00", ""], "Status": ["Regular", "Holiday", "PL"]})
             st.download_button("📥 Download CSV Template", tpl.to_csv(index=False).encode('utf-8'), "Attendance_Template.csv", "text/csv")
             st.write("")
             up_f = st.file_uploader("Upload CSV or Excel file", type=["csv", "xlsx"])
@@ -1296,25 +1300,28 @@ if selected_tab == "📝 Add Attendance":
                     else:
                         st.dataframe(df_up.head(3), use_container_width=True)
                         if st.button("🚀 Process & Upload Bulk Data", type="primary"):
-                            ok, hols, master = 0, get_flat_holiday_dates(), set(st.session_state.emp_list)
+                            ok, hols = 0, get_flat_holiday_dates()
+                            allowed_map = {e.strip().lower(): e for e in (st.session_state.emp_list if is_admin_unlocked else [st.session_state.current_user])}
                             for d_val, grp in df_up.groupby('Date'):
                                 d_obj = pd.to_datetime(d_val, format='%d/%m/%Y', errors='coerce').date()
                                 if pd.isna(d_obj):
                                     continue
                                 sn, ds, dy = get_sheet_name(d_obj), d_obj.strftime("%d/%m/%Y"), d_obj.strftime("%a")
                                 df_db = st.session_state.cached_data.setdefault(sn, load_data(sn)).copy()
+                                changed = False
                                 for _, r in grp.iterrows():
-                                    en = str(r['Employee Name']).strip().title()
-                                    if en not in master:
+                                    en = allowed_map.get(str(r['Employee Name']).strip().lower())
+                                    if not en:
                                         continue
                                     st_v = str(r.get('Status', 'Regular')) if pd.notna(r.get('Status')) else 'Regular'
                                     st_v = st_v if st_v in ("Regular", "Holiday", "PL", "LWP", "Absent") else "Regular"
                                     iv = str(r['In Time']).strip() if pd.notna(r['In Time']) else "08:00"
                                     ov = str(r['Out Time']).strip() if pd.notna(r['Out Time']) else "18:00"
-                                    df_db, tag = _upsert_att_entry(df_db, en, ds, dy, iv, ov, st_v, hols, is_admin=True)
+                                    df_db, tag = _upsert_att_entry(df_db, en, ds, dy, iv, ov, st_v, hols, is_admin=is_admin_unlocked)
                                     if tag != "overlap":
-                                        ok += 1
-                                save_data(df_db, sn)
+                                        ok += 1; changed = True
+                                if changed:
+                                    save_data(df_db, sn)
                             st.session_state.form_reset_counter += 1
                             st.session_state.flash_msg = f"✅ Successfully processed {ok} valid records!"
                             st.rerun()
