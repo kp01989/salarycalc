@@ -2908,13 +2908,16 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
 
     fig = go.Figure()
     colorscale = [
-        [0.0, "#115e59"],
-        [0.06, "#0d9488"],
-        [0.20, "#10b981"],
-        [0.55, "#34d399"],
-        [1.0, "#a7f3d0"],
+        [0.0, "#2563eb"],   # Blue (Low)
+        [0.25, "#06b6d4"],  # Cyan
+        [0.50, "#22c55e"],  # Green (Mid)
+        [0.75, "#facc15"],  # Yellow
+        [1.0, "#ef4444"],   # Red (High)
     ]
 
+    z_min = 0.0
+    iso_agg = None
+    m_pdf = None
     if mapped_rows:
         m_pdf = pd.DataFrame(mapped_rows)
         # Aggregate if aliases map to the same ISO3 for choropleth polygons
@@ -2928,25 +2931,40 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
             for c, v, s in zip(iso_agg["Country"], iso_agg["Val"], iso_agg["Share"])
         ]
 
-        cb_prefix = "$" if chart_metric == "Sold Amount ($)" else ""
+    all_max_cands = []
+    if iso_agg is not None and not iso_agg.empty:
+        all_max_cands.append(float(iso_agg["Val"].max()))
+    if unmapped_rows:
+        all_max_cands.append(max(float(r["Val"]) for r in unmapped_rows))
+    z_max = max(all_max_cands) if all_max_cands else 1.0
+    if z_max <= z_min:
+        z_max = z_min + 1.0
+
+    cb_prefix = "$" if chart_metric == "Sold Amount ($)" else ""
+    colorbar_cfg = dict(
+        title=dict(text=f"<b>{m_short}</b>", font=dict(family=PLOTLY_FONT["family"], size=11)),
+        thickness=12,
+        len=0.72,
+        y=0.47,
+        x=0.96,
+        tickprefix=f"<b>{cb_prefix}",
+        ticksuffix="</b>",
+        tickfont=dict(family=PLOTLY_FONT["family"], size=10),
+    )
+
+    if iso_agg is not None:
         fig.add_trace(go.Choropleth(
             locations=iso_agg["ISO3"],
             locationmode="ISO-3",
             z=iso_agg["Val"],
+            zmin=z_min,
+            zmax=z_max,
             text=iso_agg["Hover"],
             hovertemplate="%{text}<extra></extra>",
             colorscale=colorscale,
             marker_line_color="rgba(148, 163, 184, 0.55)",
             marker_line_width=0.75,
-            colorbar=dict(
-                title=dict(text=f"<b>{m_short}</b>", font=dict(family=PLOTLY_FONT["family"], size=11)),
-                thickness=12,
-                len=0.74,
-                x=0.97,
-                tickprefix=f"<b>{cb_prefix}",
-                ticksuffix="</b>",
-                tickfont=dict(family=PLOTLY_FONT["family"], size=10),
-            ),
+            colorbar=colorbar_cfg,
         ))
 
         max_v = float(m_pdf["Val"].max()) if len(m_pdf) else 1.0
@@ -2960,8 +2978,12 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
             showlegend=False,
             marker=dict(
                 size=sizes,
-                color="#22c55e",
-                opacity=0.82,
+                color=m_pdf["Val"],
+                colorscale=colorscale,
+                cmin=z_min,
+                cmax=z_max,
+                showscale=False,
+                opacity=0.88,
                 line=dict(color="#ffffff", width=1.15),
             ),
         ))
@@ -2972,10 +2994,13 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
             locations=u_pdf["Country"],
             locationmode="country names",
             z=u_pdf["Val"],
+            zmin=z_min,
+            zmax=z_max,
             text=u_pdf["Hover"],
             hovertemplate="%{text}<extra></extra>",
             colorscale=colorscale,
-            showscale=not bool(mapped_rows),
+            showscale=(iso_agg is None),
+            colorbar=colorbar_cfg if iso_agg is None else None,
             marker_line_color="rgba(148, 163, 184, 0.55)",
             marker_line_width=0.75,
         ))
@@ -2986,7 +3011,7 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
         plot_bgcolor="rgba(0,0,0,0)",
         title=None,
         height=395,
-        margin=dict(t=14, b=8, l=6, r=26),
+        margin=dict(t=22, b=8, l=6, r=36),
         geo=dict(
             projection_type="natural earth",
             showframe=False,
