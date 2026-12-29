@@ -434,14 +434,69 @@ st.markdown("""
         font-weight: 700 !important;
         box-shadow: 0 1px 5px rgba(22, 163, 74, 0.32) !important;
     }
-    div[data-testid="stPlotlyChart"] {
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.chart-card-hdr) {
         background-color: var(--secondary-background-color) !important;
         border: 1px solid rgba(128, 128, 128, 0.28) !important;
         border-radius: 14px !important;
-        padding: 10px 12px 6px 12px !important;
+        padding: 12px 14px 8px 14px !important;
         overflow: hidden !important;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10) !important;
         margin-bottom: 10px !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.chart-card-hdr) > div > div[data-testid="stVerticalBlock"] {
+        gap: 6px !important;
+    }
+    div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .chart-card-hdr) {
+        background-color: var(--secondary-background-color) !important;
+        border: 1px solid rgba(128, 128, 128, 0.28) !important;
+        border-radius: 14px !important;
+        padding: 12px 14px 8px 14px !important;
+        gap: 6px !important;
+        overflow: hidden !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10) !important;
+        margin-bottom: 10px !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.chart-card-hdr) div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .chart-card-hdr) {
+        background: transparent !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        margin-bottom: 0 !important;
+    }
+    .chart-card-hdr {
+        width: 100%;
+        background: linear-gradient(90deg, rgba(22, 163, 74, 0.16) 0%, rgba(128, 128, 128, 0.14) 50%, rgba(59, 130, 246, 0.16) 100%);
+        border: 1px solid rgba(148, 163, 184, 0.34);
+        border-bottom: 2px solid #16a34a;
+        border-radius: 10px;
+        padding: 8px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        text-align: center;
+        font-size: 10.5pt !important;
+        font-weight: 700 !important;
+        color: var(--text-color);
+        letter-spacing: 0.015em;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
+        line-height: 1.25;
+    }
+    .chart-card-hdr-txt {
+        font-size: 10.5pt !important;
+        font-weight: 700 !important;
+        color: var(--text-color);
+    }
+    div[data-testid="stMarkdownContainer"]:has(.chart-card-hdr) {
+        margin-bottom: 0 !important;
+    }
+    div[data-testid="stPlotlyChart"] {
+        background: transparent !important;
+        border: none !important;
+        border-radius: 10px !important;
+        padding: 0 !important;
+        margin-bottom: 0 !important;
     }
     div[data-testid="stPlotlyChart"] .js-plotly-plot,
     div[data-testid="stPlotlyChart"] .plot-container,
@@ -560,6 +615,18 @@ def render_kpi_row(cards):
         )
     parts.append("</div>")
     st.markdown("".join(parts), unsafe_allow_html=True)
+
+
+def render_chart_card(fig, title_text, icon=""):
+    """Render a Plotly chart inside a rounded card with a styled bordered & tinted header bar."""
+    ico_html = f'<span>{icon}</span>' if icon else ""
+    safe_title = html.escape(str(title_text))
+    with st.container(border=True):
+        st.markdown(
+            f'<div class="chart-card-hdr">{ico_html}<span class="chart-card-hdr-txt">{safe_title}</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.plotly_chart(fig, use_container_width=True, theme="streamlit")
 
 
 _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
@@ -2833,8 +2900,8 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
             colorbar=dict(
                 title=dict(text=f"<b>{m_short}</b>", font=dict(family=PLOTLY_FONT["family"], size=11)),
                 thickness=12,
-                len=0.72,
-                x=1.0,
+                len=0.74,
+                x=0.97,
                 tickprefix=f"<b>{cb_prefix}",
                 ticksuffix="</b>",
                 tickfont=dict(family=PLOTLY_FONT["family"], size=10),
@@ -2876,14 +2943,9 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
         font=PLOTLY_FONT,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        title=dict(
-            text=f"<b>{m_short} by Country (World Map)</b>",
-            x=0.5,
-            xanchor="center",
-            font=dict(family=PLOTLY_FONT["family"], size=14),
-        ),
-        height=440,
-        margin=dict(t=52, b=10, l=6, r=10),
+        title=None,
+        height=395,
+        margin=dict(t=14, b=8, l=6, r=26),
         geo=dict(
             projection_type="natural earth",
             showframe=False,
@@ -3242,7 +3304,7 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
     bottom_margin = 52
     if use_multi and n_pts > 0:
         bottom_margin = 82 if tick_angle == -90 else 72
-        plot_h = max(height - 62 - bottom_margin, 120)
+        plot_h = max(height - 32 - bottom_margin, 120)
         lbl_y = -(40 if tick_angle == -90 else 32) / plot_h
         div_y0 = -(56 if tick_angle == -90 else 46) / plot_h
 
@@ -3311,9 +3373,9 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
         font=PLOTLY_FONT,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        title=dict(text=f"<b>{title_text}</b>", x=0.5, xanchor="center", font=dict(family=PLOTLY_FONT["family"], size=14)),
+        title=None,
         height=height,
-        margin=dict(t=62, b=bottom_margin, l=64, r=28),
+        margin=dict(t=32, b=bottom_margin, l=64, r=28),
         xaxis=dict(
             type="linear",
             range=[-0.5, max(n_pts - 0.5, 0.5)],
@@ -3648,15 +3710,15 @@ with tab1:
             t1 = f"Year 1: {year_1} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y1_avg_ct:,.2f} | Net Sales: ${y1_df['Net_Sales'].sum():,.2f}"
             t2 = f"Year 2: {year_2} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y2_avg_ct:,.2f} | Net Sales: ${y2_df['Net_Sales'].sum():,.2f}"
 
-            st.plotly_chart(
-                make_excel_style_line_chart(y1_df, trend_metric, t1, line_color="#3b82f6", height=340, y_range=y_sync_range),
-                use_container_width=True,
-                theme="streamlit"
+            render_chart_card(
+                make_excel_style_line_chart(y1_df, trend_metric, t1, line_color="#3b82f6", height=305, y_range=y_sync_range),
+                t1,
+                icon="📈",
             )
-            st.plotly_chart(
-                make_excel_style_line_chart(y2_df, trend_metric, t2, line_color="#0ea5e9", height=340, y_range=y_sync_range),
-                use_container_width=True,
-                theme="streamlit"
+            render_chart_card(
+                make_excel_style_line_chart(y2_df, trend_metric, t2, line_color="#0ea5e9", height=305, y_range=y_sync_range),
+                t2,
+                icon="📈",
             )
             render_drill_bar("yoy")
 
@@ -3709,16 +3771,17 @@ with tab1:
         else:
             m_all_df = build_trend_df_fast(store, idx_f, drill_level)
             if not m_all_df.empty:
-                st.plotly_chart(
+                main_t_title = f"{drill_level}-wise {TREND_METRICS[trend_metric]['title']}"
+                render_chart_card(
                     make_excel_style_line_chart(
                         m_all_df,
                         trend_metric,
-                        f"{drill_level}-wise {TREND_METRICS[trend_metric]['title']}",
+                        main_t_title,
                         line_color="#3b82f6",
-                        height=410,
+                        height=375,
                     ),
-                    use_container_width=True,
-                    theme="streamlit"
+                    main_t_title,
+                    icon="📈",
                 )
                 render_drill_bar("main")
 
@@ -3767,9 +3830,16 @@ with tab1:
         col_l, col_r = st.columns(2)
         with col_l:
             h_grp = _dim_chart_df("Handler").sort_values(m_col)
-            fig_h = px.bar(h_grp, x=m_col, y="Handler", orientation="h", title=f"<b>{m_short} by Handler</b>")
+            fig_h = px.bar(h_grp, x=m_col, y="Handler", orientation="h")
             fig_h.update_traces(hovertemplate=m_cfg["bar_hover"])
-            fig_h.update_layout(font=PLOTLY_FONT, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", title_x=0.5, title_xanchor="center", height=440)
+            fig_h.update_layout(
+                font=PLOTLY_FONT,
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                title=None,
+                height=395,
+                margin=dict(t=16, b=46, l=12, r=18),
+            )
             fig_h.update_xaxes(
                 title=dict(text=f"<b>{m_col}</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
                 tickprefix="<b>",
@@ -3782,19 +3852,26 @@ with tab1:
                 ticksuffix="</b>",
                 tickfont=dict(family=PLOTLY_FONT["family"], size=11),
             )
-            st.plotly_chart(fig_h, use_container_width=True, theme="streamlit")
+            render_chart_card(fig_h, f"{m_short} by Handler", icon="📊")
 
         with col_r:
             c_grp_all = _dim_chart_df("Customer Country")
             fig_c = make_country_world_map(c_grp_all, m_col, m_short, chart_metric)
-            st.plotly_chart(fig_c, use_container_width=True, theme="streamlit")
+            render_chart_card(fig_c, f"{m_short} by Country (World Map)", icon="🌍")
 
         col_l2, col_r2 = st.columns(2)
         with col_l2:
             sp_grp = _dim_chart_df("Sales Person").nlargest(10, m_col).sort_values(m_col)
-            fig_sp = px.bar(sp_grp, x=m_col, y="Sales Person", orientation="h", title=f"<b>Top 10 Sales Persons by {m_short}</b>", color_discrete_sequence=["#f59e0b"])
+            fig_sp = px.bar(sp_grp, x=m_col, y="Sales Person", orientation="h", color_discrete_sequence=["#f59e0b"])
             fig_sp.update_traces(hovertemplate=m_cfg["bar_hover"])
-            fig_sp.update_layout(font=PLOTLY_FONT, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", title_x=0.5, title_xanchor="center", height=440)
+            fig_sp.update_layout(
+                font=PLOTLY_FONT,
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                title=None,
+                height=395,
+                margin=dict(t=16, b=46, l=12, r=18),
+            )
             fig_sp.update_xaxes(
                 title=dict(text=f"<b>{m_col}</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
                 tickprefix="<b>",
@@ -3807,7 +3884,7 @@ with tab1:
                 ticksuffix="</b>",
                 tickfont=dict(family=PLOTLY_FONT["family"], size=11),
             )
-            st.plotly_chart(fig_sp, use_container_width=True, theme="streamlit")
+            render_chart_card(fig_sp, f"Top 10 Sales Persons by {m_short}", icon="🏆")
 
         with col_r2:
             src_grp = _dim_chart_df("Source").sort_values(m_col, ascending=False).reset_index(drop=True)
@@ -3844,11 +3921,11 @@ with tab1:
                 font=PLOTLY_FONT,
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
-                title=dict(text=f"<b>Sales Mix by Source ({m_short})</b>", x=0.5, xanchor="center"),
-                height=440,
-                margin=dict(t=70, b=55, l=20, r=20),
+                title=None,
+                height=395,
+                margin=dict(t=24, b=28, l=16, r=16),
             )
-            st.plotly_chart(fig_src, use_container_width=True, theme="streamlit")
+            render_chart_card(fig_src, f"Sales Mix by Source ({m_short})", icon="🍩")
             
 # --- TAB 2: PIVOT REPORTS & AGE ANALYSIS ---
 with tab2:
