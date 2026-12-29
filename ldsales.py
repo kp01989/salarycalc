@@ -367,6 +367,35 @@ st.markdown("""
             margin-left: 0 !important;
         }
     }
+    .st-key-tab2_dim_pills div[data-testid="stPills"] button,
+    div[data-testid="stPills"] button {
+        padding: 4px 12px !important;
+        min-height: 30px !important;
+        border-radius: 7px !important;
+        border: 1px solid rgba(148, 163, 184, 0.34) !important;
+        background-color: rgba(148, 163, 184, 0.11) !important;
+        color: var(--text-color) !important;
+        font-size: 0.79rem !important;
+        font-weight: 600 !important;
+        transition: background-color 0.08s ease, border-color 0.08s ease, color 0.08s ease !important;
+    }
+    .st-key-tab2_dim_pills div[data-testid="stPills"] button:hover,
+    div[data-testid="stPills"] button:hover {
+        border-color: #16a34a !important;
+        background-color: rgba(22, 163, 74, 0.16) !important;
+    }
+    .st-key-tab2_dim_pills div[data-testid="stPills"] button[kind="pillsActive"],
+    .st-key-tab2_dim_pills div[data-testid="stPills"] button[aria-checked="true"],
+    .st-key-tab2_dim_pills div[data-testid="stPills"] button[aria-pressed="true"],
+    div[data-testid="stPills"] button[kind="pillsActive"],
+    div[data-testid="stPills"] button[aria-checked="true"],
+    div[data-testid="stPills"] button[aria-pressed="true"] {
+        background-color: #16a34a !important;
+        border-color: #22c55e !important;
+        color: #ffffff !important;
+        font-weight: 700 !important;
+        box-shadow: 0 1px 5px rgba(22, 163, 74, 0.32) !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -2641,11 +2670,40 @@ with tab2:
     if not has_data or len(idx_f) == 0:
         st.info("No data available.")
     else:
-        dim = st.selectbox(
-            "Select Report Dimension",
-            ["Year", "Handler", "Month", "Shape", "Shape Type", "Size Group", "Size", "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source"],
-            key="tab2_dim"
-        )
+        DIM_OPTIONS = [
+            "Year", "Handler", "Month", "Shape", "Shape Type", "Size Group", "Size",
+            "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name",
+            "Sales Type", "Source"
+        ]
+        if st.session_state.get("tab2_dim_active") not in DIM_OPTIONS:
+            st.session_state["tab2_dim_active"] = "Year"
+
+        if hasattr(st, "pills"):
+            if st.session_state.get("tab2_dim_pills") not in DIM_OPTIONS:
+                st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
+
+            def _sync_tab2_dim_pill():
+                picked = st.session_state.get("tab2_dim_pills")
+                if picked in DIM_OPTIONS:
+                    st.session_state["tab2_dim_active"] = picked
+                else:
+                    st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
+
+            st.pills(
+                "Select Report Dimension",
+                DIM_OPTIONS,
+                selection_mode="single",
+                key="tab2_dim_pills",
+                on_change=_sync_tab2_dim_pill,
+            )
+            dim = st.session_state["tab2_dim_active"]
+        else:
+            dim = st.radio(
+                "Select Report Dimension",
+                DIM_OPTIONS,
+                horizontal=True,
+                key="tab2_dim_radio",
+            )
         rep_df = build_summary_fast(store, idx_f, dim)
         fmt_dict = {
             "Pcs": "{:,.0f}",
