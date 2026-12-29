@@ -5,6 +5,8 @@ import io
 import hmac
 import html
 import json
+import re
+import csv
 import base64
 import requests
 import numpy as np
@@ -2318,15 +2320,135 @@ def load_upload_log_cached():
     return pd.DataFrame(json.loads(raw.decode("utf-8"))) if raw else pd.DataFrame()
 
 
-def clean_sales_df(df):
-    df = df.copy()
-    df.columns = df.columns.astype(str).str.strip()
+def _norm_col_key(name):
+    s = str(name).replace("\ufeff", "").strip().lower()
+    return re.sub(r"[^a-z0-9]+", "", s)
 
-    if "Year" not in df.columns:
-        for col in df.columns:
-            if col.lower() == "year":
-                df = df.rename(columns={col: "Year"})
+
+_KEEP_NORM_MAP = {_norm_col_key(c): c for c in KEEP_COLS}
+
+
+def _count_keep_matches(cols):
+    matched = set()
+    for col in cols:
+        nk = _norm_col_key(col)
+        if nk in _KEEP_NORM_MAP:
+            matched.add(_KEEP_NORM_MAP[nk])
+    return len(matched)
+
+
+def read_uploaded_sales_file(uploaded):
+    """Smart CSV/Excel loader: auto-detects encoding, delimiter (, ; tab |), and skips title/blank rows above the header."""
+    fname = uploaded.name
+    raw_bytes = uploaded.getvalue()
+    meta = {"sheet": None, "sep": ",", "encoding": "utf-8-sig", "header_row": 0}
+
+    if fname.lower().endswith(".csv"):
+        enc = "utf-8-sig"
+        sample_text = ""
+        for cand_enc in ("utf-8-sig", "utf-16", "cp1252", "latin1"):
+            try:
+                sample_text = raw_bytes[:65536].decode(cand_enc)
+                enc = cand_enc
                 break
+            except Exception:
+                continue
+        if not sample_text:
+            sample_text = raw_bytes[:65536].decode("latin1", errors="replace")
+            enc = "latin1"
+        meta["encoding"] = enc
+
+        raw_lines = sample_text.splitlines()[:25]
+        non_empty = [ln for ln in raw_lines if ln.strip()]
+        best_sep, best_hdr, best_score = ",", 0, -1
+        for cand_sep in (",", ";", "\t", "|"):
+            for r_idx, ln in enumerate(raw_lines[:20]):
+                if not ln.strip():
+                    continue
+                try:
+                    parsed = next(csv.reader([ln], delimiter=cand_sep))
+                except Exception:
+                    parsed = ln.split(cand_sep)
+                sc = _count_keep_matches(parsed)
+                if sc > best_score:
+                    best_score = sc
+                    best_sep = cand_sep
+                    best_hdr = r_idx
+
+        if best_score < 2 and non_empty:
+            try:
+                sniffed = csv.Sniffer().sniff("\n".join(non_empty[:10]), delimiters=",;\t|")
+                best_sep = sniffed.delimiter
+            except Exception:
+                best_sep = max((",", ";", "\t", "|"), key=lambda d: non_empty[0].count(d))
+            best_hdr = next((i for i, ln in enumerate(raw_lines) if ln.strip()), 0)
+
+        meta["sep"] = best_sep
+        meta["header_row"] = best_hdr
+
+        raw_df = pd.read_csv(
+            io.BytesIO(raw_bytes),
+            sep=best_sep,
+            encoding=enc,
+            header=best_hdr,
+            skip_blank_lines=False,
+            low_memory=False,
+        )
+        raw_df = raw_df.dropna(how="all").reset_index(drop=True)
+        return raw_df, meta
+
+    xls = pd.ExcelFile(io.BytesIO(raw_bytes))
+    sheet = "Sales" if "Sales" in xls.sheet_names else xls.sheet_names[0]
+    meta["sheet"] = sheet
+
+    probe = pd.read_excel(io.BytesIO(raw_bytes), sheet_name=sheet, header=None, nrows=20)
+    best_hdr, best_score = 0, -1
+    for r_idx in range(len(probe)):
+        sc = _count_keep_matches(probe.iloc[r_idx].tolist())
+        if sc > best_score:
+            best_score = sc
+            best_hdr = r_idx
+    if best_score < 2:
+        best_hdr = 0
+    meta["header_row"] = best_hdr
+
+    raw_df = pd.read_excel(io.BytesIO(raw_bytes), sheet_name=sheet, header=best_hdr)
+    raw_df = raw_df.dropna(how="all").reset_index(drop=True)
+    return raw_df, meta
+
+
+def _parse_numeric_col(series):
+    if pd.api.types.is_numeric_dtype(series):
+        return pd.to_numeric(series, errors="coerce").fillna(0.0)
+    cleaned = (
+        series.astype(str)
+        .str.replace("\ufeff", "", regex=False)
+        .str.strip()
+        .str.replace(r"^\((.*)\)$", r"-\1", regex=True)
+        .str.replace(r"[$€£₹,%\s]", "", regex=True)
+    )
+    return pd.to_numeric(cleaned, errors="coerce").fillna(0.0)
+
+
+def clean_sales_df(df, return_meta=False):
+    df = df.copy()
+    raw_cols = [str(c).replace("\ufeff", "").strip() for c in df.columns]
+    df.columns = raw_cols
+
+    rename_map = {}
+    used_targets = set(c for c in df.columns if c in KEEP_COLS)
+    for col in df.columns:
+        if col in KEEP_COLS:
+            continue
+        nk = _norm_col_key(col)
+        target = _KEEP_NORM_MAP.get(nk)
+        if target and target not in used_targets:
+            rename_map[col] = target
+            used_targets.add(target)
+    if rename_map:
+        df = df.rename(columns=rename_map)
+
+    matched_cols = [c for c in KEEP_COLS if c in df.columns]
 
     for c in KEEP_COLS:
         if c not in df.columns:
@@ -2346,12 +2468,15 @@ def clean_sales_df(df):
     df["Year"] = normalize_year_series(df)
 
     for c in NUM_COLS:
-        df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
+        df[c] = _parse_numeric_col(df[c])
     df["Pcs"] = df["Pcs"].replace(0, 1.0)
 
     str_cols = [c for c in KEEP_COLS if c not in NUM_COLS + ["Inv Date", "Year"]]
     for c in str_cols:
-        df[c] = df[c].fillna("Unknown").astype(str).str.strip()
+        df[c] = df[c].fillna("Unknown").astype(str).str.replace("\ufeff", "", regex=False).str.strip().replace("", "Unknown")
+
+    if return_meta:
+        return df, matched_cols, raw_cols
     return df
 
 
@@ -4061,22 +4186,45 @@ if is_admin_url and tab3 is not None:
         st.markdown("---")
         uploaded = st.file_uploader("Upload Sales Excel (.xlsx) or CSV", type=["xlsx", "csv"], key="uploader_sales")
         if uploaded:
-            if uploaded.name.endswith(".csv"):
-                new_raw = pd.read_csv(uploaded)
-            else:
-                xls = pd.ExcelFile(uploaded)
-                sheet = "Sales" if "Sales" in xls.sheet_names else xls.sheet_names[0]
-                new_raw = pd.read_excel(uploaded, sheet_name=sheet)
+            try:
+                new_raw, read_meta = read_uploaded_sales_file(uploaded)
+            except Exception as exc:
+                st.error(f"Could not read `{uploaded.name}`: {exc}")
+                st.stop()
 
-            new_df = clean_sales_df(new_raw)
+            new_df, matched_cols, raw_cols = clean_sales_df(new_raw, return_meta=True)
             detected_years = sorted(new_df["Year"].unique().tolist())
-            st.success(f"Loaded {len(new_df):,} rows from `{uploaded.name}` | Detected Years: {', '.join(detected_years)}")
-            st.dataframe(new_df.head(5), use_container_width=True)
+            n_matched = len(matched_cols)
+            missing_core = [c for c in ("Inv Date", "Cts", "Final Net Amount$", "Handler") if c not in matched_cols]
+
+            if n_matched < 3:
+                st.error(
+                    f"⚠️ Column headers match nathi thata! `{uploaded.name}` mathi fakt **{n_matched} / {len(KEEP_COLS)}** expected columns malya che. "
+                    "Possible reasons: (1) Excel mathi wrong sheet CSV ma save thayi hoy, (2) file ma column names alag hoy, athva (3) CSV format shifted hoy. "
+                    "Live DB safe rakhva mate Save button disable rakhyu che."
+                )
+                with st.expander("🔍 Uploaded File ma Je Raw Columns Malya (Click to inspect)", expanded=True):
+                    st.write(f"**Detected Settings:** `{read_meta}`")
+                    st.write("**Raw Columns Found:**", raw_cols[:40])
+                    st.dataframe(new_raw.head(5), use_container_width=True)
+            else:
+                src_note = (
+                    f"Sheet: `{read_meta['sheet']}`"
+                    if read_meta.get("sheet")
+                    else f"CSV sep: `{repr(read_meta['sep'])}` | Header Row: `{read_meta['header_row'] + 1}`"
+                )
+                st.success(
+                    f"Loaded **{len(new_df):,}** rows from `{uploaded.name}` | Matched **{n_matched}/{len(KEEP_COLS)}** columns "
+                    f"| {src_note} | Detected Years: **{', '.join(detected_years)}**"
+                )
+                if missing_core:
+                    st.warning(f"Note: Key columns not found in file (filled with defaults): {', '.join(missing_core)}")
+                st.dataframe(new_df.head(5), use_container_width=True)
 
             replace_db = st.checkbox("Replace entire DB (fresh overwrite instead of append)", value=False, key="chk_replace_db")
             btn_lbl = "🔄 Replace & Save to GitHub DB" if replace_db else "🚀 Append & Save to GitHub DB"
 
-            if st.button(btn_lbl, type="primary", key="btn_save_db"):
+            if st.button(btn_lbl, type="primary", key="btn_save_db", disabled=(n_matched < 3)):
                 with st.spinner("Processing & pushing Parquet to GitHub..."):
                     if replace_db or not has_data:
                         combined = new_df.copy()
