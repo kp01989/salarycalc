@@ -399,7 +399,8 @@ st.markdown("""
             margin-left: 0 !important;
         }
     }
-    .st-key-tab2_dim_pills div[data-testid="stPills"] button,
+    .st-key-tab2_dim_pills button,
+    div[data-testid="stButtonGroup"] button,
     div[data-testid="stPills"] button {
         padding: 4px 12px !important;
         min-height: 30px !important;
@@ -411,19 +412,22 @@ st.markdown("""
         font-weight: 600 !important;
         transition: background-color 0.08s ease, border-color 0.08s ease, color 0.08s ease !important;
     }
-    .st-key-tab2_dim_pills div[data-testid="stPills"] button:hover,
+    .st-key-tab2_dim_pills button:hover,
+    div[data-testid="stButtonGroup"] button:hover,
     div[data-testid="stPills"] button:hover {
         border-color: #16a34a !important;
         background-color: rgba(22, 163, 74, 0.16) !important;
     }
-    .st-key-tab2_dim_pills div[data-testid="stPills"] button[kind="pillsActive"],
-    .st-key-tab2_dim_pills div[data-testid="stPills"] button[data-testid="stBaseButton-pillsActive"],
-    .st-key-tab2_dim_pills div[data-testid="stPills"] button[aria-checked="true"],
-    .st-key-tab2_dim_pills div[data-testid="stPills"] button[aria-pressed="true"],
+    .st-key-tab2_dim_pills button[kind="pillsActive"],
+    .st-key-tab2_dim_pills button[data-testid="stBaseButton-pillsActive"],
+    .st-key-tab2_dim_pills button[aria-checked="true"],
+    .st-key-tab2_dim_pills button[aria-pressed="true"],
+    div[data-testid="stButtonGroup"] button[kind="pillsActive"],
+    div[data-testid="stButtonGroup"] button[data-testid="stBaseButton-pillsActive"],
+    div[data-testid="stButtonGroup"] button[aria-checked="true"],
+    div[data-testid="stButtonGroup"] button[aria-pressed="true"],
     div[data-testid="stPills"] button[kind="pillsActive"],
-    div[data-testid="stPills"] button[data-testid="stBaseButton-pillsActive"],
-    div[data-testid="stPills"] button[aria-checked="true"],
-    div[data-testid="stPills"] button[aria-pressed="true"] {
+    div[data-testid="stPills"] button[data-testid="stBaseButton-pillsActive"] {
         background-color: #16a34a !important;
         border-color: #22c55e !important;
         color: #ffffff !important;
@@ -1196,12 +1200,18 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     -webkit-touch-callout: none !important;
     -webkit-user-drag: none !important;
   }
+  body.is-dragging, body.is-dragging * {
+    cursor: grabbing !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
   .tbl-wrap {
     width: 100%;
     overflow: auto;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--sec-bg);
+    position: relative;
   }
   table.stbl {
     width: 100%;
@@ -1267,6 +1277,25 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     opacity: 1;
     color: var(--accent);
   }
+  .reset-ord-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(34, 197, 94, 0.55);
+    background: rgba(22, 163, 74, 0.18);
+    color: var(--accent);
+    font-family: var(--font);
+    font-size: 8pt;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .reset-ord-btn:hover {
+    background: rgba(22, 163, 74, 0.32);
+  }
   table.stbl tbody td {
     padding: 7px 12px;
     border-bottom: 1px solid var(--cell-brd);
@@ -1280,12 +1309,47 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     font-weight: 700;
     background: var(--dim-bg);
     border-right: 1.5px solid var(--dim-brd);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  table.stbl tbody td:first-child:active {
+    cursor: grabbing;
+  }
+  .dim-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+  }
+  .drag-grip {
+    font-size: 9pt;
+    letter-spacing: -1.5px;
+    color: var(--muted);
+    opacity: 0.55;
+    line-height: 1;
+    flex-shrink: 0;
+    transition: opacity 0.1s ease, color 0.1s ease;
+  }
+  table.stbl tbody tr:hover .drag-grip {
+    opacity: 1;
+    color: var(--accent);
   }
   table.stbl tbody tr:hover td {
     background: var(--row-hover);
   }
   table.stbl tbody tr:hover td:first-child {
     background: var(--dim-hover);
+  }
+  table.stbl tbody tr.row-dragging td {
+    opacity: 0.38;
+  }
+  table.stbl tbody tr.drop-above td {
+    box-shadow: inset 0 2.5px 0 0 var(--accent);
+  }
+  table.stbl tbody tr.drop-below td {
+    box-shadow: inset 0 -2.5px 0 0 var(--accent);
   }
   table.stbl tfoot td {
     position: sticky;
@@ -1303,6 +1367,23 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     z-index: 6;
     font-weight: 700;
     border-right: 1.5px solid var(--dim-brd);
+  }
+  .drag-ghost {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    display: none;
+    padding: 5px 12px;
+    border-radius: 7px;
+    background: var(--dim-hover);
+    color: var(--txt);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    font-family: var(--font);
+    font-size: 9.5pt;
+    font-weight: 700;
+    white-space: nowrap;
+    transform: translate(12px, -50%);
   }
   .al-center {
     text-align: center;
@@ -1335,6 +1416,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     <tfoot id="tblFoot"></tfoot>
   </table>
 </div>
+<div class="drag-ghost" id="dragGhost"></div>
 
 <script>
 (function() {
@@ -1349,14 +1431,19 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   const headEl = document.getElementById("tblHead");
   const bodyEl = document.getElementById("tblBody");
   const footEl = document.getElementById("tblFoot");
+  const ghostEl = document.getElementById("dragGhost");
 
   let columns = [];
   let origRows = [];
   let totalRow = null;
   let maxHeight = 430;
   let isProtected = false;
+  let tableId = "";
   let prevTableId = null;
   let sortState = { colIdx: -1, dir: 0 }; // dir: 0=default, -1=desc, 1=asc
+  let customOrder = null; // array of row key strings when manually reordered
+  let lastSentJson = "";
+  let dragCtx = null;
 
   function escapeHtml(s) {
     return String(s)
@@ -1364,6 +1451,49 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function rowKey(row) {
+    return row && row[0] && row[0].t !== undefined && row[0].t !== null ? String(row[0].t) : "";
+  }
+
+  function storageKey(tid) {
+    return "sar_pivot_order_" + String(tid || "");
+  }
+
+  function loadStoredOrder(tid) {
+    try {
+      const raw = window.localStorage.getItem(storageKey(tid));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveStoredOrder(tid, orderArr) {
+    try {
+      if (Array.isArray(orderArr) && orderArr.length > 0) {
+        window.localStorage.setItem(storageKey(tid), JSON.stringify(orderArr));
+      } else {
+        window.localStorage.removeItem(storageKey(tid));
+      }
+    } catch (e) {}
+  }
+
+  function emitOrderToStreamlit(orderArr) {
+    const payload = {
+      table_id: tableId,
+      order: Array.isArray(orderArr) ? orderArr.slice() : []
+    };
+    const s = JSON.stringify(payload);
+    if (s === lastSentJson) return;
+    lastSentJson = s;
+    sendToStreamlit("streamlit:setComponentValue", {
+      value: payload,
+      dataType: "json"
+    });
   }
 
   function applyTheme(theme) {
@@ -1416,37 +1546,52 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     sendToStreamlit("streamlit:setFrameHeight", { height: h });
   }
 
-  function getSortedRows() {
-    if (sortState.colIdx < 0 || sortState.dir === 0 || sortState.colIdx >= columns.length) {
-      return origRows;
+  function getDisplayedRows() {
+    if (sortState.colIdx >= 0 && sortState.dir !== 0 && sortState.colIdx < columns.length) {
+      const ci = sortState.colIdx;
+      const dir = sortState.dir;
+      const isNum = Boolean(columns[ci] && columns[ci].numeric);
+      const indexed = origRows.map(function(row, idx) { return { row: row, idx: idx }; });
+      indexed.sort(function(a, b) {
+        const ca = a.row[ci];
+        const cb = b.row[ci];
+        const va = ca ? ca.v : null;
+        const vb = cb ? cb.v : null;
+        let cmp = 0;
+        if (isNum) {
+          const na = (va === null || va === undefined || va === "") ? -Infinity : Number(va);
+          const nb = (vb === null || vb === undefined || vb === "") ? -Infinity : Number(vb);
+          if (na < nb) cmp = -1;
+          else if (na > nb) cmp = 1;
+        } else {
+          const sa = String(va !== null && va !== undefined ? va : "").toLowerCase();
+          const sb = String(vb !== null && vb !== undefined ? vb : "").toLowerCase();
+          cmp = sa.localeCompare(sb, undefined, { numeric: true, sensitivity: "base" });
+        }
+        if (cmp !== 0) return cmp * dir;
+        return a.idx - b.idx;
+      });
+      return indexed.map(function(item) { return item.row; });
     }
-    const ci = sortState.colIdx;
-    const dir = sortState.dir;
-    const isNum = Boolean(columns[ci] && columns[ci].numeric);
-    const indexed = origRows.map(function(row, idx) { return { row: row, idx: idx }; });
-    indexed.sort(function(a, b) {
-      const ca = a.row[ci];
-      const cb = b.row[ci];
-      const va = ca ? ca.v : null;
-      const vb = cb ? cb.v : null;
-      let cmp = 0;
-      if (isNum) {
-        const na = (va === null || va === undefined || va === "") ? -Infinity : Number(va);
-        const nb = (vb === null || vb === undefined || vb === "") ? -Infinity : Number(vb);
-        if (na < nb) cmp = -1;
-        else if (na > nb) cmp = 1;
-      } else {
-        const sa = String(va !== null && va !== undefined ? va : "").toLowerCase();
-        const sb = String(vb !== null && vb !== undefined ? vb : "").toLowerCase();
-        cmp = sa.localeCompare(sb, undefined, { numeric: true, sensitivity: "base" });
+
+    if (Array.isArray(customOrder) && customOrder.length > 0) {
+      const rankMap = new Map();
+      for (let i = 0; i < customOrder.length; i++) {
+        if (!rankMap.has(customOrder[i])) rankMap.set(customOrder[i], i);
       }
-      if (cmp !== 0) return cmp * dir;
-      return a.idx - b.idx;
-    });
-    return indexed.map(function(item) { return item.row; });
+      const indexed = origRows.map(function(row, idx) { return { row: row, idx: idx, k: rowKey(row) }; });
+      indexed.sort(function(a, b) {
+        const ra = rankMap.has(a.k) ? rankMap.get(a.k) : 1000000 + a.idx;
+        const rb = rankMap.has(b.k) ? rankMap.get(b.k) : 1000000 + b.idx;
+        return ra - rb;
+      });
+      return indexed.map(function(item) { return item.row; });
+    }
+
+    return origRows;
   }
 
-  function cellHtml(col, cell) {
+  function cellHtml(col, cell, colIdx, isBodyRow) {
     const al = col.align === "left" ? "al-left" : "al-right";
     let plCls = "";
     if (col.is_pl && cell && typeof cell.v === "number" && Number.isFinite(cell.v)) {
@@ -1454,19 +1599,30 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       else if (cell.v < 0) plCls = " v-neg";
     }
     const txt = cell && cell.t !== undefined && cell.t !== null ? cell.t : "";
+    if (isBodyRow && colIdx === 0) {
+      return (
+        '<td class="' + al + plCls + '" data-drag-cell="1" title="Drag up or down to adjust row position">' +
+        '<span class="dim-wrap"><span class="drag-grip" aria-hidden="true">⋮⋮</span>' +
+        '<span class="dim-txt">' + escapeHtml(txt) + "</span></span></td>"
+      );
+    }
     return '<td class="' + al + plCls + '">' + escapeHtml(txt) + "</td>";
   }
 
   function renderHeader() {
+    const hasManual = Array.isArray(customOrder) && customOrder.length > 0 && sortState.dir === 0;
     const parts = ["<tr>"];
     for (let i = 0; i < columns.length; i++) {
       const col = columns[i];
       const isSorted = sortState.colIdx === i && sortState.dir !== 0;
       const ico = isSorted ? (sortState.dir === -1 ? "↓" : "↑") : "↕";
       const cls = "al-center" + (isSorted ? " sorted" : "");
+      const resetHtml = (i === 0 && hasManual)
+        ? '<button type="button" class="reset-ord-btn" id="btnResetOrder" title="Reset manual row order to default">↺ Reset</button>'
+        : "";
       parts.push(
-        '<th class="' + cls + '" data-col="' + i + '" title="Click to sort (GRAND TOTAL stays fixed at bottom)">' +
-        '<span class="th-inner">' + escapeHtml(col.name) + '<span class="sort-ico">' + ico + "</span></span></th>"
+        '<th class="' + cls + '" data-col="' + i + '" title="Click to sort (Drag first column rows to reorder manually)">' +
+        '<span class="th-inner">' + escapeHtml(col.name) + '<span class="sort-ico">' + ico + "</span>" + resetHtml + "</span></th>"
       );
     }
     parts.push("</tr>");
@@ -1474,13 +1630,13 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   }
 
   function renderBody() {
-    const rowsToShow = getSortedRows();
+    const rowsToShow = getDisplayedRows();
     const parts = [];
     for (let r = 0; r < rowsToShow.length; r++) {
       const row = rowsToShow[r];
-      parts.push("<tr>");
+      parts.push('<tr data-row-idx="' + r + '" data-row-key="' + escapeHtml(rowKey(row)) + '">');
       for (let c = 0; c < columns.length; c++) {
-        parts.push(cellHtml(columns[c], row[c]));
+        parts.push(cellHtml(columns[c], row[c], c, true));
       }
       parts.push("</tr>");
     }
@@ -1494,7 +1650,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     }
     const parts = ["<tr>"];
     for (let c = 0; c < columns.length; c++) {
-      parts.push(cellHtml(columns[c], totalRow[c]));
+      parts.push(cellHtml(columns[c], totalRow[c], c, false));
     }
     parts.push("</tr>");
     footEl.innerHTML = parts.join("");
@@ -1508,6 +1664,19 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   }
 
   headEl.addEventListener("click", function(e) {
+    const resetBtn = e.target && e.target.closest ? e.target.closest("#btnResetOrder") : null;
+    if (resetBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      customOrder = null;
+      sortState = { colIdx: -1, dir: 0 };
+      saveStoredOrder(tableId, null);
+      renderHeader();
+      renderBody();
+      emitOrderToStreamlit([]);
+      return;
+    }
+
     const th = e.target && e.target.closest ? e.target.closest("th[data-col]") : null;
     if (!th) return;
     const ci = Number(th.getAttribute("data-col"));
@@ -1515,15 +1684,12 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     const isNum = Boolean(columns[ci] && columns[ci].numeric);
 
     if (sortState.colIdx !== ci) {
-      // Numeric starts Descending (highest first), Text starts Ascending (A->Z)
       sortState = { colIdx: ci, dir: isNum ? -1 : 1 };
     } else if (isNum) {
-      // Desc (-1) -> Asc (1) -> Default (0)
       if (sortState.dir === -1) sortState.dir = 1;
       else if (sortState.dir === 1) sortState = { colIdx: -1, dir: 0 };
       else sortState.dir = -1;
     } else {
-      // Asc (1) -> Desc (-1) -> Default (0)
       if (sortState.dir === 1) sortState.dir = -1;
       else if (sortState.dir === -1) sortState = { colIdx: -1, dir: 0 };
       else sortState.dir = 1;
@@ -1531,7 +1697,141 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
     renderHeader();
     renderBody();
+    const curKeys = getDisplayedRows().map(rowKey);
+    emitOrderToStreamlit(sortState.dir === 0 && !customOrder ? [] : curKeys);
   });
+
+  // --- Pointer-Based Smooth Manual Row Drag & Drop (Works on Desktop, Touch & Protected Mode) ---
+  function clearDropHighlights() {
+    const trs = bodyEl.querySelectorAll("tr");
+    for (let i = 0; i < trs.length; i++) {
+      trs[i].classList.remove("drop-above", "drop-below", "row-dragging");
+    }
+  }
+
+  bodyEl.addEventListener("pointerdown", function(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    const dimTd = e.target && e.target.closest ? e.target.closest('td[data-drag-cell="1"]') : null;
+    if (!dimTd) return;
+    const tr = dimTd.closest("tr[data-row-idx]");
+    if (!tr) return;
+    const trs = Array.from(bodyEl.querySelectorAll("tr[data-row-idx]"));
+    if (trs.length < 2) return;
+
+    const fromIdx = Number(tr.getAttribute("data-row-idx"));
+    if (!Number.isInteger(fromIdx) || fromIdx < 0) return;
+
+    e.preventDefault();
+    dragCtx = {
+      fromIdx: fromIdx,
+      fromTr: tr,
+      label: tr.getAttribute("data-row-key") || "",
+      startX: e.clientX,
+      startY: e.clientY,
+      active: false,
+      targetIdx: fromIdx,
+      placeAfter: false
+    };
+  });
+
+  window.addEventListener("pointermove", function(e) {
+    if (!dragCtx) return;
+
+    if (!dragCtx.active) {
+      const dist = Math.abs(e.clientY - dragCtx.startY) + Math.abs(e.clientX - dragCtx.startX);
+      if (dist < 4) return;
+      dragCtx.active = true;
+      document.body.classList.add("is-dragging");
+      dragCtx.fromTr.classList.add("row-dragging");
+      ghostEl.textContent = "⋮⋮  " + dragCtx.label;
+      ghostEl.style.display = "block";
+    }
+
+    ghostEl.style.left = e.clientX + "px";
+    ghostEl.style.top = e.clientY + "px";
+
+    // Auto-scroll wrap container when dragging near top/bottom edge
+    if (wrapEl) {
+      const wr = wrapEl.getBoundingClientRect();
+      if (e.clientY < wr.top + 42) {
+        wrapEl.scrollTop -= 12;
+      } else if (e.clientY > wr.bottom - 42) {
+        wrapEl.scrollTop += 12;
+      }
+    }
+
+    const trs = Array.from(bodyEl.querySelectorAll("tr[data-row-idx]"));
+    let bestTr = null;
+    let bestPlaceAfter = false;
+
+    for (let i = 0; i < trs.length; i++) {
+      const r = trs[i].getBoundingClientRect();
+      if (e.clientY >= r.top && e.clientY <= r.bottom) {
+        bestTr = trs[i];
+        bestPlaceAfter = e.clientY > (r.top + r.height / 2);
+        break;
+      }
+    }
+    if (!bestTr && trs.length > 0) {
+      const firstR = trs[0].getBoundingClientRect();
+      const lastR = trs[trs.length - 1].getBoundingClientRect();
+      if (e.clientY < firstR.top) {
+        bestTr = trs[0];
+        bestPlaceAfter = false;
+      } else if (e.clientY > lastR.bottom) {
+        bestTr = trs[trs.length - 1];
+        bestPlaceAfter = true;
+      }
+    }
+
+    for (let i = 0; i < trs.length; i++) {
+      trs[i].classList.remove("drop-above", "drop-below");
+    }
+
+    if (bestTr) {
+      const tIdx = Number(bestTr.getAttribute("data-row-idx"));
+      dragCtx.targetIdx = tIdx;
+      dragCtx.placeAfter = bestPlaceAfter;
+      if (tIdx !== dragCtx.fromIdx) {
+        bestTr.classList.add(bestPlaceAfter ? "drop-below" : "drop-above");
+      }
+    }
+  });
+
+  function finishRowDrag() {
+    if (!dragCtx) return;
+    const ctx = dragCtx;
+    dragCtx = null;
+
+    document.body.classList.remove("is-dragging");
+    ghostEl.style.display = "none";
+    clearDropHighlights();
+
+    if (!ctx.active) return;
+
+    const displayed = getDisplayedRows().slice();
+    if (ctx.fromIdx < 0 || ctx.fromIdx >= displayed.length) return;
+    if (ctx.targetIdx < 0 || ctx.targetIdx >= displayed.length) return;
+
+    let insertIdx = ctx.placeAfter ? ctx.targetIdx + 1 : ctx.targetIdx;
+    if (insertIdx > ctx.fromIdx) insertIdx -= 1;
+    if (insertIdx === ctx.fromIdx) return;
+
+    const moved = displayed.splice(ctx.fromIdx, 1)[0];
+    displayed.splice(insertIdx, 0, moved);
+
+    const nextOrder = displayed.map(rowKey);
+    customOrder = nextOrder;
+    sortState = { colIdx: -1, dir: 0 };
+    saveStoredOrder(tableId, nextOrder);
+
+    renderHeader();
+    renderBody();
+    emitOrderToStreamlit(nextOrder);
+  }
+
+  window.addEventListener("pointerup", finishRowDrag);
+  window.addEventListener("pointercancel", finishRowDrag);
 
   function blockIfProtected(e) {
     if (isProtected) {
@@ -1558,14 +1858,20 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     isProtected = Boolean(args.protected);
     document.body.classList.toggle("protected", isProtected);
 
-    const nextTableId = args.table_id || "";
+    const nextTableId = String(args.table_id || "");
     if (nextTableId !== prevTableId) {
       prevTableId = nextTableId;
+      tableId = nextTableId;
       sortState = { colIdx: -1, dir: 0 };
+      const pyOrder = Array.isArray(args.saved_order) && args.saved_order.length > 0 ? args.saved_order : null;
+      customOrder = pyOrder || loadStoredOrder(tableId);
+      lastSentJson = JSON.stringify({ table_id: tableId, order: customOrder || [] });
     }
 
-    renderAll();
-    requestAnimationFrame(updateHeight);
+    if (!dragCtx) {
+      renderAll();
+      requestAnimationFrame(updateHeight);
+    }
   });
 
   window.addEventListener("resize", updateHeight);
@@ -1577,7 +1883,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v4")
+_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v5")
 
 
 def _ensure_sortable_table_files():
@@ -1599,11 +1905,31 @@ def _ensure_sortable_table_files():
 @st.cache_resource
 def _get_sortable_table_component():
     _ensure_sortable_table_files()
-    return components.declare_component("sar_sortable_table_v4", path=_SORTABLE_TBL_COMP_DIR)
+    return components.declare_component("sar_sortable_table_v5", path=_SORTABLE_TBL_COMP_DIR)
+
+
+def apply_custom_row_order(df, order_list):
+    """Reorder DataFrame rows to match manual drag/sort order while keeping GRAND TOTAL pinned at bottom."""
+    if df is None or df.empty or not order_list:
+        return df
+    first_col = df.columns[0]
+    is_tot = df[first_col].astype(str) == "GRAND TOTAL"
+    body = df[~is_tot].copy()
+    tot = df[is_tot].copy()
+    if body.empty:
+        return df
+
+    rank_map = {str(v): i for i, v in enumerate(order_list)}
+    body["_ord_rank"] = [
+        rank_map.get(str(v), 1_000_000 + idx)
+        for idx, v in enumerate(body[first_col])
+    ]
+    body = body.sort_values("_ord_rank", kind="mergesort").drop(columns=["_ord_rank"])
+    return pd.concat([body, tot], ignore_index=True)
 
 
 def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, protected=False, key="tbl", table_id="tbl"):
-    """Render a sortable table whose GRAND TOTAL row is permanently pinned in <tfoot> and never sorted."""
+    """Render a Pivot-like sortable & manually row-draggable table with GRAND TOTAL pinned in <tfoot>."""
     _ensure_sortable_table_files()
     comp = _get_sortable_table_component()
     pl_set = set(pl_cols or [])
@@ -1643,15 +1969,31 @@ def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, pr
         else:
             body_rows.append(_serialize_row(row))
 
-    comp(
+    order_store = st.session_state.setdefault("_pivot_row_orders", {})
+    saved_order = order_store.get(str(table_id), [])
+
+    res = comp(
         columns=col_meta,
         rows=body_rows,
         total_row=total_row,
         max_height=int(max_height),
         protected=bool(protected),
         table_id=str(table_id),
+        saved_order=saved_order,
+        default=None,
         key=key,
     )
+
+    if isinstance(res, dict) and str(res.get("table_id", "")) == str(table_id):
+        new_ord = res.get("order")
+        if isinstance(new_ord, list):
+            if new_ord:
+                order_store[str(table_id)] = new_ord
+            else:
+                order_store.pop(str(table_id), None)
+
+    active_order = order_store.get(str(table_id), [])
+    return apply_custom_row_order(df, active_order)
 
 
 def gh_headers(raw=False):
@@ -3264,7 +3606,7 @@ with tab2:
             "Avg $/Ct": "${:,.2f}",
             "P/L %": "{:+.2f}%"
         }
-        render_sortable_summary_table(
+        rep_export_df = render_sortable_summary_table(
             rep_df,
             fmt_dict,
             pl_cols=["PL", "P/L %"],
@@ -3281,7 +3623,7 @@ with tab2:
                 with c_exp2:
                     st.download_button(
                         f"⬇️ Download {dim} Report (.xlsx)",
-                        data=export_excel(rep_df, sheet_name=dim[:31]),
+                        data=export_excel(rep_export_df, sheet_name=dim[:31]),
                         file_name=f"Sales_Report_{dim.replace(' ', '_')}.xlsx",
                         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         key="btn_dl_xlsx"
