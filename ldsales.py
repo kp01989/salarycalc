@@ -524,8 +524,8 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
   .slicer-hdr {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 6px;
+    justify-content: flex-start;
+    gap: 8px;
     margin-bottom: 6px;
     min-height: 20px;
   }
@@ -1017,7 +1017,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v3")
+_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v4")
 
 
 def _ensure_drag_slicer_files():
@@ -1039,7 +1039,7 @@ def _ensure_drag_slicer_files():
 @st.cache_resource
 def _get_drag_slicer_component():
     _ensure_drag_slicer_files()
-    return components.declare_component("sar_drag_slicer_v3", path=_SLICER_COMP_DIR)
+    return components.declare_component("sar_drag_slicer_v4", path=_SLICER_COMP_DIR)
 
 
 def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, min_cts, max_cts):
