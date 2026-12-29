@@ -555,11 +555,11 @@ KEEP_COLS = [
 READ_COLS = [
     "Year", "Month", "Inv Date", "Age (In Days)", "Customer Name", "Customer Country",
     "Sales Person", "Shape", "Shape Type", "Cts", "Pcs", "Color", "Clarity", "Size Group",
-    "Size", "Cost Amount$", "Final Net Amount$", "P/L Amount$", "Sales Type", "Source", "Handler"
+    "Cost Amount$", "Final Net Amount$", "P/L Amount$", "Sales Type", "Source", "Handler"
 ]
 
 CAT_DIMS = [
-    "Year", "Handler", "Month", "Size Group", "Size", "Shape", "Shape Type", "Color", "Clarity",
+    "Year", "Handler", "Month", "Size Group", "Shape", "Shape Type", "Color", "Clarity",
     "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source", "Age Bucket"
 ]
 
@@ -2285,7 +2285,6 @@ def load_columnar_store():
         "Handler": sorted(uniques["Handler"]),
         "Shape": sorted(uniques["Shape"], key=_shape_sort_key),
         "Shape Type": sorted(uniques["Shape Type"]),
-        "Size": sorted(uniques["Size"], key=_size_key),
         "Color": sorted(uniques["Color"], key=lambda x: (COLOR_RANK.get(str(x), 999), str(x))),
         "Clarity": sorted(uniques["Clarity"], key=lambda x: (CLARITY_RANK.get(str(x), 999), str(x))),
         "Customer Country": sorted(uniques["Customer Country"]),
@@ -4058,7 +4057,7 @@ with tab2:
         st.info("No data available.")
     else:
         DIM_OPTIONS = [
-            "Year", "Handler", "Month", "Shape", "Shape Type", "Size Group", "Size",
+            "Year", "Handler", "Month", "Shape", "Shape Type", "Size Group",
             "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name",
             "Sales Type", "Source"
         ]
