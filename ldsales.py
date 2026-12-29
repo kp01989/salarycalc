@@ -599,7 +599,7 @@ KEEP_COLS = [
 READ_COLS = [
     "Year", "Month", "Inv Date", "Age (In Days)", "Customer Name", "Customer Country",
     "Sales Person", "Shape", "Shape Type", "Cts", "Pcs", "Color", "Clarity", "Size Group",
-    "Cost Amount$", "Final Net Amount$", "P/L Amount$", "Sales Type", "Source", "Handler"
+    "Cost Amount$", "Invoice Amount$", "P/L Amount$", "Sales Type", "Source", "Handler"
 ]
 
 CAT_DIMS = [
@@ -2235,7 +2235,7 @@ def load_columnar_store():
         if col not in df.columns:
             if col == "Pcs":
                 df[col] = 1.0
-            elif col in ("Cts", "Age (In Days)", "Cost Amount$", "Final Net Amount$", "P/L Amount$"):
+            elif col in ("Cts", "Age (In Days)", "Cost Amount$", "Invoice Amount$", "P/L Amount$"):
                 df[col] = 0.0
             elif col == "Inv Date":
                 df[col] = pd.NaT
@@ -2284,7 +2284,7 @@ def load_columnar_store():
     pcs = pd.to_numeric(df["Pcs"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
     cts = pd.to_numeric(df["Cts"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
     cost = pd.to_numeric(df["Cost Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
-    net = pd.to_numeric(df["Final Net Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+    net = pd.to_numeric(df["Invoice Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
     pl = pd.to_numeric(df["P/L Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
 
     del df
@@ -2681,17 +2681,17 @@ def build_summary_fast(store, idx, group_col):
         "Pcs": pcs_arr[active],
         "Cts": cts_arr[active],
         "Cost": cost_arr[active],
-        "Net_Sales": net_arr[active],
+        "Sold Amount": net_arr[active],
         "PL": pl_arr[active],
         "Avg_Age": np.where(age_cnt_arr[active] > 0, np.abs(np.round(age_sum_arr[active] / age_cnt_arr[active])), 0.0),
     })
-    g["Avg $/Ct"] = np.where(g["Cts"] > 0, g["Net_Sales"] / g["Cts"], 0.0)
+    g["Avg $/Ct"] = np.where(g["Cts"] > 0, g["Sold Amount"] / g["Cts"], 0.0)
     g["P/L %"] = np.where(g["Cost"] > 0, (g["PL"] / g["Cost"]) * 100, 0.0)
-    g = g.sort_values("Net_Sales", ascending=False)
+    g = g.sort_values("Sold Amount", ascending=False)
 
     tot_cts = float(g["Cts"].sum())
     tot_cost = float(g["Cost"].sum())
-    tot_net = float(g["Net_Sales"].sum())
+    tot_net = float(g["Sold Amount"].sum())
     tot_pl = float(g["PL"].sum())
     tot_age_s = float(age_sum_arr.sum())
     tot_age_c = float(age_cnt_arr.sum())
@@ -2702,7 +2702,7 @@ def build_summary_fast(store, idx, group_col):
         "Pcs": float(g["Pcs"].sum()),
         "Cts": tot_cts,
         "Cost": tot_cost,
-        "Net_Sales": tot_net,
+        "Sold Amount": tot_net,
         "PL": tot_pl,
         "Avg_Age": tot_avg_age,
         "Avg $/Ct": tot_net / tot_cts if tot_cts > 0 else 0.0,
@@ -2741,7 +2741,7 @@ def export_excel(summary_df, sheet_name="Summary"):
         for col_idx, col_name in enumerate(summary_df.columns):
             ws.write(0, col_idx, col_name, hdr_fmt)
             width = max(len(str(col_name)) + 4, 14)
-            if col_name in ["Cost", "Net_Sales", "PL", "Avg $/Ct"]:
+            if col_name in ["Cost", "Sold Amount", "PL", "Avg $/Ct"]:
                 ws.set_column(col_idx, col_idx, width, curr_fmt)
             elif col_name == "Cts":
                 ws.set_column(col_idx, col_idx, width, dec_fmt)
@@ -2759,7 +2759,7 @@ def export_excel(summary_df, sheet_name="Summary"):
             ws.set_row(last_row, 22)
             for col_idx, col_name in enumerate(summary_df.columns):
                 val = summary_df.iloc[-1, col_idx]
-                if col_name in ["Cost", "Net_Sales", "PL", "Avg $/Ct"]:
+                if col_name in ["Cost", "Sold Amount", "PL", "Avg $/Ct"]:
                     ws.write(last_row, col_idx, val, tot_curr)
                 elif col_name == "Cts":
                     ws.write(last_row, col_idx, val, tot_dec)
@@ -2882,7 +2882,7 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
     tot_val = float(df[m_col].sum()) if not df.empty else 0.0
 
     def _fmt_val(v):
-        if chart_metric == "Net Sales ($)":
+        if chart_metric == "Sold Amount ($)":
             return f"${v:,.2f}"
         if chart_metric == "Cts":
             return f"{v:,.2f} Cts"
@@ -2928,7 +2928,7 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
             for c, v, s in zip(iso_agg["Country"], iso_agg["Val"], iso_agg["Share"])
         ]
 
-        cb_prefix = "$" if chart_metric == "Net Sales ($)" else ""
+        cb_prefix = "$" if chart_metric == "Sold Amount ($)" else ""
         fig.add_trace(go.Choropleth(
             locations=iso_agg["ISO3"],
             locationmode="ISO-3",
@@ -3005,7 +3005,7 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
 DRILL_LEVELS = ["Year", "Month", "Week"]
 
 TREND_METRICS = {
-    "Net Sales ($)": {"col": "Net_Sales", "y_title": "Net Sales ($)", "title": "Net Sales ($)", "hover": "$%{y:,.2f}"},
+    "Sold Amount ($)": {"col": "Sold_Amount", "y_title": "Sold Amount ($)", "title": "Sold Amount ($)", "hover": "$%{y:,.2f}"},
     "P/L ($)": {"col": "PL", "y_title": "P/L ($)", "title": "P/L ($)", "hover": "$%{y:,.2f}"},
     "Cts": {"col": "Cts", "y_title": "Total Cts", "title": "Cts", "hover": "%{y:,.2f} Cts"},
     "Pcs": {"col": "Pcs", "y_title": "Stones (Pcs)", "title": "Pcs", "hover": "%{y:,.0f} Pcs"},
@@ -3019,7 +3019,7 @@ def _fmt_trend_label(val, metric_key):
         return f"{val:,.2f}"
     if metric_key == "P/L %":
         return f"{val:+.2f}%"
-    if metric_key in ("Net Sales ($)", "P/L ($)"):
+    if metric_key in ("Sold Amount ($)", "P/L ($)"):
         sign = "-" if val < 0 else ""
         av = abs(val)
         if av >= 1_000_000:
@@ -3054,7 +3054,7 @@ def build_trend_df_fast(store, idx_f, drill_level="Month"):
                 "X_Bottom": "",
                 "X_Top": yr_str,
                 "Hover_Lbl": yr_str,
-                "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
+                "Sold_Amount": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
                 "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
                 "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
                 "Has_Data": True,
@@ -3097,7 +3097,7 @@ def build_trend_df_fast(store, idx_f, drill_level="Month"):
                 "X_Bottom": "",
                 "X_Top": m_lbl,
                 "Hover_Lbl": f"{MONTH_NAMES[mi]} {cy_val}",
-                "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
+                "Sold_Amount": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
                 "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
                 "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
                 "Has_Data": True,
@@ -3141,7 +3141,7 @@ def build_trend_df_fast(store, idx_f, drill_level="Month"):
             "X_Bottom": m_grp_lbl,
             "X_Top": f"W{wi}",
             "Hover_Lbl": f"{MONTH_NAMES[mi]} {cy_val} - Week {wi}",
-            "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
+            "Sold_Amount": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
             "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
             "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
             "Has_Data": True,
@@ -3166,7 +3166,7 @@ def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_leve
         has_act = (pcs_v > 0) or (cts_v > 0) or (net_v != 0) or (pl_v != 0)
         return pd.DataFrame([{
             "Seq_Idx": 0, "X_Bottom": "", "X_Top": yr_str, "Hover_Lbl": yr_str,
-            "Month_Only": yr_str, "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v,
+            "Month_Only": yr_str, "Sold_Amount": net_v, "PL": pl_v, "Cost": cost_v,
             "Cts": cts_v, "Pcs": pcs_v,
             "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
             "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
@@ -3204,7 +3204,7 @@ def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_leve
             rows.append({
                 "Seq_Idx": seq_i, "X_Bottom": "", "X_Top": x_lbl,
                 "Hover_Lbl": hov_lbl, "Month_Only": MONTH_NAMES[m],
-                "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
+                "Sold_Amount": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
                 "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
                 "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
                 "Has_Data": has_act,
@@ -3232,7 +3232,7 @@ def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_leve
             rows.append({
                 "Seq_Idx": seq_i, "X_Bottom": MONTH_NAMES[m], "X_Top": "W1",
                 "Hover_Lbl": f"{MONTH_NAMES[m]} {yr_str} - Week 1", "Month_Only": f"{MONTH_NAMES[m]} W1",
-                "Net_Sales": 0.0, "PL": 0.0, "Cost": 0.0, "Cts": 0.0, "Pcs": 0.0,
+                "Sold_Amount": 0.0, "PL": 0.0, "Cost": 0.0, "Cts": 0.0, "Pcs": 0.0,
                 "Sale_Per_Ct": 0.0, "PL_Pct": 0.0, "Has_Data": False,
             })
             seq_i += 1
@@ -3245,7 +3245,7 @@ def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_leve
                 rows.append({
                     "Seq_Idx": seq_i, "X_Bottom": MONTH_NAMES[m], "X_Top": f"W{w}",
                     "Hover_Lbl": f"{MONTH_NAMES[m]} {yr_str} - Week {w}", "Month_Only": f"{MONTH_NAMES[m]} W{w}",
-                    "Net_Sales": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
+                    "Sold_Amount": net_v, "PL": pl_v, "Cost": cost_v, "Cts": cts_v, "Pcs": pcs_v,
                     "Sale_Per_Ct": (net_v / cts_v) if cts_v > 0 else 0.0,
                     "PL_Pct": (pl_v / cost_v * 100.0) if cost_v > 0 else 0.0,
                     "Has_Data": True,
@@ -3552,7 +3552,7 @@ SUMMARY_FMT_DICT = {
     "Pcs": "{:,.0f}",
     "Cts": "{:,.2f}",
     "Cost": "${:,.2f}",
-    "Net_Sales": "${:,.2f}",
+    "Sold Amount": "${:,.2f}",
     "PL": "${:,.2f}",
     "Avg_Age": "{:,.0f}",
     "Avg $/Ct": "${:,.2f}",
@@ -3560,12 +3560,12 @@ SUMMARY_FMT_DICT = {
 }
 
 BREAKDOWN_METRIC_CFG = {
-    "Net Sales ($)": {
+    "Sold Amount ($)": {
         "store_key": "net",
-        "col_lbl": "Final Net Amount$",
-        "short": "Net Sales",
-        "bar_hover": "%{y}<br>Net Sales: $%{x:,.2f}<extra></extra>",
-        "pie_hover": "%{label}<br>Net Sales: $%{value:,.2f}<br>Share: %{percent}<extra></extra>",
+        "col_lbl": "Sold Amount ($)",
+        "short": "Sold Amount",
+        "bar_hover": "%{y}<br>Sold Amount: $%{x:,.2f}<extra></extra>",
+        "pie_hover": "%{label}<br>Sold Amount: $%{value:,.2f}<br>Share: %{percent}<extra></extra>",
     },
     "Cts": {
         "store_key": "cts",
@@ -3684,7 +3684,7 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
     drill_level = DRILL_LEVELS[st.session_state["trend_drill_idx"]]
 
     if st.session_state.get("dash_trend_metric") not in TREND_METRICS:
-        st.session_state["dash_trend_metric"] = "Net Sales ($)"
+        st.session_state["dash_trend_metric"] = "Sold Amount ($)"
     st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
     trend_metric = st.radio(
         "Trend Metric:",
@@ -3712,12 +3712,12 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
                 if lo < hi:
                     y_sync_range = (lo, hi)
 
-        y1_net_s, y1_cts_s = float(y1_df["Net_Sales"].sum()), float(y1_df["Cts"].sum())
-        y2_net_s, y2_cts_s = float(y2_df["Net_Sales"].sum()), float(y2_df["Cts"].sum())
+        y1_net_s, y1_cts_s = float(y1_df["Sold_Amount"].sum()), float(y1_df["Cts"].sum())
+        y2_net_s, y2_cts_s = float(y2_df["Sold_Amount"].sum()), float(y2_df["Cts"].sum())
         y1_avg_ct = (y1_net_s / y1_cts_s) if y1_cts_s > 0 else 0.0
         y2_avg_ct = (y2_net_s / y2_cts_s) if y2_cts_s > 0 else 0.0
-        t1 = f"Year 1: {year_1} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y1_avg_ct:,.2f} | Net Sales: ${y1_net_s:,.2f}"
-        t2 = f"Year 2: {year_2} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y2_avg_ct:,.2f} | Net Sales: ${y2_net_s:,.2f}"
+        t1 = f"Year 1: {year_1} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y1_avg_ct:,.2f} | Sold Amount: ${y1_net_s:,.2f}"
+        t2 = f"Year 2: {year_2} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y2_avg_ct:,.2f} | Sold Amount: ${y2_net_s:,.2f}"
 
         render_chart_card(
             make_excel_style_line_chart(y1_df, trend_metric, t1, line_color="#3b82f6", height=305, y_range=y_sync_range),
@@ -3735,14 +3735,14 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
             y1_m = y1_df if drill_level == "Month" else get_year_monthly_fast(store, idx_attr, year_1, month_order_key, "Month")
             y2_m = y2_df if drill_level == "Month" else get_year_monthly_fast(store, idx_attr, year_2, month_order_key, "Month")
             m_cmp = pd.merge(
-                y1_m[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
-                y2_m[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
+                y1_m[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Sold_Amount", "PL"]],
+                y2_m[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Sold_Amount", "PL"]],
                 on="Seq_Idx",
                 how="outer",
                 suffixes=("_1", "_2"),
             ).sort_values("Seq_Idx").fillna({
-                "Sale_Per_Ct_1": 0.0, "Net_Sales_1": 0.0, "PL_1": 0.0,
-                "Sale_Per_Ct_2": 0.0, "Net_Sales_2": 0.0, "PL_2": 0.0,
+                "Sale_Per_Ct_1": 0.0, "Sold_Amount_1": 0.0, "PL_1": 0.0,
+                "Sale_Per_Ct_2": 0.0, "Sold_Amount_2": 0.0, "PL_2": 0.0,
             })
 
             cmp_tbl = pd.DataFrame({
@@ -3750,9 +3750,9 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
                 f"{year_1} $/Ct": m_cmp["Sale_Per_Ct_1"],
                 f"{year_2} $/Ct": m_cmp["Sale_Per_Ct_2"],
                 "$/Ct Diff": m_cmp["Sale_Per_Ct_2"] - m_cmp["Sale_Per_Ct_1"],
-                f"{year_1} Sales": m_cmp["Net_Sales_1"],
-                f"{year_2} Sales": m_cmp["Net_Sales_2"],
-                "Sales Diff $": m_cmp["Net_Sales_2"] - m_cmp["Net_Sales_1"],
+                f"{year_1} Sold Amount": m_cmp["Sold_Amount_1"],
+                f"{year_2} Sold Amount": m_cmp["Sold_Amount_2"],
+                "Sold Amt Diff $": m_cmp["Sold_Amount_2"] - m_cmp["Sold_Amount_1"],
                 f"{year_1} P/L": m_cmp["PL_1"],
                 f"{year_2} P/L": m_cmp["PL_2"],
                 "P/L Diff $": m_cmp["PL_2"] - m_cmp["PL_1"],
@@ -3761,9 +3761,9 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
                 f"{year_1} $/Ct": "${:,.2f}",
                 f"{year_2} $/Ct": "${:,.2f}",
                 "$/Ct Diff": "${:+,.2f}",
-                f"{year_1} Sales": "${:,.2f}",
-                f"{year_2} Sales": "${:,.2f}",
-                "Sales Diff $": "${:+,.2f}",
+                f"{year_1} Sold Amount": "${:,.2f}",
+                f"{year_2} Sold Amount": "${:,.2f}",
+                "Sold Amt Diff $": "${:+,.2f}",
                 f"{year_1} P/L": "${:,.2f}",
                 f"{year_2} P/L": "${:,.2f}",
                 "P/L Diff $": "${:+,.2f}",
@@ -3771,7 +3771,7 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
             render_sortable_summary_table(
                 cmp_tbl,
                 cmp_fmt,
-                pl_cols=["$/Ct Diff", "Sales Diff $", "P/L Diff $"],
+                pl_cols=["$/Ct Diff", "Sold Amt Diff $", "P/L Diff $"],
                 max_height=420,
                 protected=(not is_admin_url),
                 key="tab1_yoy_variance_tbl",
@@ -3797,10 +3797,12 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
 
 @_fragment
 def render_breakdown_section(store, idx_f):
+    if st.session_state.get("dash_chart_metric") not in BREAKDOWN_METRIC_CFG:
+        st.session_state["dash_chart_metric"] = "Sold Amount ($)"
     st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
     chart_metric = st.radio(
         "View Breakdown Charts By:",
-        ["Net Sales ($)", "Cts", "Pcs"],
+        list(BREAKDOWN_METRIC_CFG.keys()),
         horizontal=True,
         key="dash_chart_metric",
     )
@@ -4063,7 +4065,7 @@ with tab1:
                 {"title": "💠 Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
                 {"title": "⚖️ Total Cts", "value": f"{tot_cts:,.2f}"},
                 {"title": "🏷️ Cost Amount", "value": f"${tot_cost:,.2f}"},
-                {"title": "💰 Final Net Sales", "value": f"${tot_net:,.2f}"},
+                {"title": "💰 Sold Amount", "value": f"${tot_net:,.2f}"},
                 {"title": f"{pl_icon} P/L Amount", "value": f"${tot_pl:,.2f}", "delta": f"{pl_pct:+.2f}%", "is_positive": pl_pct >= 0},
                 {"title": "⏳ Avg Age", "value": f"≈ {avg_age:,} Days"},
             ])
@@ -4153,7 +4155,7 @@ if is_admin_url and tab3 is not None:
             new_df, matched_cols, raw_cols = clean_sales_df(new_raw, return_meta=True)
             detected_years = sorted(new_df["Year"].unique().tolist())
             n_matched = len(matched_cols)
-            missing_core = [c for c in ("Inv Date", "Cts", "Final Net Amount$", "Handler") if c not in matched_cols]
+            missing_core = [c for c in ("Inv Date", "Cts", "Invoice Amount$", "Handler") if c not in matched_cols]
 
             if n_matched < 3:
                 st.error(
