@@ -434,6 +434,32 @@ st.markdown("""
         font-weight: 700 !important;
         box-shadow: 0 1px 5px rgba(22, 163, 74, 0.32) !important;
     }
+    div[data-testid="stPlotlyChart"] {
+        background-color: var(--secondary-background-color) !important;
+        border: 1px solid rgba(128, 128, 128, 0.28) !important;
+        border-radius: 14px !important;
+        padding: 10px 12px 6px 12px !important;
+        overflow: hidden !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+        margin-bottom: 10px !important;
+    }
+    div[data-testid="stPlotlyChart"] .js-plotly-plot,
+    div[data-testid="stPlotlyChart"] .plot-container,
+    div[data-testid="stPlotlyChart"] .svg-container,
+    div[data-testid="stPlotlyChart"] .main-svg {
+        background: transparent !important;
+        border-radius: 10px !important;
+    }
+    .js-plotly-plot .xtick text,
+    .js-plotly-plot .ytick text,
+    .js-plotly-plot .xtitle,
+    .js-plotly-plot .ytitle,
+    .js-plotly-plot .gtitle,
+    .js-plotly-plot .cbtick text,
+    .js-plotly-plot .cbtitle {
+        font-weight: 700 !important;
+        font-family: var(--cg-font) !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -2639,6 +2665,240 @@ def export_excel(summary_df, sheet_name="Summary"):
 
 
 PLOTLY_FONT = dict(family="Century Gothic, CenturyGothic, AppleGothic, Didact Gothic, sans-serif", size=13)
+
+COUNTRY_GEO_MAP = {
+    "INDIA": ("IND", 20.5937, 78.9629),
+    "HONG KONG": ("HKG", 22.3193, 114.1694),
+    "HONGKONG": ("HKG", 22.3193, 114.1694),
+    "HK": ("HKG", 22.3193, 114.1694),
+    "UNITED STATES OF AMERICA": ("USA", 39.8283, -98.5795),
+    "UNITED STATES": ("USA", 39.8283, -98.5795),
+    "USA": ("USA", 39.8283, -98.5795),
+    "U.S.A.": ("USA", 39.8283, -98.5795),
+    "US": ("USA", 39.8283, -98.5795),
+    "THAILAND": ("THA", 15.8700, 100.9925),
+    "BELGIUM": ("BEL", 50.5039, 4.4699),
+    "UNITED ARAB EMIRATES": ("ARE", 24.4539, 54.3773),
+    "UAE": ("ARE", 24.4539, 54.3773),
+    "U.A.E.": ("ARE", 24.4539, 54.3773),
+    "DUBAI": ("ARE", 25.2048, 55.2708),
+    "ISRAEL": ("ISR", 31.0461, 34.8516),
+    "CHINA": ("CHN", 35.8617, 104.1954),
+    "AUSTRALIA": ("AUS", -25.2744, 133.7751),
+    "VIETNAM": ("VNM", 14.0583, 108.2772),
+    "VIET NAM": ("VNM", 14.0583, 108.2772),
+    "UNITED KINGDOM": ("GBR", 55.3781, -3.4360),
+    "UK": ("GBR", 55.3781, -3.4360),
+    "U.K.": ("GBR", 55.3781, -3.4360),
+    "GREAT BRITAIN": ("GBR", 55.3781, -3.4360),
+    "ENGLAND": ("GBR", 52.3555, -1.1743),
+    "CAMBODIA": ("KHM", 12.5657, 104.9910),
+    "SINGAPORE": ("SGP", 1.3521, 103.8198),
+    "JAPAN": ("JPN", 36.2048, 138.2529),
+    "SWITZERLAND": ("CHE", 46.8182, 8.2275),
+    "GERMANY": ("DEU", 51.1657, 10.4515),
+    "FRANCE": ("FRA", 46.2276, 2.2137),
+    "ITALY": ("ITA", 41.8719, 12.5674),
+    "CANADA": ("CAN", 56.1304, -106.3468),
+    "SOUTH AFRICA": ("ZAF", -30.5595, 22.9375),
+    "BOTSWANA": ("BWA", -22.3285, 24.6849),
+    "NAMIBIA": ("NAM", -22.9576, 18.4904),
+    "RUSSIA": ("RUS", 61.5240, 105.3188),
+    "RUSSIAN FEDERATION": ("RUS", 61.5240, 105.3188),
+    "TURKEY": ("TUR", 38.9637, 35.2433),
+    "TURKIYE": ("TUR", 38.9637, 35.2433),
+    "SOUTH KOREA": ("KOR", 35.9078, 127.7669),
+    "KOREA": ("KOR", 35.9078, 127.7669),
+    "REPUBLIC OF KOREA": ("KOR", 35.9078, 127.7669),
+    "TAIWAN": ("TWN", 23.6978, 120.9605),
+    "MALAYSIA": ("MYS", 4.2105, 101.9758),
+    "INDONESIA": ("IDN", -0.7893, 113.9213),
+    "NETHERLANDS": ("NLD", 52.1326, 5.2913),
+    "SPAIN": ("ESP", 40.4637, -3.7492),
+    "NEW ZEALAND": ("NZL", -40.9006, 174.8860),
+    "SAUDI ARABIA": ("SAU", 23.8859, 45.0792),
+    "QATAR": ("QAT", 25.3548, 51.1839),
+    "KUWAIT": ("KWT", 29.3117, 47.4818),
+    "BAHRAIN": ("BHR", 26.0667, 50.5577),
+    "OMAN": ("OMN", 21.4735, 55.9754),
+    "SRI LANKA": ("LKA", 7.8731, 80.7718),
+    "NEPAL": ("NPL", 28.3949, 84.1240),
+    "BANGLADESH": ("BGD", 23.6850, 90.3563),
+    "PHILIPPINES": ("PHL", 12.8797, 121.7740),
+    "MYANMAR": ("MMR", 21.9162, 95.9560),
+    "LAOS": ("LAO", 19.8563, 102.4955),
+    "MACAU": ("MAC", 22.1987, 113.5439),
+    "MACAO": ("MAC", 22.1987, 113.5439),
+    "POLAND": ("POL", 51.9194, 19.1451),
+    "AUSTRIA": ("AUT", 47.5162, 14.5501),
+    "SWEDEN": ("SWE", 60.1282, 18.6435),
+    "NORWAY": ("NOR", 60.4720, 8.4689),
+    "DENMARK": ("DNK", 56.2639, 9.5018),
+    "FINLAND": ("FIN", 61.9241, 25.7482),
+    "IRELAND": ("IRL", 53.1424, -7.6921),
+    "PORTUGAL": ("PRT", 39.3999, -8.2245),
+    "GREECE": ("GRC", 39.0742, 21.8243),
+    "CZECH REPUBLIC": ("CZE", 49.8175, 15.4730),
+    "CZECHIA": ("CZE", 49.8175, 15.4730),
+    "HUNGARY": ("HUN", 47.1625, 19.5033),
+    "ROMANIA": ("ROU", 45.9432, 24.9668),
+    "UKRAINE": ("UKR", 48.3794, 31.1656),
+    "LUXEMBOURG": ("LUX", 49.8153, 6.1296),
+    "ARMENIA": ("ARM", 40.0691, 45.0382),
+    "CYPRUS": ("CYP", 35.1264, 33.4299),
+    "LEBANON": ("LBN", 33.8547, 35.8623),
+    "JORDAN": ("JOR", 30.5852, 36.2384),
+    "EGYPT": ("EGY", 26.8206, 30.8025),
+    "MAURITIUS": ("MUS", -20.3484, 57.5522),
+    "KENYA": ("KEN", -0.0236, 37.9062),
+    "NIGERIA": ("NGA", 9.0820, 8.6753),
+    "MOROCCO": ("MAR", 31.7917, -7.0926),
+    "MEXICO": ("MEX", 23.6345, -102.5528),
+    "BRAZIL": ("BRA", -14.2350, -51.9253),
+    "ARGENTINA": ("ARG", -38.4161, -63.6167),
+    "CHILE": ("CHL", -35.6751, -71.5430),
+    "COLOMBIA": ("COL", 4.5709, -74.2973),
+    "PERU": ("PER", -9.1900, -75.0152),
+    "PANAMA": ("PAN", 8.5380, -80.7821),
+    "PAKISTAN": ("PAK", 30.3753, 69.3451),
+}
+
+
+def make_country_world_map(c_df, m_col, m_short, chart_metric):
+    """Interactive World Choropleth + Hub Bubble Map so small diamond hubs (Hong Kong, Belgium, Israel, UAE, Singapore) pop clearly."""
+    df = c_df.copy()
+    df["_clean_c"] = df["Customer Country"].astype(str).str.strip()
+    df = df[~df["_clean_c"].str.lower().isin(["", "unknown", "nan", "none"])].copy()
+    df = df[df[m_col] > 0].sort_values(m_col, ascending=False).reset_index(drop=True)
+
+    tot_val = float(df[m_col].sum()) if not df.empty else 0.0
+
+    def _fmt_val(v):
+        if chart_metric == "Net Sales ($)":
+            return f"${v:,.2f}"
+        if chart_metric == "Cts":
+            return f"{v:,.2f} Cts"
+        return f"{v:,.0f} Pcs"
+
+    mapped_rows, unmapped_rows = [], []
+    for _, row in df.iterrows():
+        cname = row["_clean_c"]
+        val = float(row[m_col])
+        share = (val / tot_val * 100.0) if tot_val > 0 else 0.0
+        geo_info = COUNTRY_GEO_MAP.get(cname.upper())
+        rec = {
+            "Country": cname,
+            "Val": val,
+            "Share": share,
+            "Hover": f"<b>{cname}</b><br>{m_short}: <b>{_fmt_val(val)}</b><br>Share: <b>{share:.2f}%</b>",
+        }
+        if geo_info:
+            rec["ISO3"], rec["Lat"], rec["Lon"] = geo_info
+            mapped_rows.append(rec)
+        else:
+            unmapped_rows.append(rec)
+
+    fig = go.Figure()
+    colorscale = [
+        [0.0, "#115e59"],
+        [0.06, "#0d9488"],
+        [0.20, "#10b981"],
+        [0.55, "#34d399"],
+        [1.0, "#a7f3d0"],
+    ]
+
+    if mapped_rows:
+        m_pdf = pd.DataFrame(mapped_rows)
+        # Aggregate if aliases map to the same ISO3 for choropleth polygons
+        iso_agg = m_pdf.groupby("ISO3", as_index=False).agg(
+            Country=("Country", "first"),
+            Val=("Val", "sum"),
+            Share=("Share", "sum"),
+        )
+        iso_agg["Hover"] = [
+            f"<b>{c}</b><br>{m_short}: <b>{_fmt_val(v)}</b><br>Share: <b>{s:.2f}%</b>"
+            for c, v, s in zip(iso_agg["Country"], iso_agg["Val"], iso_agg["Share"])
+        ]
+
+        cb_prefix = "$" if chart_metric == "Net Sales ($)" else ""
+        fig.add_trace(go.Choropleth(
+            locations=iso_agg["ISO3"],
+            locationmode="ISO-3",
+            z=iso_agg["Val"],
+            text=iso_agg["Hover"],
+            hovertemplate="%{text}<extra></extra>",
+            colorscale=colorscale,
+            marker_line_color="rgba(148, 163, 184, 0.55)",
+            marker_line_width=0.75,
+            colorbar=dict(
+                title=dict(text=f"<b>{m_short}</b>", font=dict(family=PLOTLY_FONT["family"], size=11)),
+                thickness=12,
+                len=0.72,
+                x=1.0,
+                tickprefix=f"<b>{cb_prefix}",
+                ticksuffix="</b>",
+                tickfont=dict(family=PLOTLY_FONT["family"], size=10),
+            ),
+        ))
+
+        max_v = float(m_pdf["Val"].max()) if len(m_pdf) else 1.0
+        sizes = [7.5 + 17.5 * ((v / max_v) ** 0.45) for v in m_pdf["Val"]]
+        fig.add_trace(go.Scattergeo(
+            lat=m_pdf["Lat"],
+            lon=m_pdf["Lon"],
+            text=m_pdf["Hover"],
+            hovertemplate="%{text}<extra></extra>",
+            mode="markers",
+            showlegend=False,
+            marker=dict(
+                size=sizes,
+                color="#22c55e",
+                opacity=0.82,
+                line=dict(color="#ffffff", width=1.15),
+            ),
+        ))
+
+    if unmapped_rows:
+        u_pdf = pd.DataFrame(unmapped_rows)
+        fig.add_trace(go.Choropleth(
+            locations=u_pdf["Country"],
+            locationmode="country names",
+            z=u_pdf["Val"],
+            text=u_pdf["Hover"],
+            hovertemplate="%{text}<extra></extra>",
+            colorscale=colorscale,
+            showscale=not bool(mapped_rows),
+            marker_line_color="rgba(148, 163, 184, 0.55)",
+            marker_line_width=0.75,
+        ))
+
+    fig.update_layout(
+        font=PLOTLY_FONT,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        title=dict(
+            text=f"<b>{m_short} by Country (World Map)</b>",
+            x=0.5,
+            xanchor="center",
+            font=dict(family=PLOTLY_FONT["family"], size=14),
+        ),
+        height=440,
+        margin=dict(t=52, b=10, l=6, r=10),
+        geo=dict(
+            projection_type="natural earth",
+            showframe=False,
+            showcoastlines=True,
+            coastlinecolor="rgba(148, 163, 184, 0.38)",
+            showland=True,
+            landcolor="rgba(148, 163, 184, 0.14)",
+            showocean=True,
+            oceancolor="rgba(0, 0, 0, 0)",
+            showcountries=True,
+            countrycolor="rgba(148, 163, 184, 0.28)",
+            bgcolor="rgba(0, 0, 0, 0)",
+        ),
+    )
+    return fig
 DRILL_LEVELS = ["Year", "Month", "Week"]
 
 TREND_METRICS = {
@@ -3015,15 +3275,23 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
                 y=lbl_y,
                 xref="x",
                 yref="paper",
-                text=g_lbl,
+                text=f"<b>{g_lbl}</b>",
                 showarrow=False,
                 font=dict(size=grp_font_sz, color="#94a3b8"),
                 xanchor="center",
                 yanchor="middle",
             ))
 
+    y_bold_base = dict(
+        title=dict(text=f"<b>{m_meta['y_title']}</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
+        tickprefix="<b>",
+        ticksuffix="</b>",
+        tickfont=dict(family=PLOTLY_FONT["family"], size=11),
+        showgrid=True,
+        gridcolor="rgba(148, 163, 184, 0.16)",
+    )
     if y_range and y_range[0] < y_range[1]:
-        y_cfg = dict(title=m_meta["y_title"], range=list(y_range), showgrid=True, gridcolor="rgba(148, 163, 184, 0.16)")
+        y_cfg = {**y_bold_base, "range": list(y_range)}
     elif valid_indices:
         v_min = min(y_vals[i] for i in valid_indices)
         v_max = max(y_vals[i] for i in valid_indices)
@@ -3035,23 +3303,25 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
         else:
             lo = v_min - span * 0.22
         hi = v_max + span * 0.32
-        y_cfg = dict(title=m_meta["y_title"], range=[lo, hi], showgrid=True, gridcolor="rgba(148, 163, 184, 0.16)")
+        y_cfg = {**y_bold_base, "range": [lo, hi]}
     else:
-        y_cfg = dict(title=m_meta["y_title"], showgrid=True, gridcolor="rgba(148, 163, 184, 0.16)")
+        y_cfg = y_bold_base
 
     fig.update_layout(
         font=PLOTLY_FONT,
-        title=dict(text=title_text, x=0.5, xanchor="center", font=dict(family=PLOTLY_FONT["family"], size=14)),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        title=dict(text=f"<b>{title_text}</b>", x=0.5, xanchor="center", font=dict(family=PLOTLY_FONT["family"], size=14)),
         height=height,
-        margin=dict(t=62, b=bottom_margin, l=58, r=28),
+        margin=dict(t=62, b=bottom_margin, l=64, r=28),
         xaxis=dict(
             type="linear",
             range=[-0.5, max(n_pts - 0.5, 0.5)],
             tickmode="array",
             tickvals=x_pos,
-            ticktext=m_df["X_Top"].tolist(),
+            ticktext=[f"<b>{t}</b>" for t in m_df["X_Top"].tolist()],
             tickangle=tick_angle,
-            tickfont=dict(size=9 if n_pts > 40 else (10 if n_pts > 20 else 11)),
+            tickfont=dict(family=PLOTLY_FONT["family"], size=9 if n_pts > 40 else (10 if n_pts > 20 else 11)),
             showgrid=False,
             zeroline=False,
             showline=True,
@@ -3497,24 +3767,46 @@ with tab1:
         col_l, col_r = st.columns(2)
         with col_l:
             h_grp = _dim_chart_df("Handler").sort_values(m_col)
-            fig_h = px.bar(h_grp, x=m_col, y="Handler", orientation="h", title=f"{m_short} by Handler")
+            fig_h = px.bar(h_grp, x=m_col, y="Handler", orientation="h", title=f"<b>{m_short} by Handler</b>")
             fig_h.update_traces(hovertemplate=m_cfg["bar_hover"])
-            fig_h.update_layout(font=PLOTLY_FONT, title_x=0.5, title_xanchor="center")
+            fig_h.update_layout(font=PLOTLY_FONT, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", title_x=0.5, title_xanchor="center", height=440)
+            fig_h.update_xaxes(
+                title=dict(text=f"<b>{m_col}</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
+                tickprefix="<b>",
+                ticksuffix="</b>",
+                tickfont=dict(family=PLOTLY_FONT["family"], size=11),
+            )
+            fig_h.update_yaxes(
+                title=dict(text="<b>Handler</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
+                tickprefix="<b>",
+                ticksuffix="</b>",
+                tickfont=dict(family=PLOTLY_FONT["family"], size=11),
+            )
             st.plotly_chart(fig_h, use_container_width=True, theme="streamlit")
 
         with col_r:
-            c_grp = _dim_chart_df("Customer Country").nlargest(10, m_col).sort_values(m_col)
-            fig_c = px.bar(c_grp, x=m_col, y="Customer Country", orientation="h", title=f"Top 10 Countries by {m_short}", color_discrete_sequence=["#10b981"])
-            fig_c.update_traces(hovertemplate=m_cfg["bar_hover"])
-            fig_c.update_layout(font=PLOTLY_FONT, title_x=0.5, title_xanchor="center")
+            c_grp_all = _dim_chart_df("Customer Country")
+            fig_c = make_country_world_map(c_grp_all, m_col, m_short, chart_metric)
             st.plotly_chart(fig_c, use_container_width=True, theme="streamlit")
 
         col_l2, col_r2 = st.columns(2)
         with col_l2:
             sp_grp = _dim_chart_df("Sales Person").nlargest(10, m_col).sort_values(m_col)
-            fig_sp = px.bar(sp_grp, x=m_col, y="Sales Person", orientation="h", title=f"Top 10 Sales Persons by {m_short}", color_discrete_sequence=["#f59e0b"])
+            fig_sp = px.bar(sp_grp, x=m_col, y="Sales Person", orientation="h", title=f"<b>Top 10 Sales Persons by {m_short}</b>", color_discrete_sequence=["#f59e0b"])
             fig_sp.update_traces(hovertemplate=m_cfg["bar_hover"])
-            fig_sp.update_layout(font=PLOTLY_FONT, title_x=0.5, title_xanchor="center")
+            fig_sp.update_layout(font=PLOTLY_FONT, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", title_x=0.5, title_xanchor="center", height=440)
+            fig_sp.update_xaxes(
+                title=dict(text=f"<b>{m_col}</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
+                tickprefix="<b>",
+                ticksuffix="</b>",
+                tickfont=dict(family=PLOTLY_FONT["family"], size=11),
+            )
+            fig_sp.update_yaxes(
+                title=dict(text="<b>Sales Person</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
+                tickprefix="<b>",
+                ticksuffix="</b>",
+                tickfont=dict(family=PLOTLY_FONT["family"], size=11),
+            )
             st.plotly_chart(fig_sp, use_container_width=True, theme="streamlit")
 
         with col_r2:
@@ -3528,7 +3820,7 @@ with tab1:
             for p, c in zip(pcts, slice_colors):
                 p_str = f"{p:.1f}%" if p >= 10 else (f"{p:.2f}%" if p >= 0.1 else f"{p:.4f}%")
                 if p >= 5:
-                    text_labels.append(p_str)
+                    text_labels.append(f"<b>{p_str}</b>")
                 else:
                     text_labels.append(f'<span style="color:{c};font-weight:700;">{p_str}</span>')
 
@@ -3550,8 +3842,10 @@ with tab1:
             )
             fig_src.update_layout(
                 font=PLOTLY_FONT,
-                title=dict(text=f"Sales Mix by Source ({m_short})", x=0.5, xanchor="center"),
-                height=430,
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                title=dict(text=f"<b>Sales Mix by Source ({m_short})</b>", x=0.5, xanchor="center"),
+                height=440,
                 margin=dict(t=70, b=55, l=20, r=20),
             )
             st.plotly_chart(fig_src, use_container_width=True, theme="streamlit")
