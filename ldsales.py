@@ -284,8 +284,11 @@ st.markdown("""
         padding: 0 !important;
     }
     .st-key-dash_trend_metric,
+    .st-key-dash_chart_metric,
     div.element-container:has(div[role="radiogroup"][aria-label="Trend Metric:"]),
     div[data-testid="stElementContainer"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]),
+    div.element-container:has(div[role="radiogroup"][aria-label="View Breakdown Charts By:"]),
+    div[data-testid="stElementContainer"]:has(div[role="radiogroup"][aria-label="View Breakdown Charts By:"]),
     div.element-container:has(.trend-radio-anchor) + div.element-container,
     div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] {
         width: 100% !important;
@@ -296,7 +299,9 @@ st.markdown("""
         margin-left: auto !important;
     }
     .st-key-dash_trend_metric div[data-testid="stRadio"],
+    .st-key-dash_chart_metric div[data-testid="stRadio"],
     div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]),
+    div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="View Breakdown Charts By:"]),
     div.element-container:has(.trend-radio-anchor) + div.element-container div[data-testid="stRadio"],
     div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"] {
         display: inline-flex !important;
@@ -309,7 +314,9 @@ st.markdown("""
         margin-left: auto !important;
     }
     .st-key-dash_trend_metric div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"],
+    .st-key-dash_chart_metric div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"],
     div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]) > label[data-testid="stWidgetLabel"],
+    div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="View Breakdown Charts By:"]) > label[data-testid="stWidgetLabel"],
     div.element-container:has(.trend-radio-anchor) + div.element-container div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"],
     div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] {
         margin-bottom: 0 !important;
@@ -322,7 +329,9 @@ st.markdown("""
         align-items: center !important;
     }
     .st-key-dash_trend_metric div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] p,
+    .st-key-dash_chart_metric div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] p,
     div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]) > label[data-testid="stWidgetLabel"] p,
+    div[data-testid="stRadio"]:has(div[role="radiogroup"][aria-label="View Breakdown Charts By:"]) > label[data-testid="stWidgetLabel"] p,
     div.element-container:has(.trend-radio-anchor) + div.element-container div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] p,
     div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"] > label[data-testid="stWidgetLabel"] p {
         font-weight: 700 !important;
@@ -330,7 +339,9 @@ st.markdown("""
         margin: 0 !important;
     }
     .st-key-dash_trend_metric div[role="radiogroup"],
+    .st-key-dash_chart_metric div[role="radiogroup"],
     div[role="radiogroup"][aria-label="Trend Metric:"],
+    div[role="radiogroup"][aria-label="View Breakdown Charts By:"],
     div.element-container:has(.trend-radio-anchor) + div.element-container div[role="radiogroup"],
     div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[role="radiogroup"] {
         flex-wrap: nowrap !important;
@@ -340,12 +351,16 @@ st.markdown("""
     }
     @media (max-width: 640px) {
         .st-key-dash_trend_metric,
-        div[data-testid="stElementContainer"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]) {
+        .st-key-dash_chart_metric,
+        div[data-testid="stElementContainer"]:has(div[role="radiogroup"][aria-label="Trend Metric:"]),
+        div[data-testid="stElementContainer"]:has(div[role="radiogroup"][aria-label="View Breakdown Charts By:"]) {
             justify-content: flex-start !important;
         }
         .st-key-dash_trend_metric div[data-testid="stRadio"],
+        .st-key-dash_chart_metric div[data-testid="stRadio"],
         div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[data-testid="stRadio"],
         .st-key-dash_trend_metric div[role="radiogroup"],
+        .st-key-dash_chart_metric div[role="radiogroup"],
         div[data-testid="stElementContainer"]:has(.trend-radio-anchor) + div[data-testid="stElementContainer"] div[role="radiogroup"] {
             flex-wrap: wrap !important;
             justify-content: flex-start !important;
@@ -2519,14 +2534,13 @@ with tab1:
                 render_drill_bar("main")
 
         st.markdown("---")
-        _, m_mid, _ = st.columns([1.2, 1.6, 1.2])
-        with m_mid:
-            chart_metric = st.radio(
-                "View Breakdown Charts By:",
-                ["Net Sales ($)", "Cts", "Pcs"],
-                horizontal=True,
-                key="dash_chart_metric",
-            )
+        st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
+        chart_metric = st.radio(
+            "View Breakdown Charts By:",
+            ["Net Sales ($)", "Cts", "Pcs"],
+            horizontal=True,
+            key="dash_chart_metric",
+        )
 
         METRIC_CFG = {
             "Net Sales ($)": {
