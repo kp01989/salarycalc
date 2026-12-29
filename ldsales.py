@@ -411,6 +411,40 @@ st.markdown("""
             margin-left: 0 !important;
         }
     }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_pills),
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_radio),
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(div[data-testid="stButtonGroup"]) {
+        background-color: var(--secondary-background-color) !important;
+        border: 1px solid rgba(148, 163, 184, 0.28) !important;
+        border-radius: 12px !important;
+        padding: 10px 14px 12px 14px !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+        margin-bottom: 6px !important;
+    }
+    div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"].st-key-tab2_dim_pills),
+    div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"].st-key-tab2_dim_radio),
+    div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] > div[data-testid="stButtonGroup"]) {
+        background-color: var(--secondary-background-color) !important;
+        border: 1px solid rgba(148, 163, 184, 0.28) !important;
+        border-radius: 12px !important;
+        padding: 10px 14px 12px 14px !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+        margin-bottom: 6px !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_pills) div[data-testid="stVerticalBlock"],
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_radio) div[data-testid="stVerticalBlock"],
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(div[data-testid="stButtonGroup"]) div[data-testid="stVerticalBlock"] {
+        background: transparent !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        margin-bottom: 0 !important;
+    }
+    .st-key-tab2_dim_pills label[data-testid="stWidgetLabel"] p,
+    .st-key-tab2_dim_radio label[data-testid="stWidgetLabel"] p {
+        font-weight: 700 !important;
+    }
     .st-key-tab2_dim_pills button,
     div[data-testid="stButtonGroup"] button,
     div[data-testid="stPills"] button {
@@ -3843,32 +3877,33 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
     if st.session_state.get("tab2_dim_active") not in DIM_OPTIONS:
         st.session_state["tab2_dim_active"] = "Year"
 
-    if hasattr(st, "pills"):
-        if st.session_state.get("tab2_dim_pills") not in DIM_OPTIONS:
-            st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
-
-        def _sync_tab2_dim_pill():
-            picked = st.session_state.get("tab2_dim_pills")
-            if picked in DIM_OPTIONS:
-                st.session_state["tab2_dim_active"] = picked
-            else:
+    with st.container(border=True):
+        if hasattr(st, "pills"):
+            if st.session_state.get("tab2_dim_pills") not in DIM_OPTIONS:
                 st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
 
-        st.pills(
-            "Select Report Dimension",
-            DIM_OPTIONS,
-            selection_mode="single",
-            key="tab2_dim_pills",
-            on_change=_sync_tab2_dim_pill,
-        )
-        dim = st.session_state["tab2_dim_active"]
-    else:
-        dim = st.radio(
-            "Select Report Dimension",
-            DIM_OPTIONS,
-            horizontal=True,
-            key="tab2_dim_radio",
-        )
+            def _sync_tab2_dim_pill():
+                picked = st.session_state.get("tab2_dim_pills")
+                if picked in DIM_OPTIONS:
+                    st.session_state["tab2_dim_active"] = picked
+                else:
+                    st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
+
+            st.pills(
+                "Select Report Dimension",
+                DIM_OPTIONS,
+                selection_mode="single",
+                key="tab2_dim_pills",
+                on_change=_sync_tab2_dim_pill,
+            )
+            dim = st.session_state["tab2_dim_active"]
+        else:
+            dim = st.radio(
+                "Select Report Dimension",
+                DIM_OPTIONS,
+                horizontal=True,
+                key="tab2_dim_radio",
+            )
 
     rep_df = build_summary_fast(store, idx_f, dim)
     rep_export_df = render_sortable_summary_table(
