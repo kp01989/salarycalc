@@ -1163,6 +1163,9 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     --sec-bg: #161b22;
     --hdr-bg: #131720;
     --tot-bg: #222936;
+    --dim-bg: #1d2534;
+    --dim-hover: #253045;
+    --dim-brd: rgba(148, 163, 184, 0.34);
     --row-hover: rgba(148, 163, 184, 0.09);
     --txt: #fafafa;
     --muted: rgba(250, 250, 250, 0.50);
@@ -1219,6 +1222,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     background: var(--hdr-bg);
     color: var(--txt);
     font-weight: 700;
+    text-align: center !important;
     padding: 9px 12px;
     border-bottom: 1px solid var(--border);
     border-right: 1px solid var(--cell-brd);
@@ -1227,6 +1231,11 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     user-select: none;
     -webkit-user-select: none;
     transition: background-color 0.1s ease, color 0.1s ease;
+  }
+  table.stbl thead th:first-child {
+    left: 0;
+    z-index: 6;
+    border-right: 1.5px solid var(--dim-brd);
   }
   table.stbl thead th:last-child,
   table.stbl tbody td:last-child,
@@ -1242,7 +1251,9 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   .th-inner {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
+    width: 100%;
   }
   .sort-ico {
     font-size: 0.72rem;
@@ -1262,8 +1273,19 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     border-right: 1px solid var(--cell-brd);
     white-space: nowrap;
   }
+  table.stbl tbody td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    font-weight: 700;
+    background: var(--dim-bg);
+    border-right: 1.5px solid var(--dim-brd);
+  }
   table.stbl tbody tr:hover td {
     background: var(--row-hover);
+  }
+  table.stbl tbody tr:hover td:first-child {
+    background: var(--dim-hover);
   }
   table.stbl tfoot td {
     position: sticky;
@@ -1275,6 +1297,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     border-top: 2px solid var(--tot-brd);
     border-right: 1px solid var(--cell-brd);
     white-space: nowrap;
+  }
+  table.stbl tfoot td:first-child {
+    left: 0;
+    z-index: 6;
+    font-weight: 700;
+    border-right: 1.5px solid var(--dim-brd);
+  }
+  .al-center {
+    text-align: center;
   }
   .al-left {
     text-align: left;
@@ -1347,6 +1378,9 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       root.style.setProperty("--sec-bg", "#ffffff");
       root.style.setProperty("--hdr-bg", "#f1f5f9");
       root.style.setProperty("--tot-bg", "#e2e8f0");
+      root.style.setProperty("--dim-bg", "#eef2f7");
+      root.style.setProperty("--dim-hover", "#e2e8f0");
+      root.style.setProperty("--dim-brd", "rgba(15, 23, 42, 0.20)");
       root.style.setProperty("--row-hover", "rgba(15, 23, 42, 0.04)");
       root.style.setProperty("--muted", "rgba(15, 23, 42, 0.50)");
       root.style.setProperty("--border", "rgba(15, 23, 42, 0.16)");
@@ -1359,6 +1393,9 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       root.style.setProperty("--sec-bg", theme.secondaryBackgroundColor || "#161b22");
       root.style.setProperty("--hdr-bg", theme.backgroundColor || "#0e1117");
       root.style.setProperty("--tot-bg", "#232a36");
+      root.style.setProperty("--dim-bg", "#1d2534");
+      root.style.setProperty("--dim-hover", "#263247");
+      root.style.setProperty("--dim-brd", "rgba(148, 163, 184, 0.34)");
       root.style.setProperty("--row-hover", "rgba(148, 163, 184, 0.09)");
       root.style.setProperty("--muted", "rgba(250, 250, 250, 0.50)");
       root.style.setProperty("--border", "rgba(148, 163, 184, 0.26)");
@@ -1424,10 +1461,9 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     const parts = ["<tr>"];
     for (let i = 0; i < columns.length; i++) {
       const col = columns[i];
-      const al = col.align === "left" ? "al-left" : "al-right";
       const isSorted = sortState.colIdx === i && sortState.dir !== 0;
       const ico = isSorted ? (sortState.dir === -1 ? "↓" : "↑") : "↕";
-      const cls = al + (isSorted ? " sorted" : "");
+      const cls = "al-center" + (isSorted ? " sorted" : "");
       parts.push(
         '<th class="' + cls + '" data-col="' + i + '" title="Click to sort (GRAND TOTAL stays fixed at bottom)">' +
         '<span class="th-inner">' + escapeHtml(col.name) + '<span class="sort-ico">' + ico + "</span></span></th>"
@@ -1541,7 +1577,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v3")
+_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v4")
 
 
 def _ensure_sortable_table_files():
@@ -1563,7 +1599,7 @@ def _ensure_sortable_table_files():
 @st.cache_resource
 def _get_sortable_table_component():
     _ensure_sortable_table_files()
-    return components.declare_component("sar_sortable_table_v3", path=_SORTABLE_TBL_COMP_DIR)
+    return components.declare_component("sar_sortable_table_v4", path=_SORTABLE_TBL_COMP_DIR)
 
 
 def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, protected=False, key="tbl", table_id="tbl"):
@@ -1894,8 +1930,7 @@ def render_protected_table(df, fmt_dict, pl_cols=None, max_height=420):
         '<table class="prot-tbl"><thead><tr>',
     ]
     for ci, col in enumerate(cols):
-        align_cls = "prot-left" if ci == 0 else "prot-right"
-        parts.append(f'<th class="{align_cls}">{html.escape(str(col))}</th>')
+        parts.append(f'<th class="prot-center">{html.escape(str(col))}</th>')
     parts.append("</tr></thead><tbody>")
 
     for _, row in df.iterrows():
@@ -1980,12 +2015,18 @@ def inject_public_security_shield():
             border-bottom: 2px solid rgba(128, 128, 128, 0.32);
             padding: 9px 12px;
             font-weight: 700;
+            text-align: center !important;
             white-space: nowrap;
         }
         .prot-tbl tbody td {
             padding: 7px 12px;
             border-bottom: 1px solid rgba(128, 128, 128, 0.16);
             white-space: nowrap;
+        }
+        .prot-tbl tbody td:first-child {
+            font-weight: 700 !important;
+            background-color: rgba(148, 163, 184, 0.14);
+            border-right: 1.5px solid rgba(148, 163, 184, 0.34);
         }
         .prot-tbl tbody tr:hover {
             background-color: rgba(148, 163, 184, 0.08);
@@ -1995,6 +2036,7 @@ def inject_public_security_shield():
             font-weight: 700 !important;
             border-top: 2px solid rgba(148, 163, 184, 0.45);
         }
+        .prot-center { text-align: center !important; }
         .prot-left { text-align: left !important; }
         .prot-right { text-align: right !important; }
         .prot-pos { color: #16a34a !important; font-weight: 600; }
@@ -2206,6 +2248,7 @@ def export_excel(summary_df, sheet_name="Summary"):
             **base_font, "bold": True, "bg_color": "#1f2937", "font_color": "#ffffff",
             "border": 1, "align": "center", "valign": "vcenter"
         })
+        dim_fmt = wb.add_format({**base_font, "bold": True, "bg_color": "#eef2f7", "right": 1, "border_color": "#cbd5e1"})
         txt_fmt = wb.add_format(base_font)
         curr_fmt = wb.add_format({**base_font, "num_format": "$#,##0.00"})
         dec_fmt = wb.add_format({**base_font, "num_format": "#,##0.00"})
@@ -2230,6 +2273,8 @@ def export_excel(summary_df, sheet_name="Summary"):
                 ws.set_column(col_idx, col_idx, width, pct_fmt)
             elif col_name in ["Pcs", "Avg_Age"]:
                 ws.set_column(col_idx, col_idx, width, int_fmt)
+            elif col_idx == 0:
+                ws.set_column(col_idx, col_idx, 24, dim_fmt)
             else:
                 ws.set_column(col_idx, col_idx, 24, txt_fmt)
 
@@ -3040,19 +3085,15 @@ with tab1:
                     f"{year_2} P/L": "${:,.2f}",
                     "P/L Diff $": "${:+,.2f}",
                 }
-                if is_admin_url:
-                    st.dataframe(
-                        cmp_tbl.style.format(cmp_fmt).map(style_pl, subset=["$/Ct Diff", "Sales Diff $", "P/L Diff $"]),
-                        use_container_width=True,
-                        hide_index=True
-                    )
-                else:
-                    render_protected_table(
-                        cmp_tbl,
-                        cmp_fmt,
-                        pl_cols=["$/Ct Diff", "Sales Diff $", "P/L Diff $"],
-                        max_height=420,
-                    )
+                render_sortable_summary_table(
+                    cmp_tbl,
+                    cmp_fmt,
+                    pl_cols=["$/Ct Diff", "Sales Diff $", "P/L Diff $"],
+                    max_height=420,
+                    protected=(not is_admin_url),
+                    key="tab1_yoy_variance_tbl",
+                    table_id=f"yoy_{year_1}_{year_2}_{month_order_key}",
+                )
         else:
             m_all_df = build_trend_df_fast(store, idx_f, drill_level)
             if not m_all_df.empty:
