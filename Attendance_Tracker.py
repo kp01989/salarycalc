@@ -1,5 +1,4 @@
 import streamlit as st
-import streamlit.components.v1 as components
 import pandas as pd
 import requests
 from requests.adapters import HTTPAdapter
@@ -698,7 +697,7 @@ def generate_pdf_slip(sd, emp_name, month_str, year_val, profile=None, paid_holi
     days_pres = round((ph + pm / 60.0) / 10.0, 2)
     days_abs = max(0.0, round(work_days - days_pres - _safe_float(sd.get('pl_used')), 2))
 
-    # Basic = Fixed CTC * 60%; Remaining distributed: HRA 50%, DA 20%, CA 1, MA 10%, EA 
+    # Basic = Fixed CTC * 60%; Remaining distributed: HRA 50%, DA 20%, CA 15%, MA 10%, EA 5%
     ctc_val = _safe_float(sd.get('ctc')) or _safe_float(p.get('base_salary'))
     actual_sal = _safe_float(sd.get('actual_salary'))
     basic = round(min(ctc_val * 0.60, actual_sal), 2)
@@ -934,7 +933,7 @@ else:
 st.markdown("""<style>
 html,body,.stApp,[data-testid="stAppViewContainer"]{overscroll-behavior-y:none!important;overflow:hidden!important;height:100%!important;}
 [data-testid="stMain"],section.main{height:100vh!important;height:100dvh!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;}
-.block-container{overflow:visible!important;height:auto!important;padding-top:1.5rem!important;}
+.block-container{overflow:visible!important;height:auto!important;}
 [data-testid="stDataFrame"] canvas,[data-testid="stDataFrame"] div,[data-testid="stTable"]{touch-action:pan-x pan-y!important;overscroll-behavior:contain!important;}
 input[aria-label="Emp Code"],input[aria-label="PAN No"],input[aria-label="PF No"]{text-transform:uppercase!important;}
 input[aria-label="Department"],input[aria-label="Designation"],input[aria-label="Bank Name"],input[aria-label="Enter New Employee Name"],input[aria-label="Or Type New Name Manually"],input[aria-label="Occasion / Reason"],input[aria-label="Reason"]{text-transform:capitalize!important;}
@@ -963,7 +962,7 @@ h2{font-size:1.2rem!important;} h3{font-size:1.05rem!important;} hr{margin:0.6re
 [data-testid="stColumn"]:has(.sal-vline),[data-testid="column"]:has(.sal-vline),[data-testid="stColumn"]:not(:has(input,button,select,textarea,table,canvas,[role="combobox"],[data-testid="stWidgetLabel"],[data-testid="stMarkdownContainer"],[data-testid="stMetric"],[data-testid="stDataFrame"],[data-testid="stAlert"],[data-testid="stFileUploader"],[data-testid="stExpander"])),[data-testid="column"]:not(:has(input,button,select,textarea,table,canvas,[role="combobox"],[data-testid="stWidgetLabel"],[data-testid="stMarkdownContainer"],[data-testid="stMetric"],[data-testid="stDataFrame"],[data-testid="stAlert"],[data-testid="stFileUploader"],[data-testid="stExpander"])){display:none!important;}
 div[data-testid="stHorizontalBlock"]:has(.st-key-hdr_sync_btn),div[data-testid="stHorizontalBlock"]:has([class*="st-key-e_"]){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:8px!important;margin-bottom:6px!important;}
 div[data-testid="stHorizontalBlock"]:has(.st-key-hdr_sync_btn)>[data-testid="stColumn"]:first-child,div[data-testid="stHorizontalBlock"]:has(.st-key-hdr_sync_btn)>[data-testid="column"]:first-child,div[data-testid="stHorizontalBlock"]:has([class*="st-key-e_"])>[data-testid="stColumn"]:first-child,div[data-testid="stHorizontalBlock"]:has([class*="st-key-e_"])>[data-testid="column"]:first-child{flex:1 1 100%!important;min-width:100%!important;}
-div[data-testid="stHorizontalBlock"]:has(.st-key-hdr_sync_btn)>[data-testid="stColumn"]:not(:first-child),div[data-testid="stHorizontalBlock"]:has(.st-key-hdr_sync_btn)>[data-testid="column"]:not(:first-child),div[data-testid="stHorizontalBlock"]:has([class*="st-key-e_"])>[data-testid="stColumn"]:not(:first-child),div[data-testid="stHorizontalBlock"]:has([class*="st-key-e_"])>[data-testid="column"]:not(:first-child){flex:1 1 4!important;min-width:4!important;}
+div[data-testid="stHorizontalBlock"]:has(.st-key-hdr_sync_btn)>[data-testid="stColumn"]:not(:first-child),div[data-testid="stHorizontalBlock"]:has(.st-key-hdr_sync_btn)>[data-testid="column"]:not(:first-child),div[data-testid="stHorizontalBlock"]:has([class*="st-key-e_"])>[data-testid="stColumn"]:not(:first-child),div[data-testid="stHorizontalBlock"]:has([class*="st-key-e_"])>[data-testid="column"]:not(:first-child){flex:1 1 45%!important;min-width:45%!important;}
 .st-key-hdr_sync_btn button,.st-key-hdr_logout_btn button{min-height:36px!important;height:36px!important;padding:4px 10px!important;font-size:0.85rem!important;}
 div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"]){overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;gap:16px!important;padding:2px 2px 0 2px!important;margin-bottom:4px!important;scrollbar-width:none!important;}
 div[data-testid="stHorizontalBlock"]:has([class*="st-key-nav_active_"])::-webkit-scrollbar{display:none!important;}
@@ -984,73 +983,58 @@ div[role="radiogroup"]{flex-wrap:wrap!important;gap:8px!important;}
 }
 </style>""", unsafe_allow_html=True)
 
-# --- GLOBAL ENTER-TO-SUBMIT FOR ALL FORMS (WORKS WITH AUTOFILL & DROPDOWNS) ---
-st.markdown("""<style>div[data-testid="stElementContainer"]:has(iframe[height="0"]),div.element-container:has(iframe[height="0"]){position:absolute!important;width:0!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;pointer-events:none!important;}</style>""", unsafe_allow_html=True)
-components.html("""<script>
-try {
-  const doc = window.parent.document;
-  if (doc._attEnterHandler) doc.removeEventListener('keydown', doc._attEnterHandler, true);
-  doc._attEnterHandler = function(e) {
-    if (e.key !== 'Enter' || e.isComposing || e.shiftKey) return;
-    const el = e.target;
-    if (!el || el.tagName !== 'INPUT') return;
-    if (el.type !== 'password' && el.type !== 'text' && el.type !== 'number') return;
-    if (el.closest('[data-baseweb="select"]') || el.getAttribute('role') === 'combobox') return;
-    const form = el.closest('[data-testid="stForm"]');
-    if (!form) return;
-    const btn = form.querySelector('button[data-testid="stBaseButton-primaryFormSubmit"], button[kind="primaryFormSubmit"]') || form.querySelector('div[data-testid="stFormSubmitButton"] button');
-    if (!btn || btn.disabled) return;
-    e.preventDefault();
-    e.stopPropagation();
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    el.blur();
-    setTimeout(function() { if (!btn.disabled) btn.click(); }, 100);
-  };
-  doc.addEventListener('keydown', doc._attEnterHandler, true);
-} catch (err) {}
-</script>""", height=0)
-
 # --- LOGIN PORTAL (?admin=1 FOR ADMIN) ---
 if not st.session_state.is_logged_in:
-    st.markdown("""<style>div[data-testid="stVerticalBlockBorderWrapper"]:has(.login-card-marker):not(:has(div[data-testid="stVerticalBlockBorderWrapper"] .login-card-marker)),div[data-testid="stVerticalBlock"]:has(.login-card-marker):not(:has(div[data-testid="stVerticalBlock"] .login-card-marker)):not([data-testid="stVerticalBlockBorderWrapper"] div){border-radius:20px!important;border:1px solid rgba(255,255,255,0.2)!important;padding:35px 30px!important;background-color:rgba(255,255,255,0.03)!important;box-shadow:0 8px 30px rgba(0,0,0,0.45)!important;}</style>""", unsafe_allow_html=True)
+    st.markdown("""<style>div[data-testid="stVerticalBlockBorderWrapper"]:has(.login-card-marker):not(:has(div[data-testid="stVerticalBlockBorderWrapper"] .login-card-marker)),div[data-testid="stVerticalBlock"]:has(.login-card-marker):not(:has(div[data-testid="stVerticalBlock"] .login-card-marker)):not([data-testid="stVerticalBlockBorderWrapper"] div){border-radius:20px!important;border:1px solid rgba(128,128,128,0.25)!important;padding:35px 30px!important;background-color:rgba(128,128,128,0.03)!important;box-shadow:0 8px 30px rgba(0,0,0,0.22)!important;}</style>""", unsafe_allow_html=True)
     is_admin_portal = str(get_query_param("admin") or "").strip().lower() in ("1", "true", "yes")
+
+    def _do_emp_login(u_name, pwd_k, from_btn=False):
+        entered = str(st.session_state.get(pwd_k, "")).strip()
+        if not entered:
+            if from_btn:
+                st.session_state["login_err_msg"] = "❌ Please enter your Password!"
+            return
+        cp = str(st.session_state.emp_dict.get(u_name, {}).get("password", DEFAULT_EMP_PWD)).strip()
+        if entered == cp:
+            st.session_state.update({"is_logged_in": True, "user_role": "Employee", "current_user": u_name, "session_token": create_cloud_session(u_name, "Employee", cp), "login_err_msg": ""})
+        else:
+            st.session_state["login_err_msg"] = "❌ Incorrect Password!"
+
+    def _clear_login_err():
+        st.session_state["login_err_msg"] = ""
+
     st.write(""); st.write("")
     _, col_l, _ = st.columns([2.5, 5, 2.5])
     with col_l:
         with st.container(border=True):
             st.markdown("<h2 class='login-card-marker' style='text-align:center;margin-top:0;'>📅 Advanced Attendance & Salary</h2>", unsafe_allow_html=True)
             if is_admin_portal:
-                st.markdown("""<style>div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"])){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:10px!important;}div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="stColumn"],div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="column"]{flex:0 0 auto!important;width:fit-content!important;min-width:0!important;}div:has(.login-card-marker) .st-key-adm_unlock_btn,div:has(.login-card-marker) .st-key-adm_back_emp_btn,div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"]>button,div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"]>button{width:fit-content!important;min-width:0!important;white-space:nowrap!important;}</style><p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🛡️ Administrator Portal</p>""", unsafe_allow_html=True)                
+                st.markdown("""<style>div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"])){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:10px!important;}div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="stColumn"],div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="column"]{flex:0 0 auto!important;width:fit-content!important;min-width:0!important;}div:has(.login-card-marker) .st-key-adm_unlock_btn,div:has(.login-card-marker) .st-key-adm_back_emp_btn,div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"]>button,div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"]>button{width:fit-content!important;min-width:0!important;white-space:nowrap!important;}</style><p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🛡️ Administrator Portal</p>""", unsafe_allow_html=True)
                 admin_pwd = st.text_input("🔑 Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
                 ac1, ac2 = st.columns(2, gap="small")
                 b_adm = ac1.button("Unlock Admin", type="primary", use_container_width=False, key="adm_unlock_btn")
                 b_emp = ac2.button("← Employee Login", use_container_width=False, key="adm_back_emp_btn")
                 if b_emp:
+                    st.session_state["login_err_msg"] = ""
                     st.query_params.pop("admin", None)
                     st.rerun()
                 if b_adm:
-                    cp = str(st.session_state.emp_dict.get("Administrator", {}).get("password", "1234"))
-                    if admin_pwd == cp:
-                        st.session_state.update({"is_logged_in": True, "user_role": "Admin", "current_user": "Administrator"})
+                    cp = str(st.session_state.emp_dict.get("Administrator", {}).get("password", "1234")).strip()
+                    if str(admin_pwd).strip() == cp:
+                        st.session_state.update({"is_logged_in": True, "user_role": "Admin", "current_user": "Administrator", "login_err_msg": ""})
                         st.query_params.pop("admin", None)
                         st.session_state.session_token = create_cloud_session("Administrator", "Admin", cp)
                         st.rerun()
                     st.error("❌ Incorrect Admin Password!")
             else:
                 st.markdown("<p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🔒 Please Login to Continue</p>", unsafe_allow_html=True)
-                with st.form("emp_login_form", border=False):
-                    login_user = st.selectbox("Select Your Profile", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="login_select")
-                    pwd = st.text_input("🔑 Enter Password", type="password", placeholder="Enter your password...", key="login_pwd")
-                    b_unl = st.form_submit_button("Unlock", type="primary")
-                if b_unl:
-                    if not login_user:
-                        st.error("❌ Please select your Profile first!")
-                    else:
-                        cp = str(st.session_state.emp_dict.get(login_user, {}).get("password", DEFAULT_EMP_PWD))
-                        if pwd == cp:
-                            st.session_state.update({"is_logged_in": True, "user_role": "Employee", "current_user": login_user, "session_token": create_cloud_session(login_user, "Employee", cp)})
-                            st.rerun()
-                        st.error("❌ Incorrect Password!")
+                login_user = st.selectbox("Select Your Profile", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="login_select", on_change=_clear_login_err)
+                if login_user:
+                    pk = f"login_pwd_{login_user}"
+                    st.text_input("🔑 Enter Password", type="password", placeholder="Enter your password...", key=pk, on_change=_do_emp_login, args=(login_user, pk))
+                    st.button("Unlock", type="primary", on_click=_do_emp_login, args=(login_user, pk, True))
+                    if st.session_state.get("login_err_msg"):
+                        st.error(st.session_state["login_err_msg"])
     st.stop()
 
 # --- MANDATORY FIRST-TIME / DEFAULT PASSWORD CHANGE ---
@@ -1212,8 +1196,7 @@ if selected_tab == "📝 Add Attendance":
                     st.rerun()
 
         st.divider()
-        if is_admin_unlocked:
-            pend_title = (target_emp or 'All Employees') if is_admin_unlocked else target_emp
+        pend_title = (target_emp or 'All Employees') if is_admin_unlocked else target_emp
         st.subheader(f"⏳ Pending Attendance & Bulk Entry ({pend_title})")
         all_sh = list(dict.fromkeys(get_all_sheet_names() + [today_sheet]))
         pend_opts = sorted(all_sh, key=_parse_sheet_ym, reverse=True)
@@ -1269,16 +1252,6 @@ if selected_tab == "📝 Add Attendance":
                     st.error("⚠️ Could not save selected entries (check for overlapping or invalid In/Out times).")
         else:
             st.success(f"✅ No pending attendance for {sel_pm}!")
-        else:
-            act_d = max(today_ist, entry_date)
-            emp_ps = get_sheet_name(act_d)
-            emp_pr = _collect_pending_rows(df_month_check, [target_emp], date(today_ist.year, today_ist.month, 1), today_ist, today_ist, hols_curr, emp_min_start=True) if ((act_d.year, act_d.month) == (today_ist.year, today_ist.month) and target_emp) else []
-            st.subheader(f"⏳ Pending Attendance ({emp_ps})")
-            with st.columns([6, 4])[0]:
-                if emp_pr:
-                    st.dataframe(pd.DataFrame(emp_pr), use_container_width=True, hide_index=True)
-                else:
-                    st.success(f"✅ No pending attendance for {emp_ps}!")
 
     elif entry_mode == "📂 Bulk Upload (Excel/CSV)":
         st.subheader("📂 Upload Monthly Excel/CSV")
