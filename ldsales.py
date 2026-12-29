@@ -16,6 +16,7 @@ import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
 
+@st.cache_resource
 def _build_page_icon():
     """Generate a sleek executive Sales Analytics favicon (rising gradient bars + glowing growth arrow)."""
     try:
@@ -127,6 +128,15 @@ def _build_page_icon():
 
 
 st.set_page_config(page_title="Sales Analytics & Reports", page_icon=_build_page_icon(), layout="wide")
+
+_fragment = getattr(st, "fragment", lambda fn: fn)
+
+
+def _rerun_fragment():
+    try:
+        st.rerun(scope="fragment")
+    except TypeError:
+        st.rerun()
 
 # --- Light & Dark Theme Adaptive Styling ---
 st.markdown("""
@@ -312,22 +322,10 @@ st.markdown("""
         display: none !important;
     }
     div.element-container:has(.trend-radio-anchor),
-    div[data-testid="stElementContainer"]:has(.trend-radio-anchor),
-    div.element-container:has(.top-slicer-anchor),
-    div[data-testid="stElementContainer"]:has(.top-slicer-anchor) {
+    div[data-testid="stElementContainer"]:has(.trend-radio-anchor) {
         display: none !important;
         margin: 0 !important;
         padding: 0 !important;
-    }
-    .stApp:has(.stTabs [data-baseweb="tab-list"] button[role="tab"]:nth-of-type(2)[aria-selected="true"]) div[data-testid="stElementContainer"]:has(.top-slicer-anchor) + div[data-testid="stElementContainer"],
-    .stApp:has(.stTabs [data-baseweb="tab-list"] button[role="tab"]:nth-of-type(2)[aria-selected="true"]) div.element-container:has(.top-slicer-anchor) + div.element-container,
-    .stApp:has(.stTabs [data-baseweb="tab-list"] button[role="tab"]:nth-of-type(2)[aria-selected="true"]) div[data-testid="stElementContainer"]:has(iframe[title*="sar_drag_slicer"]),
-    .stApp:has(.stTabs [data-baseweb="tab-list"] button[role="tab"]:nth-of-type(2)[aria-selected="true"]) div[data-testid="stElementContainer"]:has(iframe[src*="sar_drag_slicer"]) {
-        display: none !important;
-        height: 0 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        overflow: hidden !important;
     }
     .st-key-dash_trend_metric,
     .st-key-dash_chart_metric,
@@ -596,14 +594,6 @@ MONTH_ABBR_TO_NUM = {v.lower(): k for k, v in MONTH_NAMES.items()}
 
 COLOR_RANK = {c: i for i, c in enumerate(["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "Fancy Color"])}
 CLARITY_RANK = {c: i for i, c in enumerate(["FL", "IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"])}
-
-
-def _size_key(val):
-    s = str(val).strip()
-    try:
-        return (0, float(s.split("-")[0].strip()))
-    except Exception:
-        return (1, s)
 
 
 def render_kpi_row(cards):
@@ -1238,7 +1228,6 @@ def _get_drag_slicer_component():
 
 def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, min_cts, max_cts):
     """Render native bidirectional Click & Drag-to-Select slicers for Year, Shape, Size (Min-Max), Color, Clarity."""
-    _ensure_drag_slicer_files()
     comp = _get_drag_slicer_component()
     default_state = {
         "year": [],
@@ -2041,44 +2030,37 @@ def apply_custom_row_order(df, order_list):
 
 def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, protected=False, key="tbl", table_id="tbl"):
     """Render a Pivot-like sortable & manually row-draggable table with GRAND TOTAL pinned in <tfoot>."""
-    _ensure_sortable_table_files()
     comp = _get_sortable_table_component()
     pl_set = set(pl_cols or [])
     cols = list(df.columns)
+    is_num_col = [bool(pd.api.types.is_numeric_dtype(df[col])) for col in cols]
+    fmts = [fmt_dict.get(col) for col in cols]
 
-    col_meta = []
-    for ci, col in enumerate(cols):
-        is_num = bool(pd.api.types.is_numeric_dtype(df[col]))
-        col_meta.append({
-            "name": str(col),
-            "align": "left" if ci == 0 else "right",
-            "numeric": is_num,
-            "is_pl": col in pl_set,
-        })
-
-    def _serialize_row(row):
-        out = []
-        for ci, col in enumerate(cols):
-            val = row[col]
-            is_num_val = isinstance(val, (int, float, np.number)) and not pd.isna(val)
-            fmt = fmt_dict.get(col)
-            if fmt and is_num_val:
-                txt = fmt.format(val)
-            elif pd.isna(val):
-                txt = ""
-            else:
-                txt = str(val)
-            raw_v = float(val) if is_num_val else ("" if pd.isna(val) else str(val))
-            out.append({"t": txt, "v": raw_v})
-        return out
+    col_meta = [
+        {"name": str(col), "align": "left" if ci == 0 else "right", "numeric": is_num_col[ci], "is_pl": col in pl_set}
+        for ci, col in enumerate(cols)
+    ]
 
     body_rows = []
     total_row = None
-    for _, row in df.iterrows():
-        if len(cols) > 0 and str(row.iloc[0]) == "GRAND TOTAL":
-            total_row = _serialize_row(row)
-        else:
-            body_rows.append(_serialize_row(row))
+    if cols and not df.empty:
+        col_lists = [df[c].tolist() for c in cols]
+        for row_vals in zip(*col_lists):
+            ser = []
+            for ci, val in enumerate(row_vals):
+                if val is None or (isinstance(val, float) and np.isnan(val)):
+                    ser.append({"t": "", "v": ""})
+                elif is_num_col[ci]:
+                    fv = float(val)
+                    fmt = fmts[ci]
+                    ser.append({"t": fmt.format(fv) if fmt else str(fv), "v": fv})
+                else:
+                    sv = str(val)
+                    ser.append({"t": sv, "v": sv})
+            if str(row_vals[0]) == "GRAND TOTAL":
+                total_row = ser
+            else:
+                body_rows.append(ser)
 
     order_store = st.session_state.setdefault("_pivot_row_orders", {})
     saved_order = order_store.get(str(table_id), [])
@@ -2107,6 +2089,11 @@ def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, pr
     return apply_custom_row_order(df, active_order)
 
 
+@st.cache_resource
+def _gh_session():
+    return requests.Session()
+
+
 def gh_headers(raw=False):
     return {
         "Authorization": f"Bearer {GH_TOKEN}",
@@ -2115,14 +2102,12 @@ def gh_headers(raw=False):
 
 
 def gh_fetch_raw_direct(path):
-    """Fast 1-hop raw download from GitHub without extra directory listing call."""
+    """Fast 1-hop raw download from GitHub via pooled HTTP keep-alive session."""
     if not (GH_TOKEN and GH_REPO):
         return None
     url = f"https://api.github.com/repos/{GH_REPO}/contents/{path}?ref={GH_BRANCH}"
-    r = requests.get(url, headers=gh_headers(raw=True), timeout=60)
-    if r.status_code == 200:
-        return r.content
-    return None
+    r = _gh_session().get(url, headers=gh_headers(raw=True), timeout=60)
+    return r.content if r.status_code == 200 else None
 
 
 def gh_get_sha(path):
@@ -2131,7 +2116,7 @@ def gh_get_sha(path):
         return None
     parent = path.rsplit("/", 1)[0] if "/" in path else ""
     url = f"https://api.github.com/repos/{GH_REPO}/contents/{parent}?ref={GH_BRANCH}"
-    r = requests.get(url, headers=gh_headers(), timeout=30)
+    r = _gh_session().get(url, headers=gh_headers(), timeout=30)
     if r.status_code == 200 and isinstance(r.json(), list):
         for item in r.json():
             if item.get("path") == path:
@@ -2149,7 +2134,7 @@ def gh_put_file(path, content_bytes, message, sha=None):
     }
     if fresh_sha:
         payload["sha"] = fresh_sha
-    r = requests.put(url, headers=gh_headers(), json=payload, timeout=90)
+    r = _gh_session().put(url, headers=gh_headers(), json=payload, timeout=90)
     if r.status_code not in (200, 201):
         try:
             err_msg = r.json().get("message", r.text)
@@ -2234,9 +2219,6 @@ def load_columnar_store():
     valid_mask = dt.notna().to_numpy()
     date_int[valid_mask] = dt.loc[valid_mask].values.astype("datetime64[D]").astype(np.int32)
 
-    ym_series = dt.dt.strftime("%Y-%m").fillna("Unknown")
-    ym_codes, ym_uniques = _encode_col(ym_series)
-
     m_num = dt.dt.month
     c_yr = dt.dt.year
     if m_num.isna().any():
@@ -2244,19 +2226,19 @@ def load_columnar_store():
     if c_yr.isna().any():
         ext_yr = df["Month"].astype(str).str.extract(r"(20\d{2}|'\d{2})", expand=False).str.replace("'", "20", regex=False)
         c_yr = c_yr.fillna(pd.to_numeric(ext_yr, errors="coerce"))
-    m_arr = m_num.fillna(-1).to_numpy(dtype=np.int16)
+    m_arr = m_num.fillna(-1).to_numpy(dtype=np.int8)
     yr_arr = c_yr.fillna(-1).to_numpy(dtype=np.int16)
-    w_arr = ((dt.dt.day - 1) // 7 + 1).fillna(-1).to_numpy(dtype=np.int16)
+    w_arr = ((dt.dt.day - 1) // 7 + 1).fillna(-1).to_numpy(dtype=np.int8)
 
     df["Year"] = normalize_year_series(df)
 
     age_num = pd.to_numeric(df["Age (In Days)"], errors="coerce")
     age_sum = age_num.fillna(0.0).to_numpy(dtype=np.float32)
-    age_cnt = age_num.notna().to_numpy(dtype=np.int32)
+    age_cnt = age_num.notna().to_numpy(dtype=np.uint8)
     df["Age Bucket"] = pd.cut(age_num, bins=AGE_BINS, labels=AGE_LABELS).astype(str).replace("nan", "Unknown")
 
-    codes = {"_YearMonth": ym_codes}
-    uniques = {"_YearMonth": ym_uniques}
+    codes = {}
+    uniques = {}
     code_maps = {}
 
     for col in CAT_DIMS:
@@ -2264,12 +2246,6 @@ def load_columnar_store():
         codes[col] = c_arr
         uniques[col] = u_list
         code_maps[col] = {val: idx for idx, val in enumerate(u_list)}
-
-    m_codes_all = codes["Month"]
-    month_sort_order = {}
-    for idx_u, m_str in enumerate(uniques["Month"]):
-        mask_u = (m_codes_all == idx_u) & (date_int > -2147483648)
-        month_sort_order[m_str] = int(date_int[mask_u].min()) if mask_u.any() else 999999999
 
     pcs = pd.to_numeric(df["Pcs"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
     cts = pd.to_numeric(df["Cts"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
@@ -2317,7 +2293,6 @@ def load_columnar_store():
         "codes": codes,
         "uniques": uniques,
         "code_maps": code_maps,
-        "month_sort_order": month_sort_order,
         "pcs": pcs,
         "cts": cts,
         "cost": cost,
@@ -2495,46 +2470,6 @@ def clean_sales_df(df, return_meta=False):
     return df
 
 
-def render_protected_table(df, fmt_dict, pl_cols=None, max_height=420):
-    """Render a non-copyable, non-selectable HTML table with sticky header and P/L coloring."""
-    pl_set = set(pl_cols or [])
-    cols = list(df.columns)
-    parts = [
-        f'<div class="prot-tbl-wrap" style="max-height:{int(max_height)}px;" '
-        'oncopy="return false;" oncut="return false;" oncontextmenu="return false;" onselectstart="return false;">',
-        '<table class="prot-tbl"><thead><tr>',
-    ]
-    for ci, col in enumerate(cols):
-        parts.append(f'<th class="prot-center">{html.escape(str(col))}</th>')
-    parts.append("</tr></thead><tbody>")
-
-    for _, row in df.iterrows():
-        is_total = len(cols) > 0 and str(row.iloc[0]) == "GRAND TOTAL"
-        tr_cls = ' class="prot-total"' if is_total else ""
-        parts.append(f"<tr{tr_cls}>")
-        for ci, col in enumerate(cols):
-            val = row[col]
-            align_cls = "prot-left" if ci == 0 else "prot-right"
-            extra_cls = ""
-            if col in pl_set and isinstance(val, (int, float, np.number)) and not pd.isna(val):
-                if float(val) > 0:
-                    extra_cls = " prot-pos"
-                elif float(val) < 0:
-                    extra_cls = " prot-neg"
-            fmt = fmt_dict.get(col)
-            if fmt and isinstance(val, (int, float, np.number)) and not pd.isna(val):
-                txt = fmt.format(val)
-            elif pd.isna(val):
-                txt = ""
-            else:
-                txt = str(val)
-            parts.append(f'<td class="{align_cls}{extra_cls}">{html.escape(txt)}</td>')
-        parts.append("</tr>")
-
-    parts.append("</tbody></table></div>")
-    st.markdown("".join(parts), unsafe_allow_html=True)
-
-
 def inject_public_security_shield():
     """Apply toolbar/download hiding, anti-copy CSS, print-blocker, and focus-loss screenshot shield on public view."""
     st.markdown("""
@@ -2567,55 +2502,6 @@ def inject_public_security_shield():
                 visibility: hidden !important;
             }
         }
-        .prot-tbl-wrap {
-            width: 100%;
-            overflow: auto;
-            border: 1px solid rgba(128, 128, 128, 0.28);
-            border-radius: 10px;
-            background-color: var(--secondary-background-color);
-            margin-bottom: 0.75rem;
-        }
-        .prot-tbl {
-            width: 100%;
-            border-collapse: collapse;
-            font-family: "Century Gothic", "CenturyGothic", "AppleGothic", "Didact Gothic", "Questrial", sans-serif;
-            font-size: 10pt;
-            color: var(--text-color);
-        }
-        .prot-tbl thead th {
-            position: sticky;
-            top: 0;
-            z-index: 2;
-            background-color: var(--background-color);
-            border-bottom: 2px solid rgba(128, 128, 128, 0.32);
-            padding: 9px 12px;
-            font-weight: 700;
-            text-align: center !important;
-            white-space: nowrap;
-        }
-        .prot-tbl tbody td {
-            padding: 7px 12px;
-            border-bottom: 1px solid rgba(128, 128, 128, 0.16);
-            white-space: nowrap;
-        }
-        .prot-tbl tbody td:first-child {
-            font-weight: 700 !important;
-            background-color: rgba(148, 163, 184, 0.14);
-            border-right: 1.5px solid rgba(148, 163, 184, 0.34);
-        }
-        .prot-tbl tbody tr:hover {
-            background-color: rgba(148, 163, 184, 0.08);
-        }
-        .prot-tbl tbody tr.prot-total td {
-            background-color: rgba(148, 163, 184, 0.22) !important;
-            font-weight: 700 !important;
-            border-top: 2px solid rgba(148, 163, 184, 0.45);
-        }
-        .prot-center { text-align: center !important; }
-        .prot-left { text-align: left !important; }
-        .prot-right { text-align: right !important; }
-        .prot-pos { color: #16a34a !important; font-weight: 600; }
-        .prot-neg { color: #dc2626 !important; font-weight: 600; }
         iframe[srcdoc][height="0"] { display: none !important; }
     </style>
     """, unsafe_allow_html=True)
@@ -2737,19 +2623,23 @@ def inject_public_security_shield():
     """, height=0)
 
 
+def _sl(arr, idx):
+    return arr if idx is None else arr[idx]
+
+
 def build_summary_fast(store, idx, group_col):
-    """Instant C-speed aggregation via np.bincount even on 10 Lakh+ rows."""
+    """Instant C-speed aggregation via np.bincount with zero-copy unfiltered fast path."""
     u_list = store["uniques"][group_col]
     n_cats = len(u_list)
-    c_sub = store["codes"][group_col][idx]
+    c_sub = _sl(store["codes"][group_col], idx)
 
-    pcs_arr = np.bincount(c_sub, weights=store["pcs"][idx], minlength=n_cats)
-    cts_arr = np.bincount(c_sub, weights=store["cts"][idx], minlength=n_cats)
-    cost_arr = np.bincount(c_sub, weights=store["cost"][idx], minlength=n_cats)
-    net_arr = np.bincount(c_sub, weights=store["net"][idx], minlength=n_cats)
-    pl_arr = np.bincount(c_sub, weights=store["pl"][idx], minlength=n_cats)
-    age_sum_arr = np.bincount(c_sub, weights=store["age_sum"][idx], minlength=n_cats)
-    age_cnt_arr = np.bincount(c_sub, weights=store["age_cnt"][idx], minlength=n_cats)
+    pcs_arr = np.bincount(c_sub, weights=_sl(store["pcs"], idx), minlength=n_cats)
+    cts_arr = np.bincount(c_sub, weights=_sl(store["cts"], idx), minlength=n_cats)
+    cost_arr = np.bincount(c_sub, weights=_sl(store["cost"], idx), minlength=n_cats)
+    net_arr = np.bincount(c_sub, weights=_sl(store["net"], idx), minlength=n_cats)
+    pl_arr = np.bincount(c_sub, weights=_sl(store["pl"], idx), minlength=n_cats)
+    age_sum_arr = np.bincount(c_sub, weights=_sl(store["age_sum"], idx), minlength=n_cats)
+    age_cnt_arr = np.bincount(c_sub, weights=_sl(store["age_cnt"], idx), minlength=n_cats)
 
     active = (pcs_arr > 0) | (net_arr != 0) | (cost_arr != 0)
     g = pd.DataFrame({
@@ -2785,29 +2675,6 @@ def build_summary_fast(store, idx, group_col):
         "P/L %": (tot_pl / tot_cost) * 100 if tot_cost > 0 else 0.0,
     }])
     return pd.concat([g, total_row], ignore_index=True)
-
-
-def style_pl(val):
-    if isinstance(val, (int, float)):
-        if val > 0:
-            return "color: #16a34a; font-weight: 600;"
-        if val < 0:
-            return "color: #dc2626; font-weight: 600;"
-    return ""
-
-
-def style_summary_table(df, fmt_dict):
-    def highlight_grand_total(row):
-        if str(row.iloc[0]) == "GRAND TOTAL":
-            return ["background-color: rgba(148, 163, 184, 0.22); font-weight: 700;"] * len(row)
-        return [""] * len(row)
-
-    return (
-        df.style
-        .format(fmt_dict)
-        .apply(highlight_grand_total, axis=1)
-        .map(style_pl, subset=["PL", "P/L %"])
-    )
 
 
 def export_excel(summary_df, sheet_name="Summary"):
@@ -3132,16 +2999,15 @@ def _fmt_trend_label(val, metric_key):
 
 def build_trend_df_fast(store, idx_f, drill_level="Month"):
     """Fast vectorized aggregation for Year, Month, or true-chronological Week drill levels."""
-    y_codes = store["codes"]["Year"][idx_f].astype(np.int32)
-    y_uniques = store["uniques"]["Year"]
-    n_y = len(y_uniques)
-
     if drill_level == "Year":
-        net_k = np.bincount(y_codes, weights=store["net"][idx_f], minlength=n_y)
-        pl_k = np.bincount(y_codes, weights=store["pl"][idx_f], minlength=n_y)
-        cost_k = np.bincount(y_codes, weights=store["cost"][idx_f], minlength=n_y)
-        cts_k = np.bincount(y_codes, weights=store["cts"][idx_f], minlength=n_y)
-        pcs_k = np.bincount(y_codes, weights=store["pcs"][idx_f], minlength=n_y)
+        y_codes = _sl(store["codes"]["Year"], idx_f)
+        y_uniques = store["uniques"]["Year"]
+        n_y = len(y_uniques)
+        net_k = np.bincount(y_codes, weights=_sl(store["net"], idx_f), minlength=n_y)
+        pl_k = np.bincount(y_codes, weights=_sl(store["pl"], idx_f), minlength=n_y)
+        cost_k = np.bincount(y_codes, weights=_sl(store["cost"], idx_f), minlength=n_y)
+        cts_k = np.bincount(y_codes, weights=_sl(store["cts"], idx_f), minlength=n_y)
+        pcs_k = np.bincount(y_codes, weights=_sl(store["pcs"], idx_f), minlength=n_y)
         rows = []
         for yi in range(n_y):
             yr_str = str(y_uniques[yi]).strip()
@@ -3162,13 +3028,13 @@ def build_trend_df_fast(store, idx_f, drill_level="Month"):
             })
         return pd.DataFrame(rows).sort_values("_sort_k").reset_index(drop=True) if rows else pd.DataFrame()
 
-    m_arr = store["m_arr"][idx_f]
-    cy_arr = store["yr_arr"][idx_f]
+    m_arr = _sl(store["m_arr"], idx_f)
+    cy_arr = _sl(store["yr_arr"], idx_f)
     if drill_level == "Month":
         valid = (cy_arr > 0) & (m_arr >= 1) & (m_arr <= 12)
         if not valid.any():
             return pd.DataFrame()
-        sub_idx = idx_f[valid]
+        sub_idx = np.flatnonzero(valid).astype(np.int32) if idx_f is None else idx_f[valid]
         cy_v = cy_arr[valid].astype(np.int32)
         m_v = m_arr[valid].astype(np.int32)
 
@@ -3206,11 +3072,11 @@ def build_trend_df_fast(store, idx_f, drill_level="Month"):
         return pd.DataFrame(rows).sort_values("_sort_key").reset_index(drop=True) if rows else pd.DataFrame()
 
     # Week level: true chronological (Calendar Year, Month, Week 1..5)
-    w_arr = store["w_arr"][idx_f]
+    w_arr = _sl(store["w_arr"], idx_f)
     valid = (cy_arr > 0) & (m_arr >= 1) & (m_arr <= 12) & (w_arr >= 1) & (w_arr <= 5)
     if not valid.any():
         return pd.DataFrame()
-    sub_idx = idx_f[valid]
+    sub_idx = np.flatnonzero(valid).astype(np.int32) if idx_f is None else idx_f[valid]
     cy_v = cy_arr[valid].astype(np.int32)
     m_v = m_arr[valid].astype(np.int32)
     w_v = w_arr[valid].astype(np.int32)
@@ -3252,12 +3118,12 @@ def build_trend_df_fast(store, idx_f, drill_level="Month"):
 def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_level="Month"):
     """Year Comparison aggregation supporting Year, Month, and Week drill levels."""
     yr_code = store["code_maps"]["Year"].get(str(year_val), -1)
-    y_codes = store["codes"]["Year"][idx_attr]
+    y_codes = _sl(store["codes"]["Year"], idx_attr)
     yr_mask = (y_codes == yr_code)
     yr_str = str(year_val).strip()
 
     if drill_level == "Year":
-        sub_idx = idx_attr[yr_mask]
+        sub_idx = np.flatnonzero(yr_mask).astype(np.int32) if idx_attr is None else idx_attr[yr_mask]
         net_v = float(store["net"][sub_idx].sum()) if len(sub_idx) else 0.0
         pl_v = float(store["pl"][sub_idx].sum()) if len(sub_idx) else 0.0
         cost_v = float(store["cost"][sub_idx].sum()) if len(sub_idx) else 0.0
@@ -3273,12 +3139,12 @@ def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_leve
             "Has_Data": has_act,
         }])
 
-    m_sub = store["m_arr"][idx_attr]
+    m_sub = _sl(store["m_arr"], idx_attr)
     order = MONTH_ORDERS[month_order_key]
 
     if drill_level == "Month":
         valid = yr_mask & (m_sub >= 1) & (m_sub <= 12)
-        sub_idx = idx_attr[valid]
+        sub_idx = np.flatnonzero(valid).astype(np.int32) if idx_attr is None else idx_attr[valid]
         m_valid = m_sub[valid]
         net_m = np.bincount(m_valid, weights=store["net"][sub_idx], minlength=13)
         pl_m = np.bincount(m_valid, weights=store["pl"][sub_idx], minlength=13)
@@ -3311,9 +3177,9 @@ def get_year_monthly_fast(store, idx_attr, year_val, month_order_key, drill_leve
             })
         return pd.DataFrame(rows)
 
-    w_sub = store["w_arr"][idx_attr]
+    w_sub = _sl(store["w_arr"], idx_attr)
     valid = yr_mask & (m_sub >= 1) & (m_sub <= 12) & (w_sub >= 1) & (w_sub <= 5)
-    sub_idx = idx_attr[valid]
+    sub_idx = np.flatnonzero(valid).astype(np.int32) if idx_attr is None else idx_attr[valid]
     comp = m_sub[valid].astype(np.int32) * 6 + w_sub[valid].astype(np.int32)
     net_k = np.bincount(comp, weights=store["net"][sub_idx], minlength=13 * 6)
     pl_k = np.bincount(comp, weights=store["pl"][sub_idx], minlength=13 * 6)
@@ -3553,11 +3419,11 @@ def render_drill_bar(key_prefix="trend"):
     with c_plus:
         if st.button("➕", key=f"{key_prefix}_drill_in", help="Drill Down (Year → Month → Week)", disabled=(idx >= 2), use_container_width=True):
             st.session_state["trend_drill_idx"] = min(2, idx + 1)
-            st.rerun()
+            _rerun_fragment()
     with c_minus:
         if st.button("➖", key=f"{key_prefix}_drill_out", help="Drill Up (Week → Month → Year)", disabled=(idx <= 0), use_container_width=True):
             st.session_state["trend_drill_idx"] = max(0, idx - 1)
-            st.rerun()
+            _rerun_fragment()
 
 APP_LOGO_SVG = (
     '<svg class="app-logo" width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">'
@@ -3647,17 +3513,402 @@ has_data = store is not None and store["n"] > 0
 if is_admin_url and has_data and not store["has_year_col"]:
     st.info("The `Year` column is not yet saved in the current DB. Please re-upload your file in the **Upload & GitHub DB** tab to save it.")
 
+# --- Fast O(1) LUT Filtering Helper + Reusable Horizontal Bar Builder ---
+SUMMARY_FMT_DICT = {
+    "Pcs": "{:,.0f}",
+    "Cts": "{:,.2f}",
+    "Cost": "${:,.2f}",
+    "Net_Sales": "${:,.2f}",
+    "PL": "${:,.2f}",
+    "Avg_Age": "{:,.0f}",
+    "Avg $/Ct": "${:,.2f}",
+    "P/L %": "{:+.2f}%",
+}
+
+BREAKDOWN_METRIC_CFG = {
+    "Net Sales ($)": {
+        "store_key": "net",
+        "col_lbl": "Final Net Amount$",
+        "short": "Net Sales",
+        "bar_hover": "%{y}<br>Net Sales: $%{x:,.2f}<extra></extra>",
+        "pie_hover": "%{label}<br>Net Sales: $%{value:,.2f}<br>Share: %{percent}<extra></extra>",
+    },
+    "Cts": {
+        "store_key": "cts",
+        "col_lbl": "Total Cts",
+        "short": "Cts",
+        "bar_hover": "%{y}<br>Total Cts: %{x:,.2f}<extra></extra>",
+        "pie_hover": "%{label}<br>Total Cts: %{value:,.2f}<br>Share: %{percent}<extra></extra>",
+    },
+    "Pcs": {
+        "store_key": "pcs",
+        "col_lbl": "Stones (Pcs)",
+        "short": "Pcs",
+        "bar_hover": "%{y}<br>Stones: %{x:,.0f} Pcs<extra></extra>",
+        "pie_hover": "%{label}<br>Stones: %{value:,.0f} Pcs<br>Share: %{percent}<extra></extra>",
+    },
+}
+
+DIM_OPTIONS = [
+    "Year", "Handler", "Month", "Shape", "Shape Type", "Size Group",
+    "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name",
+    "Sales Type", "Source",
+]
+
+
+def _safe_float(val):
+    if val is None or val == "":
+        return None
+    try:
+        f = float(val)
+        return f if f >= 0 else None
+    except Exception:
+        return None
+
+
+def _apply_lut_filter(mask, codes, n_cats, target_codes):
+    """O(1) lookup-table categorical filter (5x-15x faster than np.isin on 1L-10L rows)."""
+    lut = np.zeros(n_cats, dtype=bool)
+    if target_codes:
+        lut[target_codes] = True
+    hit = lut[codes]
+    if mask is None:
+        return hit
+    mask &= hit
+    return mask
+
+
+def compute_filter_indices(store, cat_filters, sel_year, date_range, min_size, max_size):
+    """Returns (idx_attr, idx_f, n_rows_f, size_err). Uses idx=None for zero-copy unfiltered fast path."""
+    n_total = store["n"]
+    opts = store["opts"]
+    mask_attr = None
+    size_err = None
+
+    for col_name, sel_vals in cat_filters:
+        if sel_vals:
+            cmap = store["code_maps"][col_name]
+            target_codes = [cmap[v] for v in sel_vals if v in cmap]
+            mask_attr = _apply_lut_filter(mask_attr, store["codes"][col_name], len(store["uniques"][col_name]), target_codes)
+
+    if min_size is not None and max_size is not None and min_size > max_size:
+        size_err = f"Size Min ({min_size:.2f}) cannot be greater than Max ({max_size:.2f})."
+        mask_attr = np.zeros(n_total, dtype=bool)
+    else:
+        if min_size is not None:
+            cond = store["cts"] >= (float(min_size) - 1e-6)
+            mask_attr = cond if mask_attr is None else (mask_attr & cond)
+        if max_size is not None:
+            cond = store["cts"] <= (float(max_size) + 1e-6)
+            mask_attr = cond if mask_attr is None else (mask_attr & cond)
+
+    idx_attr = None if mask_attr is None else np.flatnonzero(mask_attr).astype(np.int32)
+
+    mask_f = None if mask_attr is None else mask_attr.copy()
+    if sel_year:
+        ymap = store["code_maps"]["Year"]
+        y_codes = [ymap[v] for v in sel_year if v in ymap]
+        mask_f = _apply_lut_filter(mask_f, store["codes"]["Year"], len(store["uniques"]["Year"]), y_codes)
+
+    if len(date_range) == 2 and opts["min_d"] is not None:
+        if date_range[0] != opts["min_d"] or date_range[1] != opts["max_d"]:
+            d0 = np.datetime64(date_range[0], "D").astype(np.int32)
+            d1 = np.datetime64(date_range[1], "D").astype(np.int32)
+            d_arr = store["date_int"]
+            d_cond = (d_arr >= d0) & (d_arr <= d1)
+            mask_f = d_cond if mask_f is None else (mask_f & d_cond)
+
+    if mask_f is None:
+        return idx_attr, None, n_total, size_err
+    idx_f = np.flatnonzero(mask_f).astype(np.int32)
+    return idx_attr, idx_f, len(idx_f), size_err
+
+
+def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None):
+    kw = {"color_discrete_sequence": color_seq} if color_seq else {}
+    fig = px.bar(df, x=x_col, y=y_col, orientation="h", **kw)
+    fig.update_traces(hovertemplate=hover_tpl)
+    fig.update_layout(
+        font=PLOTLY_FONT,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        title=None,
+        height=395,
+        margin=dict(t=16, b=46, l=12, r=18),
+    )
+    ax_font = dict(family=PLOTLY_FONT["family"], size=12)
+    tk_font = dict(family=PLOTLY_FONT["family"], size=11)
+    fig.update_xaxes(title=dict(text=f"<b>{x_col}</b>", font=ax_font), tickprefix="<b>", ticksuffix="</b>", tickfont=tk_font)
+    fig.update_yaxes(title=dict(text=f"<b>{y_col}</b>", font=ax_font), tickprefix="<b>", ticksuffix="</b>", tickfont=tk_font)
+    return fig
+
+
+@_fragment
+def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, month_order_key, sync_yaxis, is_admin_url):
+    if "trend_drill_idx" not in st.session_state:
+        st.session_state["trend_drill_idx"] = 1
+    drill_level = DRILL_LEVELS[st.session_state["trend_drill_idx"]]
+
+    if st.session_state.get("dash_trend_metric") not in TREND_METRICS:
+        st.session_state["dash_trend_metric"] = "Net Sales ($)"
+    st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
+    trend_metric = st.radio(
+        "Trend Metric:",
+        list(TREND_METRICS.keys()),
+        horizontal=True,
+        key="dash_trend_metric",
+    )
+    t_col = TREND_METRICS[trend_metric]["col"]
+
+    if enable_yoy and year_1 is not None and year_2 is not None:
+        y1_df = get_year_monthly_fast(store, idx_attr, year_1, month_order_key, drill_level)
+        y2_df = get_year_monthly_fast(store, idx_attr, year_2, month_order_key, drill_level)
+
+        y_sync_range = None
+        if sync_yaxis:
+            both_vals = (
+                y1_df.loc[y1_df["Has_Data"], t_col].dropna().tolist()
+                + y2_df.loc[y2_df["Has_Data"], t_col].dropna().tolist()
+            )
+            if both_vals:
+                vmin, vmax = min(both_vals), max(both_vals)
+                span = max(vmax - vmin, abs(vmax) * 0.25, 1.0)
+                lo = 0.0 if vmin >= 0 else (vmin - span * 0.22)
+                hi = vmax + span * 0.32
+                if lo < hi:
+                    y_sync_range = (lo, hi)
+
+        y1_net_s, y1_cts_s = float(y1_df["Net_Sales"].sum()), float(y1_df["Cts"].sum())
+        y2_net_s, y2_cts_s = float(y2_df["Net_Sales"].sum()), float(y2_df["Cts"].sum())
+        y1_avg_ct = (y1_net_s / y1_cts_s) if y1_cts_s > 0 else 0.0
+        y2_avg_ct = (y2_net_s / y2_cts_s) if y2_cts_s > 0 else 0.0
+        t1 = f"Year 1: {year_1} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y1_avg_ct:,.2f} | Net Sales: ${y1_net_s:,.2f}"
+        t2 = f"Year 2: {year_2} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y2_avg_ct:,.2f} | Net Sales: ${y2_net_s:,.2f}"
+
+        render_chart_card(
+            make_excel_style_line_chart(y1_df, trend_metric, t1, line_color="#3b82f6", height=305, y_range=y_sync_range),
+            t1,
+            icon="📈",
+        )
+        render_chart_card(
+            make_excel_style_line_chart(y2_df, trend_metric, t2, line_color="#0ea5e9", height=305, y_range=y_sync_range),
+            t2,
+            icon="📈",
+        )
+        render_drill_bar("yoy")
+
+        with st.expander(f"📋 Month-wise Variance Table ({year_1} vs {year_2})", expanded=False):
+            y1_m = y1_df if drill_level == "Month" else get_year_monthly_fast(store, idx_attr, year_1, month_order_key, "Month")
+            y2_m = y2_df if drill_level == "Month" else get_year_monthly_fast(store, idx_attr, year_2, month_order_key, "Month")
+            m_cmp = pd.merge(
+                y1_m[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
+                y2_m[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
+                on="Seq_Idx",
+                how="outer",
+                suffixes=("_1", "_2"),
+            ).sort_values("Seq_Idx").fillna({
+                "Sale_Per_Ct_1": 0.0, "Net_Sales_1": 0.0, "PL_1": 0.0,
+                "Sale_Per_Ct_2": 0.0, "Net_Sales_2": 0.0, "PL_2": 0.0,
+            })
+
+            cmp_tbl = pd.DataFrame({
+                "Month": m_cmp["Month_Only_1"].fillna(m_cmp["Month_Only_2"]),
+                f"{year_1} $/Ct": m_cmp["Sale_Per_Ct_1"],
+                f"{year_2} $/Ct": m_cmp["Sale_Per_Ct_2"],
+                "$/Ct Diff": m_cmp["Sale_Per_Ct_2"] - m_cmp["Sale_Per_Ct_1"],
+                f"{year_1} Sales": m_cmp["Net_Sales_1"],
+                f"{year_2} Sales": m_cmp["Net_Sales_2"],
+                "Sales Diff $": m_cmp["Net_Sales_2"] - m_cmp["Net_Sales_1"],
+                f"{year_1} P/L": m_cmp["PL_1"],
+                f"{year_2} P/L": m_cmp["PL_2"],
+                "P/L Diff $": m_cmp["PL_2"] - m_cmp["PL_1"],
+            })
+            cmp_fmt = {
+                f"{year_1} $/Ct": "${:,.2f}",
+                f"{year_2} $/Ct": "${:,.2f}",
+                "$/Ct Diff": "${:+,.2f}",
+                f"{year_1} Sales": "${:,.2f}",
+                f"{year_2} Sales": "${:,.2f}",
+                "Sales Diff $": "${:+,.2f}",
+                f"{year_1} P/L": "${:,.2f}",
+                f"{year_2} P/L": "${:,.2f}",
+                "P/L Diff $": "${:+,.2f}",
+            }
+            render_sortable_summary_table(
+                cmp_tbl,
+                cmp_fmt,
+                pl_cols=["$/Ct Diff", "Sales Diff $", "P/L Diff $"],
+                max_height=420,
+                protected=(not is_admin_url),
+                key="tab1_yoy_variance_tbl",
+                table_id=f"yoy_{year_1}_{year_2}_{month_order_key}",
+            )
+    else:
+        m_all_df = build_trend_df_fast(store, idx_f, drill_level)
+        if not m_all_df.empty:
+            main_t_title = f"{drill_level}-wise {TREND_METRICS[trend_metric]['title']}"
+            render_chart_card(
+                make_excel_style_line_chart(
+                    m_all_df,
+                    trend_metric,
+                    main_t_title,
+                    line_color="#3b82f6",
+                    height=375,
+                ),
+                main_t_title,
+                icon="📈",
+            )
+            render_drill_bar("main")
+
+
+@_fragment
+def render_breakdown_section(store, idx_f):
+    st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
+    chart_metric = st.radio(
+        "View Breakdown Charts By:",
+        ["Net Sales ($)", "Cts", "Pcs"],
+        horizontal=True,
+        key="dash_chart_metric",
+    )
+    m_cfg = BREAKDOWN_METRIC_CFG[chart_metric]
+    m_col = m_cfg["col_lbl"]
+    m_short = m_cfg["short"]
+    weights = _sl(store[m_cfg["store_key"]], idx_f)
+
+    def _dim_chart_df(col_name):
+        u_list = store["uniques"][col_name]
+        sums = np.bincount(_sl(store["codes"][col_name], idx_f), weights=weights, minlength=len(u_list))
+        active = sums != 0
+        return pd.DataFrame({col_name: np.array(u_list, dtype=object)[active], m_col: sums[active]})
+
+    col_l, col_r = st.columns(2)
+    with col_l:
+        h_grp = _dim_chart_df("Handler").sort_values(m_col)
+        render_chart_card(_make_hbar_chart(h_grp, m_col, "Handler", m_cfg["bar_hover"]), f"{m_short} by Handler", icon="📊")
+
+    with col_r:
+        c_grp_all = _dim_chart_df("Customer Country")
+        render_chart_card(make_country_world_map(c_grp_all, m_col, m_short, chart_metric), f"{m_short} by Country (World Map)", icon="🌍")
+
+    col_l2, col_r2 = st.columns(2)
+    with col_l2:
+        sp_grp = _dim_chart_df("Sales Person").nlargest(10, m_col).sort_values(m_col)
+        render_chart_card(
+            _make_hbar_chart(sp_grp, m_col, "Sales Person", m_cfg["bar_hover"], color_seq=["#f59e0b"]),
+            f"Top 10 Sales Persons by {m_short}",
+            icon="🏆",
+        )
+
+    with col_r2:
+        src_grp = _dim_chart_df("Source").sort_values(m_col, ascending=False).reset_index(drop=True)
+        palette = px.colors.qualitative.Plotly
+        slice_colors = [palette[i % len(palette)] for i in range(len(src_grp))]
+        tot_src = float(src_grp[m_col].sum())
+        pcts = (src_grp[m_col] / tot_src * 100.0) if tot_src > 0 else [0.0] * len(src_grp)
+
+        text_labels = []
+        for p, c in zip(pcts, slice_colors):
+            p_str = f"{p:.1f}%" if p >= 10 else (f"{p:.2f}%" if p >= 0.1 else f"{p:.4f}%")
+            text_labels.append(f"<b>{p_str}</b>" if p >= 5 else f'<span style="color:{c};font-weight:700;">{p_str}</span>')
+
+        fig_src = go.Figure(
+            go.Pie(
+                labels=src_grp["Source"],
+                values=src_grp[m_col],
+                text=text_labels,
+                textinfo="text",
+                hovertemplate=m_cfg["pie_hover"],
+                hole=0.45,
+                sort=False,
+                direction="clockwise",
+                rotation=150,
+                marker=dict(colors=slice_colors),
+                insidetextfont=dict(color="#ffffff", size=13),
+                outsidetextfont=dict(size=12),
+            )
+        )
+        fig_src.update_layout(
+            font=PLOTLY_FONT,
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            title=None,
+            height=395,
+            margin=dict(t=24, b=28, l=16, r=16),
+        )
+        render_chart_card(fig_src, f"Sales Mix by Source ({m_short})", icon="🍩")
+
+
+@_fragment
+def render_pivot_dimension_section(store, idx_f, is_admin_url):
+    if st.session_state.get("tab2_dim_active") not in DIM_OPTIONS:
+        st.session_state["tab2_dim_active"] = "Year"
+
+    if hasattr(st, "pills"):
+        if st.session_state.get("tab2_dim_pills") not in DIM_OPTIONS:
+            st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
+
+        def _sync_tab2_dim_pill():
+            picked = st.session_state.get("tab2_dim_pills")
+            if picked in DIM_OPTIONS:
+                st.session_state["tab2_dim_active"] = picked
+            else:
+                st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
+
+        st.pills(
+            "Select Report Dimension",
+            DIM_OPTIONS,
+            selection_mode="single",
+            key="tab2_dim_pills",
+            on_change=_sync_tab2_dim_pill,
+        )
+        dim = st.session_state["tab2_dim_active"]
+    else:
+        dim = st.radio(
+            "Select Report Dimension",
+            DIM_OPTIONS,
+            horizontal=True,
+            key="tab2_dim_radio",
+        )
+
+    rep_df = build_summary_fast(store, idx_f, dim)
+    rep_export_df = render_sortable_summary_table(
+        rep_df,
+        SUMMARY_FMT_DICT,
+        pl_cols=["PL", "P/L %"],
+        max_height=430,
+        protected=(not is_admin_url),
+        key="tab2_pivot_tbl",
+        table_id=f"pivot_{dim}",
+    )
+    if is_admin_url:
+        c_exp1, c_exp2 = st.columns([1, 3])
+        with c_exp1:
+            prep_xlsx = st.button(f"📊 Prepare {dim} Excel", key="btn_prep_xlsx")
+        if prep_xlsx:
+            with c_exp2:
+                st.download_button(
+                    f"⬇️ Download {dim} Report (.xlsx)",
+                    data=export_excel(rep_export_df, sheet_name=dim[:31]),
+                    file_name=f"Sales_Report_{dim.replace(' ', '_')}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    key="btn_dl_xlsx",
+                )
+
+
 # --- Sidebar: Year Comparison at Very Top, followed by Filters ---
 enable_yoy = False
 year_1, year_2 = None, None
 month_order_key = "Oct–Sep"
 sync_yaxis = True
-idx_f = np.array([], dtype=np.int64)
-idx_attr = np.array([], dtype=np.int64)
+date_range = []
+sel_handler, sel_shape_type, sel_country, sel_sp = [], [], [], []
+idx_f = None
+idx_attr = None
+n_rows_f = 0
+active_top_slicers = []
 
 if has_data:
     opts = store["opts"]
-    n_total = store["n"]
 
     # 1. Year Comparison (Top of Sidebar)
     st.sidebar.subheader("📅 Year Comparison")
@@ -3675,9 +3926,8 @@ if has_data:
 
     st.sidebar.markdown("---")
 
-    # 2. Sidebar Filters (Pure NumPy int16 boolean masks -> < 5 ms even at 10 Lakh+ rows)
+    # 2. Sidebar Filters
     st.sidebar.header("Filters")
-    date_range = []
     if opts["min_d"] is not None and opts["max_d"] is not None:
         date_range = st.sidebar.date_input("Invoice Date Range", [opts["min_d"], opts["max_d"]], key="sb_date_range")
 
@@ -3692,454 +3942,111 @@ if has_data:
             st.session_state["admin_authenticated"] = False
             st.rerun()
 
-    # 3. Top Slicers: Bidirectional Click & Drag-to-Select (Year, Shape, Color, Clarity) + Size (Min-Max only)
-    year_opts = [v for v in opts["Year"] if v != "Unknown"] or opts["Year"]
-    shape_slicer_col = "Shape" if any(v != "Unknown" for v in opts["Shape"]) else "Shape Type"
-    shape_opts = [v for v in opts[shape_slicer_col] if v != "Unknown"] or opts[shape_slicer_col]
-    color_opts = [v for v in opts["Color"] if v != "Unknown"] or opts["Color"]
-    clarity_opts = [v for v in opts["Clarity"] if v != "Unknown"] or opts["Clarity"]
-
-    st.markdown('<span class="top-slicer-anchor"></span>', unsafe_allow_html=True)
-    sl_val = render_top_drag_slicers(
-        year_opts=year_opts,
-        shape_opts=shape_opts,
-        color_opts=color_opts,
-        clarity_opts=clarity_opts,
-        min_cts=opts["min_cts"],
-        max_cts=opts["max_cts"],
-    )
-
-    _year_set = set(year_opts)
-    _shape_set = set(shape_opts)
-    _color_set = set(color_opts)
-    _clarity_set = set(clarity_opts)
-
-    sel_year = [v for v in sl_val.get("year", []) if v in _year_set]
-    sel_shape = [v for v in sl_val.get("shape", []) if v in _shape_set]
-    sel_color = [v for v in sl_val.get("color", []) if v in _color_set]
-    sel_clarity = [v for v in sl_val.get("clarity", []) if v in _clarity_set]
-
-    def _safe_float(val):
-        if val is None or val == "":
-            return None
-        try:
-            f = float(val)
-            return f if f >= 0 else None
-        except Exception:
-            return None
-
-    min_size = _safe_float(sl_val.get("min_size"))
-    max_size = _safe_float(sl_val.get("max_size"))
-
-    mask_attr = np.ones(n_total, dtype=bool)
-    for col_name, sel_vals in [
-        ("Handler", sel_handler),
-        ("Shape Type", sel_shape_type),
-        (shape_slicer_col, sel_shape),
-        ("Color", sel_color),
-        ("Clarity", sel_clarity),
-        ("Customer Country", sel_country),
-        ("Sales Person", sel_sp),
-    ]:
-        if sel_vals:
-            cmap = store["code_maps"][col_name]
-            target_codes = [cmap[v] for v in sel_vals if v in cmap]
-            mask_attr &= np.isin(store["codes"][col_name], target_codes)
-
-    if min_size is not None and max_size is not None and min_size > max_size:
-        st.warning(f"Size Min ({min_size:.2f}) cannot be greater than Max ({max_size:.2f}).")
-        mask_attr[:] = False
-    else:
-        if min_size is not None:
-            mask_attr &= (store["cts"] >= float(min_size) - 1e-6)
-        if max_size is not None:
-            mask_attr &= (store["cts"] <= float(max_size) + 1e-6)
-
-    idx_attr = np.flatnonzero(mask_attr)
-
-    mask_f = mask_attr.copy()
-    if sel_year:
-        ymap = store["code_maps"]["Year"]
-        y_codes = [ymap[v] for v in sel_year if v in ymap]
-        mask_f &= np.isin(store["codes"]["Year"], y_codes)
-
-    if len(date_range) == 2 and opts["min_d"] is not None:
-        if date_range[0] != opts["min_d"] or date_range[1] != opts["max_d"]:
-            d0 = np.datetime64(date_range[0], "D").astype(np.int32)
-            d1 = np.datetime64(date_range[1], "D").astype(np.int32)
-            d_arr = store["date_int"]
-            mask_f &= (d_arr >= d0) & (d_arr <= d1)
-
-    idx_f = np.flatnonzero(mask_f)
-
 if is_admin_url:
     tab1, tab2, tab3 = st.tabs(["📊 Executive Dashboard", "📑 Pivot Reports & Age Analysis", "☁️ Upload & GitHub DB"])
 else:
     tab1, tab2 = st.tabs(["📊 Executive Dashboard", "📑 Pivot Reports & Age Analysis"])
     tab3 = None
 
-# --- TAB 1: DASHBOARD ---
+# --- TAB 1: DASHBOARD (Top Slicers live ONLY inside this tab!) ---
 with tab1:
-    if not has_data or len(idx_f) == 0:
+    if not has_data:
         st.info(
             "No data available yet. Upload your Sales Excel file in the 'Upload & GitHub DB' tab."
-            if (is_admin_url and not has_data)
-            else "No sales data available for the selected filters."
+            if is_admin_url
+            else "No sales data available."
         )
     else:
-        tot_pcs = float(store["pcs"][idx_f].sum())
-        tot_cts = float(store["cts"][idx_f].sum())
-        tot_cost = float(store["cost"][idx_f].sum())
-        tot_net = float(store["net"][idx_f].sum())
-        tot_pl = float(store["pl"][idx_f].sum())
-        pl_pct = (tot_pl / tot_cost * 100) if tot_cost > 0 else 0.0
-        age_c = float(store["age_cnt"][idx_f].sum())
-        raw_age = (float(store["age_sum"][idx_f].sum()) / age_c) if age_c > 0 else 0.0
-        avg_age = abs(round(raw_age))
+        year_opts = [v for v in opts["Year"] if v != "Unknown"] or opts["Year"]
+        shape_slicer_col = "Shape" if any(v != "Unknown" for v in opts["Shape"]) else "Shape Type"
+        shape_opts = [v for v in opts[shape_slicer_col] if v != "Unknown"] or opts[shape_slicer_col]
+        color_opts = [v for v in opts["Color"] if v != "Unknown"] or opts["Color"]
+        clarity_opts = [v for v in opts["Clarity"] if v != "Unknown"] or opts["Clarity"]
 
-        pl_icon = "📈" if tot_pl >= 0 else "📉"
-        render_kpi_row([
-            {"title": "💠 Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
-            {"title": "⚖️ Total Cts", "value": f"{tot_cts:,.2f}"},
-            {"title": "🏷️ Cost Amount", "value": f"${tot_cost:,.2f}"},
-            {"title": "💰 Final Net Sales", "value": f"${tot_net:,.2f}"},
-            {"title": f"{pl_icon} P/L Amount", "value": f"${tot_pl:,.2f}", "delta": f"{pl_pct:+.2f}%", "is_positive": pl_pct >= 0},
-            {"title": "⏳ Avg Age", "value": f"≈ {avg_age:,} Days"},
-        ])
-
-        st.markdown("---")
-        if "trend_drill_idx" not in st.session_state:
-            st.session_state["trend_drill_idx"] = 1
-        drill_level = DRILL_LEVELS[st.session_state["trend_drill_idx"]]
-
-        if st.session_state.get("dash_trend_metric") not in TREND_METRICS:
-            st.session_state["dash_trend_metric"] = "Net Sales ($)"
-        st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
-        trend_metric = st.radio(
-            "Trend Metric:",
-            list(TREND_METRICS.keys()),
-            horizontal=True,
-            key="dash_trend_metric",
+        sl_val = render_top_drag_slicers(
+            year_opts=year_opts,
+            shape_opts=shape_opts,
+            color_opts=color_opts,
+            clarity_opts=clarity_opts,
+            min_cts=opts["min_cts"],
+            max_cts=opts["max_cts"],
         )
-        t_col = TREND_METRICS[trend_metric]["col"]
 
-        if enable_yoy and year_1 is not None and year_2 is not None:
-            y1_df = get_year_monthly_fast(store, idx_attr, year_1, month_order_key, drill_level)
-            y2_df = get_year_monthly_fast(store, idx_attr, year_2, month_order_key, drill_level)
+        sel_year = [v for v in sl_val.get("year", []) if v in set(year_opts)]
+        sel_shape = [v for v in sl_val.get("shape", []) if v in set(shape_opts)]
+        sel_color = [v for v in sl_val.get("color", []) if v in set(color_opts)]
+        sel_clarity = [v for v in sl_val.get("clarity", []) if v in set(clarity_opts)]
+        min_size = _safe_float(sl_val.get("min_size"))
+        max_size = _safe_float(sl_val.get("max_size"))
 
-            y_sync_range = None
-            if sync_yaxis:
-                both_vals = (
-                    y1_df.loc[y1_df["Has_Data"], t_col].dropna().tolist()
-                    + y2_df.loc[y2_df["Has_Data"], t_col].dropna().tolist()
-                )
-                if both_vals:
-                    vmin, vmax = min(both_vals), max(both_vals)
-                    span = max(vmax - vmin, abs(vmax) * 0.25, 1.0)
-                    if trend_metric == "Sale $/Cts":
-                        lo = max(0.0, vmin - span * 0.35)
-                    elif vmin >= 0 and trend_metric != "P/L %":
-                        lo = 0.0
-                    else:
-                        lo = vmin - span * 0.22
-                    hi = vmax + span * 0.32
-                    if lo < hi:
-                        y_sync_range = (lo, hi)
+        if sel_year:
+            active_top_slicers.append(f"Year: {', '.join(sel_year)}")
+        if sel_shape:
+            active_top_slicers.append(f"Shape: {', '.join(sel_shape)}")
+        if min_size is not None or max_size is not None:
+            lo_s = f"{min_size:.2f}" if min_size is not None else "Min"
+            hi_s = f"{max_size:.2f}" if max_size is not None else "Max"
+            active_top_slicers.append(f"Size: {lo_s}–{hi_s} Cts")
+        if sel_color:
+            active_top_slicers.append(f"Color: {', '.join(sel_color)}")
+        if sel_clarity:
+            active_top_slicers.append(f"Clarity: {', '.join(sel_clarity)}")
 
-            y1_avg_ct = (y1_df["Net_Sales"].sum() / y1_df["Cts"].sum()) if y1_df["Cts"].sum() > 0 else 0.0
-            y2_avg_ct = (y2_df["Net_Sales"].sum() / y2_df["Cts"].sum()) if y2_df["Cts"].sum() > 0 else 0.0
-            t1 = f"Year 1: {year_1} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y1_avg_ct:,.2f} | Net Sales: ${y1_df['Net_Sales'].sum():,.2f}"
-            t2 = f"Year 2: {year_2} — {drill_level}-wise {trend_metric} | Avg $/Ct: ${y2_avg_ct:,.2f} | Net Sales: ${y2_df['Net_Sales'].sum():,.2f}"
+        idx_attr, idx_f, n_rows_f, size_err = compute_filter_indices(
+            store,
+            cat_filters=[
+                ("Handler", sel_handler),
+                ("Shape Type", sel_shape_type),
+                (shape_slicer_col, sel_shape),
+                ("Color", sel_color),
+                ("Clarity", sel_clarity),
+                ("Customer Country", sel_country),
+                ("Sales Person", sel_sp),
+            ],
+            sel_year=sel_year,
+            date_range=date_range,
+            min_size=min_size,
+            max_size=max_size,
+        )
+        if size_err:
+            st.warning(size_err)
 
-            render_chart_card(
-                make_excel_style_line_chart(y1_df, trend_metric, t1, line_color="#3b82f6", height=305, y_range=y_sync_range),
-                t1,
-                icon="📈",
-            )
-            render_chart_card(
-                make_excel_style_line_chart(y2_df, trend_metric, t2, line_color="#0ea5e9", height=305, y_range=y_sync_range),
-                t2,
-                icon="📈",
-            )
-            render_drill_bar("yoy")
-
-            with st.expander(f"📋 Month-wise Variance Table ({year_1} vs {year_2})", expanded=False):
-                y1_m = get_year_monthly_fast(store, idx_attr, year_1, month_order_key, "Month")
-                y2_m = get_year_monthly_fast(store, idx_attr, year_2, month_order_key, "Month")
-                m_cmp = pd.merge(
-                    y1_m[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
-                    y2_m[["Seq_Idx", "Month_Only", "Sale_Per_Ct", "Net_Sales", "PL"]],
-                    on="Seq_Idx",
-                    how="outer",
-                    suffixes=("_1", "_2")
-                ).sort_values("Seq_Idx").fillna({
-                    "Sale_Per_Ct_1": 0.0, "Net_Sales_1": 0.0, "PL_1": 0.0,
-                    "Sale_Per_Ct_2": 0.0, "Net_Sales_2": 0.0, "PL_2": 0.0
-                })
-
-                cmp_tbl = pd.DataFrame({
-                    "Month": m_cmp["Month_Only_1"].fillna(m_cmp["Month_Only_2"]),
-                    f"{year_1} $/Ct": m_cmp["Sale_Per_Ct_1"],
-                    f"{year_2} $/Ct": m_cmp["Sale_Per_Ct_2"],
-                    "$/Ct Diff": m_cmp["Sale_Per_Ct_2"] - m_cmp["Sale_Per_Ct_1"],
-                    f"{year_1} Sales": m_cmp["Net_Sales_1"],
-                    f"{year_2} Sales": m_cmp["Net_Sales_2"],
-                    "Sales Diff $": m_cmp["Net_Sales_2"] - m_cmp["Net_Sales_1"],
-                    f"{year_1} P/L": m_cmp["PL_1"],
-                    f"{year_2} P/L": m_cmp["PL_2"],
-                    "P/L Diff $": m_cmp["PL_2"] - m_cmp["PL_1"],
-                })
-                cmp_fmt = {
-                    f"{year_1} $/Ct": "${:,.2f}",
-                    f"{year_2} $/Ct": "${:,.2f}",
-                    "$/Ct Diff": "${:+,.2f}",
-                    f"{year_1} Sales": "${:,.2f}",
-                    f"{year_2} Sales": "${:,.2f}",
-                    "Sales Diff $": "${:+,.2f}",
-                    f"{year_1} P/L": "${:,.2f}",
-                    f"{year_2} P/L": "${:,.2f}",
-                    "P/L Diff $": "${:+,.2f}",
-                }
-                render_sortable_summary_table(
-                    cmp_tbl,
-                    cmp_fmt,
-                    pl_cols=["$/Ct Diff", "Sales Diff $", "P/L Diff $"],
-                    max_height=420,
-                    protected=(not is_admin_url),
-                    key="tab1_yoy_variance_tbl",
-                    table_id=f"yoy_{year_1}_{year_2}_{month_order_key}",
-                )
+        if n_rows_f == 0:
+            st.info("No sales data available for the selected filters.")
         else:
-            m_all_df = build_trend_df_fast(store, idx_f, drill_level)
-            if not m_all_df.empty:
-                main_t_title = f"{drill_level}-wise {TREND_METRICS[trend_metric]['title']}"
-                render_chart_card(
-                    make_excel_style_line_chart(
-                        m_all_df,
-                        trend_metric,
-                        main_t_title,
-                        line_color="#3b82f6",
-                        height=375,
-                    ),
-                    main_t_title,
-                    icon="📈",
-                )
-                render_drill_bar("main")
+            tot_pcs = float(_sl(store["pcs"], idx_f).sum())
+            tot_cts = float(_sl(store["cts"], idx_f).sum())
+            tot_cost = float(_sl(store["cost"], idx_f).sum())
+            tot_net = float(_sl(store["net"], idx_f).sum())
+            tot_pl = float(_sl(store["pl"], idx_f).sum())
+            pl_pct = (tot_pl / tot_cost * 100.0) if tot_cost > 0 else 0.0
+            age_c = float(_sl(store["age_cnt"], idx_f).sum())
+            avg_age = abs(round(float(_sl(store["age_sum"], idx_f).sum()) / age_c)) if age_c > 0 else 0
 
-        st.markdown("---")
-        st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
-        chart_metric = st.radio(
-            "View Breakdown Charts By:",
-            ["Net Sales ($)", "Cts", "Pcs"],
-            horizontal=True,
-            key="dash_chart_metric",
-        )
+            pl_icon = "📈" if tot_pl >= 0 else "📉"
+            render_kpi_row([
+                {"title": "💠 Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
+                {"title": "⚖️ Total Cts", "value": f"{tot_cts:,.2f}"},
+                {"title": "🏷️ Cost Amount", "value": f"${tot_cost:,.2f}"},
+                {"title": "💰 Final Net Sales", "value": f"${tot_net:,.2f}"},
+                {"title": f"{pl_icon} P/L Amount", "value": f"${tot_pl:,.2f}", "delta": f"{pl_pct:+.2f}%", "is_positive": pl_pct >= 0},
+                {"title": "⏳ Avg Age", "value": f"≈ {avg_age:,} Days"},
+            ])
 
-        METRIC_CFG = {
-            "Net Sales ($)": {
-                "store_key": "net",
-                "col_lbl": "Final Net Amount$",
-                "short": "Net Sales",
-                "bar_hover": "%{y}<br>Net Sales: $%{x:,.2f}<extra></extra>",
-                "pie_hover": "%{label}<br>Net Sales: $%{value:,.2f}<br>Share: %{percent}<extra></extra>",
-            },
-            "Cts": {
-                "store_key": "cts",
-                "col_lbl": "Total Cts",
-                "short": "Cts",
-                "bar_hover": "%{y}<br>Total Cts: %{x:,.2f}<extra></extra>",
-                "pie_hover": "%{label}<br>Total Cts: %{value:,.2f}<br>Share: %{percent}<extra></extra>",
-            },
-            "Pcs": {
-                "store_key": "pcs",
-                "col_lbl": "Stones (Pcs)",
-                "short": "Pcs",
-                "bar_hover": "%{y}<br>Stones: %{x:,.0f} Pcs<extra></extra>",
-                "pie_hover": "%{label}<br>Stones: %{value:,.0f} Pcs<br>Share: %{percent}<extra></extra>",
-            },
-        }
-        m_cfg = METRIC_CFG[chart_metric]
-        m_col = m_cfg["col_lbl"]
-        m_short = m_cfg["short"]
+            st.markdown("---")
+            render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, month_order_key, sync_yaxis, is_admin_url)
 
-        def _dim_chart_df(col_name):
-            u_list = store["uniques"][col_name]
-            sums = np.bincount(store["codes"][col_name][idx_f], weights=store[m_cfg["store_key"]][idx_f], minlength=len(u_list))
-            active = sums != 0
-            return pd.DataFrame({col_name: np.array(u_list, dtype=object)[active], m_col: sums[active]})
+            st.markdown("---")
+            render_breakdown_section(store, idx_f)
 
-        col_l, col_r = st.columns(2)
-        with col_l:
-            h_grp = _dim_chart_df("Handler").sort_values(m_col)
-            fig_h = px.bar(h_grp, x=m_col, y="Handler", orientation="h")
-            fig_h.update_traces(hovertemplate=m_cfg["bar_hover"])
-            fig_h.update_layout(
-                font=PLOTLY_FONT,
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                title=None,
-                height=395,
-                margin=dict(t=16, b=46, l=12, r=18),
-            )
-            fig_h.update_xaxes(
-                title=dict(text=f"<b>{m_col}</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
-                tickprefix="<b>",
-                ticksuffix="</b>",
-                tickfont=dict(family=PLOTLY_FONT["family"], size=11),
-            )
-            fig_h.update_yaxes(
-                title=dict(text="<b>Handler</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
-                tickprefix="<b>",
-                ticksuffix="</b>",
-                tickfont=dict(family=PLOTLY_FONT["family"], size=11),
-            )
-            render_chart_card(fig_h, f"{m_short} by Handler", icon="📊")
-
-        with col_r:
-            c_grp_all = _dim_chart_df("Customer Country")
-            fig_c = make_country_world_map(c_grp_all, m_col, m_short, chart_metric)
-            render_chart_card(fig_c, f"{m_short} by Country (World Map)", icon="🌍")
-
-        col_l2, col_r2 = st.columns(2)
-        with col_l2:
-            sp_grp = _dim_chart_df("Sales Person").nlargest(10, m_col).sort_values(m_col)
-            fig_sp = px.bar(sp_grp, x=m_col, y="Sales Person", orientation="h", color_discrete_sequence=["#f59e0b"])
-            fig_sp.update_traces(hovertemplate=m_cfg["bar_hover"])
-            fig_sp.update_layout(
-                font=PLOTLY_FONT,
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                title=None,
-                height=395,
-                margin=dict(t=16, b=46, l=12, r=18),
-            )
-            fig_sp.update_xaxes(
-                title=dict(text=f"<b>{m_col}</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
-                tickprefix="<b>",
-                ticksuffix="</b>",
-                tickfont=dict(family=PLOTLY_FONT["family"], size=11),
-            )
-            fig_sp.update_yaxes(
-                title=dict(text="<b>Sales Person</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
-                tickprefix="<b>",
-                ticksuffix="</b>",
-                tickfont=dict(family=PLOTLY_FONT["family"], size=11),
-            )
-            render_chart_card(fig_sp, f"Top 10 Sales Persons by {m_short}", icon="🏆")
-
-        with col_r2:
-            src_grp = _dim_chart_df("Source").sort_values(m_col, ascending=False).reset_index(drop=True)
-            palette = px.colors.qualitative.Plotly
-            slice_colors = [palette[i % len(palette)] for i in range(len(src_grp))]
-            tot_src = src_grp[m_col].sum()
-            pcts = (src_grp[m_col] / tot_src * 100) if tot_src > 0 else [0] * len(src_grp)
-
-            text_labels = []
-            for p, c in zip(pcts, slice_colors):
-                p_str = f"{p:.1f}%" if p >= 10 else (f"{p:.2f}%" if p >= 0.1 else f"{p:.4f}%")
-                if p >= 5:
-                    text_labels.append(f"<b>{p_str}</b>")
-                else:
-                    text_labels.append(f'<span style="color:{c};font-weight:700;">{p_str}</span>')
-
-            fig_src = go.Figure(
-                go.Pie(
-                    labels=src_grp["Source"],
-                    values=src_grp[m_col],
-                    text=text_labels,
-                    textinfo="text",
-                    hovertemplate=m_cfg["pie_hover"],
-                    hole=0.45,
-                    sort=False,
-                    direction="clockwise",
-                    rotation=150,
-                    marker=dict(colors=slice_colors),
-                    insidetextfont=dict(color="#ffffff", size=13),
-                    outsidetextfont=dict(size=12),
-                )
-            )
-            fig_src.update_layout(
-                font=PLOTLY_FONT,
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                title=None,
-                height=395,
-                margin=dict(t=24, b=28, l=16, r=16),
-            )
-            render_chart_card(fig_src, f"Sales Mix by Source ({m_short})", icon="🍩")
-            
-# --- TAB 2: PIVOT REPORTS & AGE ANALYSIS ---
+# --- TAB 2: PIVOT REPORTS & AGE ANALYSIS (Zero Top Slicers!) ---
 with tab2:
-    if not has_data or len(idx_f) == 0:
+    if not has_data or n_rows_f == 0:
         st.info("No data available.")
     else:
-        DIM_OPTIONS = [
-            "Year", "Handler", "Month", "Shape", "Shape Type", "Size Group",
-            "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name",
-            "Sales Type", "Source"
-        ]
-        if st.session_state.get("tab2_dim_active") not in DIM_OPTIONS:
-            st.session_state["tab2_dim_active"] = "Year"
-
-        if hasattr(st, "pills"):
-            if st.session_state.get("tab2_dim_pills") not in DIM_OPTIONS:
-                st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
-
-            def _sync_tab2_dim_pill():
-                picked = st.session_state.get("tab2_dim_pills")
-                if picked in DIM_OPTIONS:
-                    st.session_state["tab2_dim_active"] = picked
-                else:
-                    st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
-
-            st.pills(
-                "Select Report Dimension",
-                DIM_OPTIONS,
-                selection_mode="single",
-                key="tab2_dim_pills",
-                on_change=_sync_tab2_dim_pill,
-            )
-            dim = st.session_state["tab2_dim_active"]
-        else:
-            dim = st.radio(
-                "Select Report Dimension",
-                DIM_OPTIONS,
-                horizontal=True,
-                key="tab2_dim_radio",
-            )
-        rep_df = build_summary_fast(store, idx_f, dim)
-        fmt_dict = {
-            "Pcs": "{:,.0f}",
-            "Cts": "{:,.2f}",
-            "Cost": "${:,.2f}",
-            "Net_Sales": "${:,.2f}",
-            "PL": "${:,.2f}",
-            "Avg_Age": "{:,.0f}",
-            "Avg $/Ct": "${:,.2f}",
-            "P/L %": "{:+.2f}%"
-        }
-        rep_export_df = render_sortable_summary_table(
-            rep_df,
-            fmt_dict,
-            pl_cols=["PL", "P/L %"],
-            max_height=430,
-            protected=(not is_admin_url),
-            key="tab2_pivot_tbl",
-            table_id=f"pivot_{dim}",
-        )
-        if is_admin_url:
-            c_exp1, c_exp2 = st.columns([1, 3])
-            with c_exp1:
-                prep_xlsx = st.button(f"📊 Prepare {dim} Excel", key="btn_prep_xlsx")
-            if prep_xlsx:
-                with c_exp2:
-                    st.download_button(
-                        f"⬇️ Download {dim} Report (.xlsx)",
-                        data=export_excel(rep_export_df, sheet_name=dim[:31]),
-                        file_name=f"Sales_Report_{dim.replace(' ', '_')}.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        key="btn_dl_xlsx"
-                    )
+        if active_top_slicers:
+            st.caption(f"🎯 Active Dashboard Slicers: {'  |  '.join(active_top_slicers)}")
+        render_pivot_dimension_section(store, idx_f, is_admin_url)
 
         st.markdown("---")
         st.subheader("Inventory Age Bucket Analysis")
@@ -4154,7 +4061,7 @@ with tab2:
 
         render_sortable_summary_table(
             age_rep,
-            fmt_dict,
+            SUMMARY_FMT_DICT,
             pl_cols=["PL", "P/L %"],
             max_height=340,
             protected=(not is_admin_url),
@@ -4162,7 +4069,7 @@ with tab2:
             table_id="age_bucket",
         )
 
-# --- TAB 3: UPLOAD & GITHUB DB (ADMIN URL ?admin=1 ONLY) ---
+# --- TAB 3: UPLOAD & GITHUB DB (ADMIN URL ?admin=1 ONLY — Zero Top Slicers!) ---
 if is_admin_url and tab3 is not None:
     with tab3:
         hdr_l, hdr_r = st.columns([4.2, 1])
@@ -4186,7 +4093,7 @@ if is_admin_url and tab3 is not None:
             if not (GH_TOKEN and GH_REPO):
                 st.warning("Set `GITHUB_TOKEN` and `GITHUB_REPO` in Streamlit Secrets to enable GitHub persistence.")
             elif st.button("🔌 Test GitHub Connection", use_container_width=True, key="btn_test_gh"):
-                r = requests.get(f"https://api.github.com/repos/{GH_REPO}", headers=gh_headers(), timeout=15)
+                r = _gh_session().get(f"https://api.github.com/repos/{GH_REPO}", headers=gh_headers(), timeout=15)
                 if r.status_code == 200:
                     info = r.json()
                     perms = info.get("permissions", {})
@@ -4275,7 +4182,7 @@ if is_admin_url and tab3 is not None:
                         "rows_uploaded": len(new_df),
                         "total_db_rows": len(combined),
                         "years": ", ".join(detected_years),
-                        "timestamp": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S")
+                        "timestamp": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
                     })
                     ok_log, msg_log = gh_put_file(LOG_PATH, json.dumps(logs, indent=2).encode("utf-8"), f"Log {uploaded.name}")
                     if not ok_log:
@@ -4294,4 +4201,3 @@ if is_admin_url and tab3 is not None:
                 st.dataframe(log_df, use_container_width=True, hide_index=True)
             else:
                 st.caption("No uploads logged yet.")
-
