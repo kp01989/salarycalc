@@ -385,9 +385,11 @@ st.markdown("""
         background-color: rgba(22, 163, 74, 0.16) !important;
     }
     .st-key-tab2_dim_pills div[data-testid="stPills"] button[kind="pillsActive"],
+    .st-key-tab2_dim_pills div[data-testid="stPills"] button[data-testid="stBaseButton-pillsActive"],
     .st-key-tab2_dim_pills div[data-testid="stPills"] button[aria-checked="true"],
     .st-key-tab2_dim_pills div[data-testid="stPills"] button[aria-pressed="true"],
     div[data-testid="stPills"] button[kind="pillsActive"],
+    div[data-testid="stPills"] button[data-testid="stBaseButton-pillsActive"],
     div[data-testid="stPills"] button[aria-checked="true"],
     div[data-testid="stPills"] button[aria-pressed="true"] {
         background-color: #16a34a !important;
@@ -1116,6 +1118,468 @@ def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, min
     return res if isinstance(res, dict) else default_state
 
 
+_SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --bg: #0e1117;
+    --sec-bg: #161b22;
+    --hdr-bg: #131720;
+    --tot-bg: #222936;
+    --row-hover: rgba(148, 163, 184, 0.09);
+    --txt: #fafafa;
+    --muted: rgba(250, 250, 250, 0.50);
+    --border: rgba(148, 163, 184, 0.24);
+    --cell-brd: rgba(148, 163, 184, 0.14);
+    --tot-brd: rgba(148, 163, 184, 0.42);
+    --accent: #22c55e;
+    --pos: #16a34a;
+    --neg: #ef4444;
+    --font: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--txt);
+    font-family: var(--font);
+    overflow: hidden;
+  }
+  body.protected, body.protected * {
+    -webkit-user-select: none !important;
+    -moz-user-select: none !important;
+    -ms-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+    -webkit-user-drag: none !important;
+  }
+  .tbl-wrap {
+    width: 100%;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--sec-bg);
+  }
+  table.stbl {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.855rem;
+    color: var(--txt);
+    font-variant-numeric: tabular-nums;
+  }
+  table.stbl thead th {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--hdr-bg);
+    color: var(--txt);
+    font-weight: 700;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--cell-brd);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background-color 0.1s ease, color 0.1s ease;
+  }
+  table.stbl thead th:last-child,
+  table.stbl tbody td:last-child,
+  table.stbl tfoot td:last-child {
+    border-right: none;
+  }
+  table.stbl thead th:hover {
+    background: var(--tot-bg);
+  }
+  table.stbl thead th.sorted {
+    color: var(--accent);
+  }
+  .th-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sort-ico {
+    font-size: 0.72rem;
+    opacity: 0.35;
+    line-height: 1;
+  }
+  table.stbl thead th:hover .sort-ico {
+    opacity: 0.75;
+  }
+  table.stbl thead th.sorted .sort-ico {
+    opacity: 1;
+    color: var(--accent);
+  }
+  table.stbl tbody td {
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--cell-brd);
+    border-right: 1px solid var(--cell-brd);
+    white-space: nowrap;
+  }
+  table.stbl tbody tr:hover td {
+    background: var(--row-hover);
+  }
+  table.stbl tfoot td {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: var(--tot-bg);
+    font-weight: 700;
+    padding: 8px 12px;
+    border-top: 2px solid var(--tot-brd);
+    border-right: 1px solid var(--cell-brd);
+    white-space: nowrap;
+  }
+  .al-left {
+    text-align: left;
+  }
+  .al-right {
+    text-align: right;
+  }
+  .v-pos {
+    color: var(--pos) !important;
+    font-weight: 600;
+  }
+  .v-neg {
+    color: var(--neg) !important;
+    font-weight: 600;
+  }
+  table.stbl tfoot td.v-pos,
+  table.stbl tfoot td.v-neg {
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div class="tbl-wrap" id="tblWrap">
+  <table class="stbl" id="stbl">
+    <thead id="tblHead"></thead>
+    <tbody id="tblBody"></tbody>
+    <tfoot id="tblFoot"></tfoot>
+  </table>
+</div>
+
+<script>
+(function() {
+  function sendToStreamlit(type, data) {
+    window.parent.postMessage(
+      Object.assign({ isStreamlitMessage: true, type: type }, data || {}),
+      "*"
+    );
+  }
+
+  const wrapEl = document.getElementById("tblWrap");
+  const headEl = document.getElementById("tblHead");
+  const bodyEl = document.getElementById("tblBody");
+  const footEl = document.getElementById("tblFoot");
+
+  let columns = [];
+  let origRows = [];
+  let totalRow = null;
+  let maxHeight = 430;
+  let isProtected = false;
+  let prevTableId = null;
+  let sortState = { colIdx: -1, dir: 0 }; // dir: 0=default, -1=desc, 1=asc
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function applyTheme(theme) {
+    if (!theme) return;
+    const root = document.documentElement;
+    const isLight = theme.base === "light";
+    if (theme.backgroundColor) root.style.setProperty("--bg", theme.backgroundColor);
+    if (theme.secondaryBackgroundColor) root.style.setProperty("--sec-bg", theme.secondaryBackgroundColor);
+    if (theme.textColor) root.style.setProperty("--txt", theme.textColor);
+    if (theme.font) root.style.setProperty("--font", theme.font);
+    if (isLight) {
+      root.style.setProperty("--sec-bg", "#ffffff");
+      root.style.setProperty("--hdr-bg", "#f1f5f9");
+      root.style.setProperty("--tot-bg", "#e2e8f0");
+      root.style.setProperty("--row-hover", "rgba(15, 23, 42, 0.04)");
+      root.style.setProperty("--muted", "rgba(15, 23, 42, 0.50)");
+      root.style.setProperty("--border", "rgba(15, 23, 42, 0.16)");
+      root.style.setProperty("--cell-brd", "rgba(15, 23, 42, 0.08)");
+      root.style.setProperty("--tot-brd", "rgba(15, 23, 42, 0.28)");
+      root.style.setProperty("--accent", "#16a34a");
+      root.style.setProperty("--pos", "#15803d");
+      root.style.setProperty("--neg", "#dc2626");
+    } else {
+      root.style.setProperty("--sec-bg", theme.secondaryBackgroundColor || "#161b22");
+      root.style.setProperty("--hdr-bg", theme.backgroundColor || "#0e1117");
+      root.style.setProperty("--tot-bg", "#232a36");
+      root.style.setProperty("--row-hover", "rgba(148, 163, 184, 0.09)");
+      root.style.setProperty("--muted", "rgba(250, 250, 250, 0.50)");
+      root.style.setProperty("--border", "rgba(148, 163, 184, 0.26)");
+      root.style.setProperty("--cell-brd", "rgba(148, 163, 184, 0.13)");
+      root.style.setProperty("--tot-brd", "rgba(148, 163, 184, 0.42)");
+      root.style.setProperty("--accent", "#22c55e");
+      root.style.setProperty("--pos", "#22c55e");
+      root.style.setProperty("--neg", "#f87171");
+    }
+  }
+
+  function updateHeight() {
+    if (!wrapEl) return;
+    wrapEl.style.maxHeight = maxHeight + "px";
+    const tbl = document.getElementById("stbl");
+    const naturalH = tbl ? Math.ceil(tbl.getBoundingClientRect().height) + 4 : 120;
+    const h = Math.min(maxHeight + 4, Math.max(64, naturalH));
+    sendToStreamlit("streamlit:setFrameHeight", { height: h });
+  }
+
+  function getSortedRows() {
+    if (sortState.colIdx < 0 || sortState.dir === 0 || sortState.colIdx >= columns.length) {
+      return origRows;
+    }
+    const ci = sortState.colIdx;
+    const dir = sortState.dir;
+    const isNum = Boolean(columns[ci] && columns[ci].numeric);
+    const indexed = origRows.map(function(row, idx) { return { row: row, idx: idx }; });
+    indexed.sort(function(a, b) {
+      const ca = a.row[ci];
+      const cb = b.row[ci];
+      const va = ca ? ca.v : null;
+      const vb = cb ? cb.v : null;
+      let cmp = 0;
+      if (isNum) {
+        const na = (va === null || va === undefined || va === "") ? -Infinity : Number(va);
+        const nb = (vb === null || vb === undefined || vb === "") ? -Infinity : Number(vb);
+        if (na < nb) cmp = -1;
+        else if (na > nb) cmp = 1;
+      } else {
+        const sa = String(va !== null && va !== undefined ? va : "").toLowerCase();
+        const sb = String(vb !== null && vb !== undefined ? vb : "").toLowerCase();
+        cmp = sa.localeCompare(sb, undefined, { numeric: true, sensitivity: "base" });
+      }
+      if (cmp !== 0) return cmp * dir;
+      return a.idx - b.idx;
+    });
+    return indexed.map(function(item) { return item.row; });
+  }
+
+  function cellHtml(col, cell) {
+    const al = col.align === "left" ? "al-left" : "al-right";
+    let plCls = "";
+    if (col.is_pl && cell && typeof cell.v === "number" && Number.isFinite(cell.v)) {
+      if (cell.v > 0) plCls = " v-pos";
+      else if (cell.v < 0) plCls = " v-neg";
+    }
+    const txt = cell && cell.t !== undefined && cell.t !== null ? cell.t : "";
+    return '<td class="' + al + plCls + '">' + escapeHtml(txt) + "</td>";
+  }
+
+  function renderHeader() {
+    const parts = ["<tr>"];
+    for (let i = 0; i < columns.length; i++) {
+      const col = columns[i];
+      const al = col.align === "left" ? "al-left" : "al-right";
+      const isSorted = sortState.colIdx === i && sortState.dir !== 0;
+      const ico = isSorted ? (sortState.dir === -1 ? "↓" : "↑") : "↕";
+      const cls = al + (isSorted ? " sorted" : "");
+      parts.push(
+        '<th class="' + cls + '" data-col="' + i + '" title="Click to sort (GRAND TOTAL stays fixed at bottom)">' +
+        '<span class="th-inner">' + escapeHtml(col.name) + '<span class="sort-ico">' + ico + "</span></span></th>"
+      );
+    }
+    parts.push("</tr>");
+    headEl.innerHTML = parts.join("");
+  }
+
+  function renderBody() {
+    const rowsToShow = getSortedRows();
+    const parts = [];
+    for (let r = 0; r < rowsToShow.length; r++) {
+      const row = rowsToShow[r];
+      parts.push("<tr>");
+      for (let c = 0; c < columns.length; c++) {
+        parts.push(cellHtml(columns[c], row[c]));
+      }
+      parts.push("</tr>");
+    }
+    bodyEl.innerHTML = parts.join("");
+  }
+
+  function renderFooter() {
+    if (!totalRow || !totalRow.length) {
+      footEl.innerHTML = "";
+      return;
+    }
+    const parts = ["<tr>"];
+    for (let c = 0; c < columns.length; c++) {
+      parts.push(cellHtml(columns[c], totalRow[c]));
+    }
+    parts.push("</tr>");
+    footEl.innerHTML = parts.join("");
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderBody();
+    renderFooter();
+    updateHeight();
+  }
+
+  headEl.addEventListener("click", function(e) {
+    const th = e.target && e.target.closest ? e.target.closest("th[data-col]") : null;
+    if (!th) return;
+    const ci = Number(th.getAttribute("data-col"));
+    if (!Number.isInteger(ci) || ci < 0 || ci >= columns.length) return;
+    const isNum = Boolean(columns[ci] && columns[ci].numeric);
+
+    if (sortState.colIdx !== ci) {
+      // Numeric starts Descending (highest first), Text starts Ascending (A->Z)
+      sortState = { colIdx: ci, dir: isNum ? -1 : 1 };
+    } else if (isNum) {
+      // Desc (-1) -> Asc (1) -> Default (0)
+      if (sortState.dir === -1) sortState.dir = 1;
+      else if (sortState.dir === 1) sortState = { colIdx: -1, dir: 0 };
+      else sortState.dir = -1;
+    } else {
+      // Asc (1) -> Desc (-1) -> Default (0)
+      if (sortState.dir === 1) sortState.dir = -1;
+      else if (sortState.dir === -1) sortState = { colIdx: -1, dir: 0 };
+      else sortState.dir = 1;
+    }
+
+    renderHeader();
+    renderBody();
+  });
+
+  function blockIfProtected(e) {
+    if (isProtected) {
+      e.preventDefault();
+      return false;
+    }
+  }
+  document.addEventListener("contextmenu", blockIfProtected, true);
+  document.addEventListener("copy", blockIfProtected, true);
+  document.addEventListener("cut", blockIfProtected, true);
+  document.addEventListener("dragstart", blockIfProtected, true);
+  document.addEventListener("selectstart", blockIfProtected, true);
+
+  window.addEventListener("message", function(event) {
+    const data = event.data;
+    if (!data || data.type !== "streamlit:render") return;
+    if (data.theme) applyTheme(data.theme);
+
+    const args = data.args || {};
+    columns = Array.isArray(args.columns) ? args.columns : [];
+    origRows = Array.isArray(args.rows) ? args.rows : [];
+    totalRow = Array.isArray(args.total_row) ? args.total_row : null;
+    maxHeight = typeof args.max_height === "number" ? args.max_height : 430;
+    isProtected = Boolean(args.protected);
+    document.body.classList.toggle("protected", isProtected);
+
+    const nextTableId = args.table_id || "";
+    if (nextTableId !== prevTableId) {
+      prevTableId = nextTableId;
+      sortState = { colIdx: -1, dir: 0 };
+    }
+
+    renderAll();
+    requestAnimationFrame(updateHeight);
+  });
+
+  window.addEventListener("resize", updateHeight);
+  sendToStreamlit("streamlit:componentReady", { apiVersion: 1 });
+  setTimeout(updateHeight, 120);
+})();
+</script>
+</body>
+</html>
+"""
+
+_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v1")
+
+
+def _ensure_sortable_table_files():
+    os.makedirs(_SORTABLE_TBL_COMP_DIR, exist_ok=True)
+    html_path = os.path.join(_SORTABLE_TBL_COMP_DIR, "index.html")
+    need_write = True
+    if os.path.exists(html_path):
+        try:
+            with open(html_path, "r", encoding="utf-8") as _f:
+                if _f.read() == _SORTABLE_TABLE_COMPONENT_HTML:
+                    need_write = False
+        except Exception:
+            need_write = True
+    if need_write:
+        with open(html_path, "w", encoding="utf-8") as _f:
+            _f.write(_SORTABLE_TABLE_COMPONENT_HTML)
+
+
+@st.cache_resource
+def _get_sortable_table_component():
+    _ensure_sortable_table_files()
+    return components.declare_component("sar_sortable_table_v1", path=_SORTABLE_TBL_COMP_DIR)
+
+
+def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, protected=False, key="tbl", table_id="tbl"):
+    """Render a sortable table whose GRAND TOTAL row is permanently pinned in <tfoot> and never sorted."""
+    _ensure_sortable_table_files()
+    comp = _get_sortable_table_component()
+    pl_set = set(pl_cols or [])
+    cols = list(df.columns)
+
+    col_meta = []
+    for ci, col in enumerate(cols):
+        is_num = bool(pd.api.types.is_numeric_dtype(df[col]))
+        col_meta.append({
+            "name": str(col),
+            "align": "left" if ci == 0 else "right",
+            "numeric": is_num,
+            "is_pl": col in pl_set,
+        })
+
+    def _serialize_row(row):
+        out = []
+        for ci, col in enumerate(cols):
+            val = row[col]
+            is_num_val = isinstance(val, (int, float, np.number)) and not pd.isna(val)
+            fmt = fmt_dict.get(col)
+            if fmt and is_num_val:
+                txt = fmt.format(val)
+            elif pd.isna(val):
+                txt = ""
+            else:
+                txt = str(val)
+            raw_v = float(val) if is_num_val else ("" if pd.isna(val) else str(val))
+            out.append({"t": txt, "v": raw_v})
+        return out
+
+    body_rows = []
+    total_row = None
+    for _, row in df.iterrows():
+        if len(cols) > 0 and str(row.iloc[0]) == "GRAND TOTAL":
+            total_row = _serialize_row(row)
+        else:
+            body_rows.append(_serialize_row(row))
+
+    comp(
+        columns=col_meta,
+        rows=body_rows,
+        total_row=total_row,
+        max_height=int(max_height),
+        protected=bool(protected),
+        table_id=str(table_id),
+        key=key,
+    )
+
+
 def gh_headers(raw=False):
     return {
         "Authorization": f"Bearer {GH_TOKEN}",
@@ -1600,7 +2064,7 @@ def inject_public_security_shield():
                     const active = d.activeElement;
                     if (active && active.tagName === "IFRAME") {
                         const info = ((active.src || "") + " " + (active.title || "")).toLowerCase();
-                        if (info.indexOf("sar_drag_slicer") >= 0) return;
+                        if (info.indexOf("sar_drag_slicer") >= 0 || info.indexOf("sar_sortable_table") >= 0) return;
                     }
                     if (!d.hasFocus || !d.hasFocus()) showCurtain(0);
                 }, 35);
@@ -2715,12 +3179,16 @@ with tab2:
             "Avg $/Ct": "${:,.2f}",
             "P/L %": "{:+.2f}%"
         }
+        render_sortable_summary_table(
+            rep_df,
+            fmt_dict,
+            pl_cols=["PL", "P/L %"],
+            max_height=430,
+            protected=(not is_admin_url),
+            key="tab2_pivot_tbl",
+            table_id=f"pivot_{dim}",
+        )
         if is_admin_url:
-            st.dataframe(
-                style_summary_table(rep_df, fmt_dict),
-                use_container_width=True,
-                hide_index=True
-            )
             c_exp1, c_exp2 = st.columns([1, 3])
             with c_exp1:
                 prep_xlsx = st.button(f"📊 Prepare {dim} Excel", key="btn_prep_xlsx")
@@ -2733,13 +3201,6 @@ with tab2:
                         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         key="btn_dl_xlsx"
                     )
-        else:
-            render_protected_table(
-                rep_df,
-                fmt_dict,
-                pl_cols=["PL", "P/L %"],
-                max_height=420,
-            )
 
         st.markdown("---")
         st.subheader("Inventory Age Bucket Analysis")
@@ -2752,19 +3213,15 @@ with tab2:
         rows_only["Age Bucket"] = rows_only["Age Bucket"].astype(str)
         age_rep = pd.concat([rows_only, total_only], ignore_index=True)
 
-        if is_admin_url:
-            st.dataframe(
-                style_summary_table(age_rep, fmt_dict),
-                use_container_width=True,
-                hide_index=True
-            )
-        else:
-            render_protected_table(
-                age_rep,
-                fmt_dict,
-                pl_cols=["PL", "P/L %"],
-                max_height=340,
-            )
+        render_sortable_summary_table(
+            age_rep,
+            fmt_dict,
+            pl_cols=["PL", "P/L %"],
+            max_height=340,
+            protected=(not is_admin_url),
+            key="tab2_age_tbl",
+            table_id="age_bucket",
+        )
 
 # --- TAB 3: UPLOAD & GITHUB DB (ADMIN URL ?admin=1 ONLY) ---
 if is_admin_url and tab3 is not None:
