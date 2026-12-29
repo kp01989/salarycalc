@@ -312,10 +312,22 @@ st.markdown("""
         display: none !important;
     }
     div.element-container:has(.trend-radio-anchor),
-    div[data-testid="stElementContainer"]:has(.trend-radio-anchor) {
+    div[data-testid="stElementContainer"]:has(.trend-radio-anchor),
+    div.element-container:has(.top-slicer-anchor),
+    div[data-testid="stElementContainer"]:has(.top-slicer-anchor) {
         display: none !important;
         margin: 0 !important;
         padding: 0 !important;
+    }
+    .stApp:has(.stTabs [data-baseweb="tab-list"] button[role="tab"]:nth-of-type(2)[aria-selected="true"]) div[data-testid="stElementContainer"]:has(.top-slicer-anchor) + div[data-testid="stElementContainer"],
+    .stApp:has(.stTabs [data-baseweb="tab-list"] button[role="tab"]:nth-of-type(2)[aria-selected="true"]) div.element-container:has(.top-slicer-anchor) + div.element-container,
+    .stApp:has(.stTabs [data-baseweb="tab-list"] button[role="tab"]:nth-of-type(2)[aria-selected="true"]) div[data-testid="stElementContainer"]:has(iframe[title*="sar_drag_slicer"]),
+    .stApp:has(.stTabs [data-baseweb="tab-list"] button[role="tab"]:nth-of-type(2)[aria-selected="true"]) div[data-testid="stElementContainer"]:has(iframe[src*="sar_drag_slicer"]) {
+        display: none !important;
+        height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
     }
     .st-key-dash_trend_metric,
     .st-key-dash_chart_metric,
@@ -896,13 +908,17 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
   let drag = null;
   let sizeTimer = null;
 
+  let lastGoodHeight = 148;
   function updateHeight() {
     if (!cardEl) return;
     const rectH = Math.ceil(cardEl.getBoundingClientRect().height || 0);
     const scrollH = Math.ceil(cardEl.scrollHeight || 0);
     const offsetH = Math.ceil(cardEl.offsetHeight || 0);
     const h = Math.max(rectH, scrollH, offsetH);
-    sendToStreamlit("streamlit:setFrameHeight", { height: h > 20 ? h + 6 : 148 });
+    if (h > 20) {
+      lastGoodHeight = h + 6;
+    }
+    sendToStreamlit("streamlit:setFrameHeight", { height: lastGoodHeight });
   }
 
   function applyTheme(theme) {
@@ -1195,7 +1211,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v6")
+_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v7")
 
 
 def _ensure_drag_slicer_files():
@@ -1217,7 +1233,7 @@ def _ensure_drag_slicer_files():
 @st.cache_resource
 def _get_drag_slicer_component():
     _ensure_drag_slicer_files()
-    return components.declare_component("sar_drag_slicer_v6", path=_SLICER_COMP_DIR)
+    return components.declare_component("sar_drag_slicer_v7", path=_SLICER_COMP_DIR)
 
 
 def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, min_cts, max_cts):
@@ -3683,6 +3699,7 @@ if has_data:
     color_opts = [v for v in opts["Color"] if v != "Unknown"] or opts["Color"]
     clarity_opts = [v for v in opts["Clarity"] if v != "Unknown"] or opts["Clarity"]
 
+    st.markdown('<span class="top-slicer-anchor"></span>', unsafe_allow_html=True)
     sl_val = render_top_drag_slicers(
         year_opts=year_opts,
         shape_opts=shape_opts,
