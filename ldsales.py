@@ -505,6 +505,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" />
 <style>
   :root {
     --bg: #0e1117;
@@ -515,7 +516,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     --pill-bg: rgba(148, 163, 184, 0.11);
     --pill-brd: rgba(148, 163, 184, 0.34);
     --input-bg: rgba(15, 23, 42, 0.55);
-    --font: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font: "Source Sans 3", "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   * {
     box-sizing: border-box;
@@ -780,7 +781,18 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     if (theme.backgroundColor) root.style.setProperty("--bg", theme.backgroundColor);
     if (theme.secondaryBackgroundColor) root.style.setProperty("--sec-bg", theme.secondaryBackgroundColor);
     if (theme.textColor) root.style.setProperty("--txt", theme.textColor);
-    if (theme.font) root.style.setProperty("--font", theme.font);
+    if (theme.font) {
+      const f = String(theme.font).trim().toLowerCase();
+      if (f === "sans serif" || f === "sans-serif" || f === "") {
+        root.style.setProperty("--font", '"Source Sans 3", "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
+      } else if (f === "serif") {
+        root.style.setProperty("--font", 'Georgia, "Times New Roman", serif');
+      } else if (f === "monospace") {
+        root.style.setProperty("--font", '"Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace');
+      } else {
+        root.style.setProperty("--font", theme.font + ', "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
+      }
+    }
     if (isLight) {
       root.style.setProperty("--muted", "rgba(15, 23, 42, 0.56)");
       root.style.setProperty("--border", "rgba(15, 23, 42, 0.16)");
@@ -1063,7 +1075,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v4")
+_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v5")
 
 
 def _ensure_drag_slicer_files():
@@ -1085,7 +1097,7 @@ def _ensure_drag_slicer_files():
 @st.cache_resource
 def _get_drag_slicer_component():
     _ensure_drag_slicer_files()
-    return components.declare_component("sar_drag_slicer_v4", path=_SLICER_COMP_DIR)
+    return components.declare_component("sar_drag_slicer_v5", path=_SLICER_COMP_DIR)
 
 
 def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, min_cts, max_cts):
@@ -1123,6 +1135,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" />
 <style>
   :root {
     --bg: #0e1117;
@@ -1138,7 +1151,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     --accent: #22c55e;
     --pos: #16a34a;
     --neg: #ef4444;
-    --font: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font: "Source Sans 3", "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   * {
     box-sizing: border-box;
@@ -1170,9 +1183,13 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: 0.855rem;
+    font-family: var(--font);
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.35;
     color: var(--txt);
     font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
   }
   table.stbl thead th {
     position: sticky;
@@ -1304,7 +1321,18 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     if (theme.backgroundColor) root.style.setProperty("--bg", theme.backgroundColor);
     if (theme.secondaryBackgroundColor) root.style.setProperty("--sec-bg", theme.secondaryBackgroundColor);
     if (theme.textColor) root.style.setProperty("--txt", theme.textColor);
-    if (theme.font) root.style.setProperty("--font", theme.font);
+    if (theme.font) {
+      const f = String(theme.font).trim().toLowerCase();
+      if (f === "sans serif" || f === "sans-serif" || f === "") {
+        root.style.setProperty("--font", '"Source Sans 3", "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
+      } else if (f === "serif") {
+        root.style.setProperty("--font", 'Georgia, "Times New Roman", serif');
+      } else if (f === "monospace") {
+        root.style.setProperty("--font", '"Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace');
+      } else {
+        root.style.setProperty("--font", theme.font + ', "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
+      }
+    }
     if (isLight) {
       root.style.setProperty("--sec-bg", "#ffffff");
       root.style.setProperty("--hdr-bg", "#f1f5f9");
@@ -1503,7 +1531,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v1")
+_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v2")
 
 
 def _ensure_sortable_table_files():
@@ -1525,7 +1553,7 @@ def _ensure_sortable_table_files():
 @st.cache_resource
 def _get_sortable_table_component():
     _ensure_sortable_table_files()
-    return components.declare_component("sar_sortable_table_v1", path=_SORTABLE_TBL_COMP_DIR)
+    return components.declare_component("sar_sortable_table_v2", path=_SORTABLE_TBL_COMP_DIR)
 
 
 def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, protected=False, key="tbl", table_id="tbl"):
