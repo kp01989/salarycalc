@@ -324,12 +324,38 @@ st.markdown("""
     .sec-hdr.left {
         justify-content: flex-start;
     }
+    /* Hide sidebar scrollbar & tighten vertical rhythm so all filters fit cleanly */
+    section[data-testid="stSidebar"],
+    section[data-testid="stSidebar"] > div,
+    section[data-testid="stSidebar"] [data-testid="stSidebarContent"],
+    section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+    }
+    section[data-testid="stSidebar"]::-webkit-scrollbar,
+    section[data-testid="stSidebar"] > div::-webkit-scrollbar,
+    section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::-webkit-scrollbar,
+    section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+        padding-top: 0.75rem !important;
+        padding-bottom: 0.75rem !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+        gap: 0.55rem !important;
+    }
+    section[data-testid="stSidebar"] hr {
+        margin: 0.45rem 0 !important;
+    }
     .sb-sec-hdr {
         display: flex;
         align-items: center;
         justify-content: flex-start;
         gap: 8px;
-        margin: 0.1rem 0 0.6rem 0;
+        margin: 0 0 0.25rem 0;
         font-size: 11.5pt !important;
         font-weight: 700 !important;
         color: var(--text-color);
