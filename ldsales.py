@@ -321,6 +321,17 @@ st.markdown("""
         color: var(--text-color);
         line-height: 1.25;
     }
+    .sec-hdr.banner-box {
+        width: 100%;
+        box-sizing: border-box;
+        margin: 0.35rem 0 0.7rem 0;
+        padding: 11px 18px;
+        border-radius: 12px;
+        background: linear-gradient(90deg, rgba(22, 163, 74, 0.18) 0%, rgba(128, 128, 128, 0.14) 50%, rgba(59, 130, 246, 0.18) 100%);
+        border: 1px solid rgba(148, 163, 184, 0.32);
+        border-bottom: 2.5px solid #16a34a;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
     .sec-hdr.left {
         justify-content: flex-start;
     }
@@ -875,7 +886,7 @@ def get_svg_icon(name, size=18, color=None):
     )
 
 
-def render_section_heading(title_text, icon="", align="center", sidebar=False):
+def render_section_heading(title_text, icon="", align="center", sidebar=False, banner=False):
     """Render a clean modern section heading paired with a vector SVG icon badge."""
     ico_svg = get_svg_icon(icon, size=16) if icon else ""
     ico_html = f'<span class="sec-hdr-ico">{ico_svg}</span>' if ico_svg else ""
@@ -886,7 +897,7 @@ def render_section_heading(title_text, icon="", align="center", sidebar=False):
             unsafe_allow_html=True,
         )
     else:
-        cls = "sec-hdr left" if align == "left" else "sec-hdr"
+        cls = "sec-hdr banner-box" if banner else ("sec-hdr left" if align == "left" else "sec-hdr")
         st.markdown(
             f'<div class="{cls}">{ico_html}<span>{safe_title}</span></div>',
             unsafe_allow_html=True,
@@ -3986,7 +3997,7 @@ BREAKDOWN_METRIC_CFG = {
 }
 
 DIM_OPTIONS = [
-    "Year", "Handler", "Month", "Shape", "Shape Type", "Size Group",
+    "Year", "Month", "Handler", "Shape", "Shape Type", "Size Group",
     "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name",
     "Sales Type", "Source",
 ]
@@ -4614,7 +4625,7 @@ with tab2:
         render_pivot_dimension_section(store, idx_f, is_admin_url)
 
         st.markdown("---")
-        render_section_heading("Inventory Age Bucket Analysis", icon="clock")
+        render_section_heading("Inventory Age Bucket Analysis", icon="clock", banner=True)
         age_rep = build_summary_fast(store, idx_f, "Age Bucket")
 
         rows_only = age_rep[age_rep["Age Bucket"] != "GRAND TOTAL"].copy()
