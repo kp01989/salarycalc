@@ -483,21 +483,24 @@ st.markdown("""
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.chart-card-hdr) {
         background-color: var(--secondary-background-color) !important;
         border: 1px solid rgba(128, 128, 128, 0.28) !important;
-        border-radius: 14px !important;
-        padding: 12px 14px 8px 14px !important;
+        border-radius: 12px !important;
+        padding: 0 !important;
         overflow: hidden !important;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10) !important;
         margin-bottom: 10px !important;
     }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.chart-card-hdr) > div,
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.chart-card-hdr) > div > div[data-testid="stVerticalBlock"] {
-        gap: 6px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        gap: 0 !important;
     }
     div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .chart-card-hdr) {
         background-color: var(--secondary-background-color) !important;
         border: 1px solid rgba(128, 128, 128, 0.28) !important;
-        border-radius: 14px !important;
-        padding: 12px 14px 8px 14px !important;
-        gap: 6px !important;
+        border-radius: 12px !important;
+        padding: 0 !important;
+        gap: 0 !important;
         overflow: hidden !important;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10) !important;
         margin-bottom: 10px !important;
@@ -507,16 +510,27 @@ st.markdown("""
         border: none !important;
         border-radius: 0 !important;
         padding: 0 !important;
+        gap: 0 !important;
         box-shadow: none !important;
         margin-bottom: 0 !important;
     }
+    div.element-container:has(.chart-card-hdr),
+    div[data-testid="stElementContainer"]:has(.chart-card-hdr),
+    div[data-testid="stMarkdown"]:has(.chart-card-hdr),
+    div[data-testid="stMarkdownContainer"]:has(.chart-card-hdr) {
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
     .chart-card-hdr {
-        width: 100%;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        margin: 0 !important;
         background: linear-gradient(90deg, rgba(22, 163, 74, 0.16) 0%, rgba(128, 128, 128, 0.14) 50%, rgba(59, 130, 246, 0.16) 100%);
-        border: 1px solid rgba(148, 163, 184, 0.34);
-        border-bottom: 2px solid #16a34a;
-        border-radius: 10px;
-        padding: 8px 14px;
+        border: none !important;
+        border-bottom: 2px solid #16a34a !important;
+        border-radius: 0 !important;
+        padding: 9px 14px !important;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -526,7 +540,6 @@ st.markdown("""
         font-weight: 700 !important;
         color: var(--text-color);
         letter-spacing: 0.015em;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
         line-height: 1.25;
     }
     .chart-card-hdr-txt {
@@ -534,14 +547,11 @@ st.markdown("""
         font-weight: 700 !important;
         color: var(--text-color);
     }
-    div[data-testid="stMarkdownContainer"]:has(.chart-card-hdr) {
-        margin-bottom: 0 !important;
-    }
     div[data-testid="stPlotlyChart"] {
         background: transparent !important;
         border: none !important;
-        border-radius: 10px !important;
-        padding: 0 !important;
+        border-radius: 0 0 12px 12px !important;
+        padding: 8px 12px 6px 12px !important;
         margin-bottom: 0 !important;
     }
     div[data-testid="stPlotlyChart"] .js-plotly-plot,
