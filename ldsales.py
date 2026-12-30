@@ -124,7 +124,7 @@ def _build_page_icon():
         img = Image.alpha_composite(img, line_layer)
         return img.resize((64, 64), Image.Resampling.LANCZOS)
     except Exception:
-        return "📈"
+        return ":material/analytics:"
 
 
 st.set_page_config(page_title="Sales Analytics & Reports", page_icon=_build_page_icon(), layout="wide")
@@ -160,6 +160,17 @@ st.markdown("""
     .material-icons,
     span[translate="no"] {
         font-family: "Material Symbols Rounded", "Material Icons" !important;
+    }
+    .stTabs [data-baseweb="tab"] [data-testid="stIconMaterial"],
+    div[data-testid="stButton"] [data-testid="stIconMaterial"],
+    div[data-testid="stDownloadButton"] [data-testid="stIconMaterial"],
+    div[data-testid="stFormSubmitButton"] [data-testid="stIconMaterial"],
+    div[data-testid="stCheckbox"] [data-testid="stIconMaterial"] {
+        font-size: 1.2em !important;
+        line-height: 1 !important;
+    }
+    .stTabs [data-baseweb="tab"] [data-testid="stIconMaterial"] {
+        font-size: 1.26em !important;
     }
     html, body, .stApp,
     section[data-testid="stSidebar"],
@@ -271,16 +282,93 @@ st.markdown("""
     .kpi-header {
         background-color: rgba(128, 128, 128, 0.12);
         border-bottom: 1px solid rgba(128, 128, 128, 0.22);
-        padding: 8px 6px;
+        padding: 8px 8px;
         font-size: 10pt;
         font-weight: 600;
         color: var(--text-color);
-        opacity: 0.88;
+        opacity: 0.92;
         white-space: nowrap;
         display: flex;
         align-items: center;
         justify-content: center;
+        gap: 7px;
         text-align: center;
+    }
+    .kpi-hdr-ico {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: rgba(148, 163, 184, 0.12);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        flex-shrink: 0;
+    }
+    .kpi-hdr-ico svg {
+        width: 14px;
+        height: 14px;
+        display: block;
+    }
+    .sec-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        margin: 0.25rem 0 0.75rem 0;
+        font-size: 13pt !important;
+        font-weight: 700 !important;
+        color: var(--text-color);
+        line-height: 1.25;
+    }
+    .sec-hdr.left {
+        justify-content: flex-start;
+    }
+    .sb-sec-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 8px;
+        margin: 0.1rem 0 0.6rem 0;
+        font-size: 11.5pt !important;
+        font-weight: 700 !important;
+        color: var(--text-color);
+        line-height: 1.25;
+    }
+    .sec-hdr-ico {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: rgba(148, 163, 184, 0.12);
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        flex-shrink: 0;
+    }
+    .sec-hdr-ico svg {
+        width: 16px;
+        height: 16px;
+        display: block;
+    }
+    .slicer-banner {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+        padding: 5px 12px;
+        margin: 0 0 8px 0;
+        border-radius: 8px;
+        background: rgba(22, 163, 74, 0.10);
+        border: 1px solid rgba(34, 197, 94, 0.28);
+        font-size: 9.5pt !important;
+        font-weight: 600;
+        color: var(--text-color);
+    }
+    .slicer-banner svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
     }
     .kpi-body {
         flex: 1;
@@ -561,11 +649,21 @@ st.markdown("""
         line-height: 1.25;
     }
     .chart-card-hdr-ico {
-        font-size: 15.5pt !important;
-        line-height: 1 !important;
         display: inline-flex;
         align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        background: rgba(148, 163, 184, 0.12);
+        border: 1px solid rgba(148, 163, 184, 0.26);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
         flex-shrink: 0;
+    }
+    .chart-card-hdr-ico svg {
+        width: 19px;
+        height: 19px;
+        display: block;
     }
     .chart-card-hdr-txt {
         font-size: 13pt !important;
@@ -665,21 +763,128 @@ COLOR_RANK = {c: i for i, c in enumerate(["D", "E", "F", "G", "H", "I", "J", "K"
 CLARITY_RANK = {c: i for i, c in enumerate(["FL", "IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2", "I1", "I2", "I3"])}
 
 
+UI_ICON_SPECS = {
+    "gem": (
+        "#38bdf8",
+        '<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>',
+    ),
+    "scale": (
+        "#a78bfa",
+        '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+    ),
+    "tag": (
+        "#f59e0b",
+        '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r="1.25" fill="currentColor" stroke="none"/>',
+    ),
+    "dollar": (
+        "#22c55e",
+        '<circle cx="12" cy="12" r="9.5"/><path d="M15.25 9.25c-.38-1.1-1.5-1.85-3.25-1.85-1.9 0-3.1.9-3.1 2.15 0 1.4 1.3 1.9 3.2 2.3 2 .4 3.25.95 3.25 2.4 0 1.4-1.3 2.25-3.35 2.25-1.85 0-3.1-.75-3.5-1.9"/><path d="M12 5.75v12.5"/>',
+    ),
+    "trend_up": (
+        "#22c55e",
+        '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+    ),
+    "trend_down": (
+        "#ef4444",
+        '<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>',
+    ),
+    "clock": (
+        "#60a5fa",
+        '<circle cx="12" cy="12" r="9.5"/><polyline points="12 6.8 12 12 15.6 13.8"/>',
+    ),
+    "bars": (
+        "#38bdf8",
+        '<rect x="3" y="12" width="4.5" height="9" rx="1.2"/><rect x="9.75" y="7" width="4.5" height="14" rx="1.2"/><rect x="16.5" y="3" width="4.5" height="18" rx="1.2"/>',
+    ),
+    "globe": (
+        "#22c55e",
+        '<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19"/>',
+    ),
+    "trophy": (
+        "#f59e0b",
+        '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    ),
+    "donut": (
+        "#a78bfa",
+        '<path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
+    ),
+    "calendar": (
+        "#38bdf8",
+        '<rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+    ),
+    "sliders": (
+        "#22c55e",
+        '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/>',
+    ),
+    "filter": (
+        "#22c55e",
+        '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
+    ),
+    "shield_lock": (
+        "#22c55e",
+        '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9a2 2 0 1 1 4 0v2"/>',
+    ),
+    "cloud_db": (
+        "#38bdf8",
+        '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/>',
+    ),
+    "history": (
+        "#a78bfa",
+        '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+    ),
+}
+
+
+def get_svg_icon(name, size=18, color=None):
+    """Return a crisp, modern Lucide-style inline SVG icon."""
+    spec = UI_ICON_SPECS.get(name)
+    if not spec:
+        return ""
+    default_color, inner = spec
+    stroke_c = color or default_color
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
+        f'stroke="{stroke_c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
+        f'aria-hidden="true">{inner}</svg>'
+    )
+
+
+def render_section_heading(title_text, icon="", align="center", sidebar=False):
+    """Render a clean modern section heading paired with a vector SVG icon badge."""
+    ico_svg = get_svg_icon(icon, size=16) if icon else ""
+    ico_html = f'<span class="sec-hdr-ico">{ico_svg}</span>' if ico_svg else ""
+    safe_title = html.escape(str(title_text))
+    if sidebar:
+        st.sidebar.markdown(
+            f'<div class="sb-sec-hdr">{ico_html}<span>{safe_title}</span></div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        cls = "sec-hdr left" if align == "left" else "sec-hdr"
+        st.markdown(
+            f'<div class="{cls}">{ico_html}<span>{safe_title}</span></div>',
+            unsafe_allow_html=True,
+        )
+
+
 def render_kpi_row(cards):
-    """Render all KPI cards in one aligned CSS Grid with bracketed delta on the right."""
+    """Render all KPI cards in one aligned CSS Grid with crisp SVG icons and bracketed delta."""
     parts = ['<div class="kpi-grid">']
     for card in cards:
-        title = card["title"]
-        value = card["value"]
+        title = html.escape(str(card["title"]))
+        icon_key = card.get("icon", "")
+        ico_svg = get_svg_icon(icon_key, size=14) if icon_key else ""
+        ico_html = f'<span class="kpi-hdr-ico">{ico_svg}</span>' if ico_svg else ""
+        value = html.escape(str(card["value"]))
         delta = card.get("delta")
         is_pos = card.get("is_positive", True)
         delta_html = ""
         if delta is not None:
             cls = "kpi-delta-pos" if is_pos else "kpi-delta-neg"
-            delta_html = f'<span class="{cls}">({delta})</span>'
+            delta_html = f'<span class="{cls}">({html.escape(str(delta))})</span>'
         parts.append(
             f'<div class="kpi-card">'
-            f'<div class="kpi-header">{title}</div>'
+            f'<div class="kpi-header">{ico_html}<span>{title}</span></div>'
             f'<div class="kpi-body">'
             f'<div class="kpi-value-wrap">'
             f'<span class="kpi-value">{value}</span>'
@@ -692,7 +897,8 @@ def render_kpi_row(cards):
 
 def render_chart_card(fig, title_text, icon="", top_controls_fn=None):
     """Render a Plotly chart inside a rounded card with a styled bordered & tinted header bar."""
-    ico_html = f'<span class="chart-card-hdr-ico">{icon}</span>' if icon else ""
+    ico_svg = get_svg_icon(icon, size=19) if icon in UI_ICON_SPECS else ""
+    ico_html = f'<span class="chart-card-hdr-ico">{ico_svg}</span>' if ico_svg else ""
     safe_title = html.escape(str(title_text))
     with st.container(border=True):
         st.markdown(
@@ -787,8 +993,19 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 5px;
     letter-spacing: 0.01em;
+  }
+  .sl-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .sl-ico svg {
+    width: 15px;
+    height: 15px;
+    display: block;
   }
   .ds-hint {
     font-size: 8.5pt;
@@ -809,6 +1026,9 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
   .ds-clear-chip {
     appearance: none;
     -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
     background: rgba(220, 38, 38, 0.14);
     color: #ef4444;
     border: 1px solid rgba(239, 68, 68, 0.36);
@@ -923,7 +1143,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     <div class="slicer-box" id="box-shape"></div>
     <div class="slicer-box">
       <div class="slicer-hdr">
-        <div class="slicer-lbl">⚖️ Size (Cts) <span class="ds-hint" id="sizeHint"></span></div>
+        <div class="slicer-lbl"><span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg></span>Size (Cts) <span class="ds-hint" id="sizeHint"></span></div>
       </div>
       <div class="size-inputs">
         <input type="number" step="0.01" min="0" class="size-input" id="minSize" placeholder="Min" />
@@ -932,7 +1152,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     </div>
     <div class="reset-wrap">
       <div class="slicer-hdr"><div class="slicer-lbl">&nbsp;</div></div>
-      <button type="button" class="reset-btn" id="resetBtn" title="Reset Year, Shape, Size, Color & Clarity slicers">↺</button>
+      <button type="button" class="reset-btn" id="resetBtn" title="Reset Year, Shape, Size, Color & Clarity slicers"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
     </div>
   </div>
   <div class="row-2">
@@ -956,11 +1176,17 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
   const sizeHint = document.getElementById("sizeHint");
   const resetBtn = document.getElementById("resetBtn");
 
+  const SL_SVGS = {
+    year: '<span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span>',
+    shape: '<span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg></span>',
+    color: '<span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="0.9" fill="#f472b6"/><circle cx="17.5" cy="10.5" r="0.9" fill="#f472b6"/><circle cx="8.5" cy="7.5" r="0.9" fill="#f472b6"/><circle cx="6.5" cy="12.5" r="0.9" fill="#f472b6"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span>',
+    clarity: '<span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></svg></span>'
+  };
   const SLICER_META = [
-    { key: "year", boxId: "box-year", label: "📅 Year", optKey: "year_opts" },
-    { key: "shape", boxId: "box-shape", label: "💎 Shape", optKey: "shape_opts" },
-    { key: "color", boxId: "box-color", label: "🎨 Color", optKey: "color_opts" },
-    { key: "clarity", boxId: "box-clarity", label: "✨ Clarity", optKey: "clarity_opts" }
+    { key: "year", boxId: "box-year", label: "Year", optKey: "year_opts" },
+    { key: "shape", boxId: "box-shape", label: "Shape", optKey: "shape_opts" },
+    { key: "color", boxId: "box-color", label: "Color", optKey: "color_opts" },
+    { key: "clarity", boxId: "box-clarity", label: "Clarity", optKey: "clarity_opts" }
   ];
 
   let optionsMap = { year: [], shape: [], color: [], clarity: [] };
@@ -1027,13 +1253,14 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     const opts = optionsMap[meta.key] || [];
     const selSet = new Set(state[meta.key] || []);
     const cntHtml = selSet.size > 0 ? '<span class="ds-count">' + selSet.size + "</span>" : "";
+    const xSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
     const clrHtml = selSet.size > 0
-      ? '<button type="button" class="ds-clear-chip" data-clear="' + meta.key + '">Clear ×</button>'
+      ? '<button type="button" class="ds-clear-chip" data-clear="' + meta.key + '">Clear ' + xSvg + '</button>'
       : "";
 
     let html =
       '<div class="slicer-hdr">' +
-      '<div class="slicer-lbl">' + meta.label + cntHtml + '<span class="ds-hint">(Click / Drag)</span></div>' +
+      '<div class="slicer-lbl">' + (SL_SVGS[meta.key] || "") + meta.label + cntHtml + '<span class="ds-hint">(Click / Drag)</span></div>' +
       clrHtml +
       "</div>" +
       '<div class="ds-pill-grid" data-slicer="' + meta.key + '">';
@@ -1272,7 +1499,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v7")
+_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v8")
 
 
 def _ensure_drag_slicer_files():
@@ -1294,7 +1521,7 @@ def _ensure_drag_slicer_files():
 @st.cache_resource
 def _get_drag_slicer_component():
     _ensure_drag_slicer_files()
-    return components.declare_component("sar_drag_slicer_v7", path=_SLICER_COMP_DIR)
+    return components.declare_component("sar_drag_slicer_v8", path=_SLICER_COMP_DIR)
 
 
 def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, min_cts, max_cts):
@@ -1437,9 +1664,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     width: 100%;
   }
   .sort-ico {
-    font-size: 0.72rem;
-    opacity: 0.35;
+    display: inline-flex;
+    align-items: center;
+    opacity: 0.42;
     line-height: 1;
+  }
+  .sort-ico svg {
+    width: 13px;
+    height: 13px;
+    display: block;
   }
   table.stbl thead th:hover .sort-ico {
     opacity: 0.75;
@@ -1451,8 +1684,11 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   .reset-ord-btn {
     appearance: none;
     -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     margin-left: 6px;
-    padding: 1px 7px;
+    padding: 2px 8px;
     border-radius: 999px;
     border: 1px solid rgba(34, 197, 94, 0.55);
     background: rgba(22, 163, 74, 0.18);
@@ -1495,13 +1731,18 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     width: 100%;
   }
   .drag-grip {
-    font-size: 9pt;
-    letter-spacing: -1.5px;
+    display: inline-flex;
+    align-items: center;
     color: var(--muted);
-    opacity: 0.55;
+    opacity: 0.58;
     line-height: 1;
     flex-shrink: 0;
     transition: opacity 0.1s ease, color 0.1s ease;
+  }
+  .drag-grip svg {
+    width: 12px;
+    height: 12px;
+    display: block;
   }
   table.stbl tbody tr:hover .drag-grip {
     opacity: 1;
@@ -1773,7 +2014,11 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     if (isBodyRow && colIdx === 0) {
       return (
         '<td class="' + al + plCls + '" data-drag-cell="1" title="Drag up or down to adjust row position">' +
-        '<span class="dim-wrap"><span class="drag-grip" aria-hidden="true">⋮⋮</span>' +
+        '<span class="dim-wrap"><span class="drag-grip" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/>' +
+        '<circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/>' +
+        '<circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg></span>' +
         '<span class="dim-txt">' + escapeHtml(txt) + "</span></span></td>"
       );
     }
@@ -1786,10 +2031,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     for (let i = 0; i < columns.length; i++) {
       const col = columns[i];
       const isSorted = sortState.colIdx === i && sortState.dir !== 0;
-      const ico = isSorted ? (sortState.dir === -1 ? "↓" : "↑") : "↕";
+      const ico = isSorted
+        ? (sortState.dir === -1
+          ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>'
+          : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>')
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>';
       const cls = "al-center" + (isSorted ? " sorted" : "");
+      const resetSvg = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
       const resetHtml = (i === 0 && hasManual)
-        ? '<button type="button" class="reset-ord-btn" id="btnResetOrder" title="Reset manual row order to default">↺ Reset</button>'
+        ? '<button type="button" class="reset-ord-btn" id="btnResetOrder" title="Reset manual row order to default">' + resetSvg + ' Reset</button>'
         : "";
       parts.push(
         '<th class="' + cls + '" data-col="' + i + '" title="Click to sort (Drag first column rows to reorder manually)">' +
@@ -1914,7 +2164,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       dragCtx.active = true;
       document.body.classList.add("is-dragging");
       dragCtx.fromTr.classList.add("row-dragging");
-      ghostEl.textContent = "⋮⋮  " + dragCtx.label;
+      ghostEl.innerHTML = '<svg style="vertical-align:-2px;margin-right:6px" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>' + escapeHtml(dragCtx.label);
       ghostEl.style.display = "block";
     }
 
@@ -2054,7 +2304,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v5")
+_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v6")
 
 
 def _ensure_sortable_table_files():
@@ -2076,7 +2326,7 @@ def _ensure_sortable_table_files():
 @st.cache_resource
 def _get_sortable_table_component():
     _ensure_sortable_table_files()
-    return components.declare_component("sar_sortable_table_v5", path=_SORTABLE_TBL_COMP_DIR)
+    return components.declare_component("sar_sortable_table_v6", path=_SORTABLE_TBL_COMP_DIR)
 
 
 def apply_custom_row_order(df, order_list):
@@ -2597,7 +2847,9 @@ def inject_public_security_shield():
                     "color:#f8fafc", "font-family:Century Gothic,CenturyGothic,sans-serif", "text-align:center", "padding:24px", "cursor:pointer"
                 ].join(";");
                 curtain.innerHTML = (
-                    '<div style="font-size:2.2rem;margin-bottom:10px;">🔒</div>' +
+                    '<div style="display:inline-flex;align-items:center;justify-content:center;width:62px;height:62px;border-radius:16px;background:rgba(22,163,74,0.16);border:1px solid rgba(34,197,94,0.42);margin-bottom:14px;">' +
+                    '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                    '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9a2 2 0 1 1 4 0v2"/></svg></div>' +
                     '<div style="font-size:1.25rem;font-weight:700;margin-bottom:6px;">Protected View</div>' +
                     '<div style="font-size:0.9rem;opacity:0.8;">Data copy, print, and screen capture are restricted. Click here to resume.</div>'
                 );
@@ -3631,14 +3883,14 @@ if wants_admin:
         _, mid_col, _ = st.columns([1.25, 1.5, 1.25])
         with mid_col:
             with st.container(border=True):
-                st.subheader("🔒 Admin Login")
+                render_section_heading("Admin Login", icon="shield_lock")
                 if not ADMIN_PASSWORD:
                     st.warning("Admin access enable karva mate Streamlit Secrets ma `ADMIN_PASSWORD` set karo.")
                 else:
                     st.caption("Full Admin Dashboard, Excel Export ane Data Upload access karva password nakho.")
                     with st.form("admin_login_form", clear_on_submit=True):
                         pwd_input = st.text_input("Admin Password", type="password", placeholder="Enter admin password...")
-                        submitted = st.form_submit_button("🔓 Unlock Admin Version", type="primary", use_container_width=True)
+                        submitted = st.form_submit_button("Unlock Admin Version", icon=":material/lock_open:", type="primary", use_container_width=True)
                         if submitted:
                             if hmac.compare_digest(pwd_input.strip(), ADMIN_PASSWORD):
                                 st.session_state["admin_authenticated"] = True
@@ -3934,16 +4186,16 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
         render_chart_card(
             make_excel_style_line_chart(y1_df, trend_metric, t1, line_color="#3b82f6", height=305, y_range=y_sync_range),
             t1,
-            icon="📈",
+            icon="trend_up",
             top_controls_fn=_render_drill_pills,
         )
         render_chart_card(
             make_excel_style_line_chart(y2_df, trend_metric, t2, line_color="#0ea5e9", height=305, y_range=y_sync_range),
             t2,
-            icon="📈",
+            icon="trend_up",
         )
 
-        with st.expander(f"📋 Month-wise Variance Table ({year_1} vs {year_2})", expanded=False):
+        with st.expander(f"Month-wise Variance Table ({year_1} vs {year_2})", expanded=False, icon=":material/table_view:"):
             y1_m = y1_df if drill_level == "Month" else get_year_monthly_fast(store, idx_attr, year_1, month_order_key, "Month")
             y2_m = y2_df if drill_level == "Month" else get_year_monthly_fast(store, idx_attr, year_2, month_order_key, "Month")
             m_cmp = pd.merge(
@@ -4002,7 +4254,7 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
                     height=375,
                 ),
                 main_t_title,
-                icon="📈",
+                icon="trend_up",
                 top_controls_fn=_render_drill_pills,
             )
 
@@ -4055,12 +4307,12 @@ def render_breakdown_section(store, idx_f):
         render_chart_card(
             _make_hbar_chart(h_grp, m_col, "Handler", m_cfg["bar_hover"], is_pct=is_pct),
             f"{m_short} by Handler",
-            icon="📊",
+            icon="bars",
         )
 
     with col_r:
         c_grp_all = _dim_chart_df("Customer Country")
-        render_chart_card(make_country_world_map(c_grp_all, m_col, m_short, chart_metric), f"{m_short} by Country (World Map)", icon="🌍")
+        render_chart_card(make_country_world_map(c_grp_all, m_col, m_short, chart_metric), f"{m_short} by Country (World Map)", icon="globe")
 
     col_l2, col_r2 = st.columns(2)
     with col_l2:
@@ -4068,7 +4320,7 @@ def render_breakdown_section(store, idx_f):
         render_chart_card(
             _make_hbar_chart(sp_grp, m_col, "Sales Person", m_cfg["bar_hover"], color_seq=["#f59e0b"], is_pct=is_pct),
             f"Top 10 Sales Persons by {m_short}",
-            icon="🏆",
+            icon="trophy",
         )
 
     with col_r2:
@@ -4077,7 +4329,7 @@ def render_breakdown_section(store, idx_f):
             render_chart_card(
                 _make_hbar_chart(src_grp, m_col, "Source", m_cfg["bar_hover"], is_pct=True),
                 f"{m_short} by Source",
-                icon="📊",
+                icon="bars",
             )
         else:
             src_grp = _dim_chart_df("Source").sort_values(m_col, ascending=False).reset_index(drop=True)
@@ -4115,7 +4367,7 @@ def render_breakdown_section(store, idx_f):
                 height=395,
                 margin=dict(t=24, b=28, l=16, r=16),
             )
-            render_chart_card(fig_src, f"Sales Mix by Source ({m_short})", icon="🍩")
+            render_chart_card(fig_src, f"Sales Mix by Source ({m_short})", icon="donut")
 
 
 @_fragment
@@ -4164,11 +4416,12 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
     if is_admin_url:
         c_exp1, c_exp2 = st.columns([1, 3])
         with c_exp1:
-            prep_xlsx = st.button(f"📊 Prepare {dim} Excel", key="btn_prep_xlsx")
+            prep_xlsx = st.button(f"Prepare {dim} Excel", icon=":material/table_view:", key="btn_prep_xlsx")
         if prep_xlsx:
             with c_exp2:
                 st.download_button(
-                    f"⬇️ Download {dim} Report (.xlsx)",
+                    f"Download {dim} Report (.xlsx)",
+                    icon=":material/download:",
                     data=export_excel(rep_export_df, sheet_name=dim[:31]),
                     file_name=f"Sales_Report_{dim.replace(' ', '_')}.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -4192,7 +4445,7 @@ if has_data:
     opts = store["opts"]
 
     # 1. Year Comparison (Top of Sidebar)
-    st.sidebar.subheader("📅 Year Comparison")
+    render_section_heading("Year Comparison", icon="calendar", sidebar=True)
     enable_yoy = st.sidebar.toggle("Month-wise Year Comparison", value=False, key="sb_enable_yoy")
     if enable_yoy:
         avail_years = [y for y in opts["Year"] if y != "Unknown"]
@@ -4208,7 +4461,7 @@ if has_data:
     st.sidebar.markdown("---")
 
     # 2. Sidebar Filters
-    st.sidebar.header("Filters")
+    render_section_heading("Filters", icon="sliders", sidebar=True)
     if opts["min_d"] is not None and opts["max_d"] is not None:
         date_range = st.sidebar.date_input("Invoice Date Range", [opts["min_d"], opts["max_d"]], key="sb_date_range")
 
@@ -4219,14 +4472,14 @@ if has_data:
 
     if is_admin_url:
         st.sidebar.markdown("---")
-        if st.sidebar.button("🔒 Lock Admin Session", use_container_width=True, key="sb_lock_admin"):
+        if st.sidebar.button("Lock Admin Session", icon=":material/lock:", use_container_width=True, key="sb_lock_admin"):
             st.session_state["admin_authenticated"] = False
             st.rerun()
 
 if is_admin_url:
-    tab1, tab2, tab3 = st.tabs(["📊 Executive Dashboard", "📑 Pivot Reports & Age Analysis", "☁️ Upload & GitHub DB"])
+    tab1, tab2, tab3 = st.tabs([":material/monitoring: Executive Dashboard", ":material/table_chart: Pivot Reports & Age Analysis", ":material/cloud_upload: Upload & GitHub DB"])
 else:
-    tab1, tab2 = st.tabs(["📊 Executive Dashboard", "📑 Pivot Reports & Age Analysis"])
+    tab1, tab2 = st.tabs([":material/monitoring: Executive Dashboard", ":material/table_chart: Pivot Reports & Age Analysis"])
     tab3 = None
 
 # --- TAB 1: DASHBOARD (Top Slicers live ONLY inside this tab!) ---
@@ -4304,14 +4557,14 @@ with tab1:
             age_c = float(_sl(store["age_cnt"], idx_f).sum())
             avg_age = abs(round(float(_sl(store["age_sum"], idx_f).sum()) / age_c)) if age_c > 0 else 0
 
-            pl_icon = "📈" if tot_pl >= 0 else "📉"
+            pl_icon = "trend_up" if tot_pl >= 0 else "trend_down"
             render_kpi_row([
-                {"title": "💠 Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
-                {"title": "⚖️ Total Cts", "value": f"{tot_cts:,.2f}"},
-                {"title": "🏷️ Cost Amount", "value": f"${tot_cost:,.2f}"},
-                {"title": "💰 Sold Amount", "value": f"${tot_net:,.2f}"},
-                {"title": f"{pl_icon} P/L Amount", "value": f"${tot_pl:,.2f}", "delta": f"{pl_pct:+.2f}%", "is_positive": pl_pct >= 0},
-                {"title": "⏳ Avg Age", "value": f"≈ {avg_age:,} Days"},
+                {"icon": "gem", "title": "Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
+                {"icon": "scale", "title": "Total Cts", "value": f"{tot_cts:,.2f}"},
+                {"icon": "tag", "title": "Cost Amount", "value": f"${tot_cost:,.2f}"},
+                {"icon": "dollar", "title": "Sold Amount", "value": f"${tot_net:,.2f}"},
+                {"icon": pl_icon, "title": "P/L Amount", "value": f"${tot_pl:,.2f}", "delta": f"{pl_pct:+.2f}%", "is_positive": pl_pct >= 0},
+                {"icon": "clock", "title": "Avg Age", "value": f"≈ {avg_age:,} Days"},
             ])
 
             st.markdown("---")
@@ -4326,11 +4579,16 @@ with tab2:
         st.info("No data available.")
     else:
         if active_top_slicers:
-            st.caption(f"🎯 Active Dashboard Slicers: {'  |  '.join(active_top_slicers)}")
+            _sl_txt = html.escape("  |  ".join(active_top_slicers))
+            st.markdown(
+                f'<div class="slicer-banner">{get_svg_icon("filter", size=14)}'
+                f'<span>Active Dashboard Slicers: {_sl_txt}</span></div>',
+                unsafe_allow_html=True,
+            )
         render_pivot_dimension_section(store, idx_f, is_admin_url)
 
         st.markdown("---")
-        st.subheader("Inventory Age Bucket Analysis")
+        render_section_heading("Inventory Age Bucket Analysis", icon="clock")
         age_rep = build_summary_fast(store, idx_f, "Age Bucket")
 
         rows_only = age_rep[age_rep["Age Bucket"] != "GRAND TOTAL"].copy()
@@ -4355,9 +4613,9 @@ if is_admin_url and tab3 is not None:
     with tab3:
         hdr_l, hdr_r = st.columns([4.2, 1])
         with hdr_l:
-            st.subheader("Append / Replace Sales Data in GitHub DB")
+            render_section_heading("Append / Replace Sales Data in GitHub DB", icon="cloud_db", align="left")
         with hdr_r:
-            if st.button("🔒 Lock Admin", use_container_width=True, key="btn_lock_admin_tab3"):
+            if st.button("Lock Admin", icon=":material/lock:", use_container_width=True, key="btn_lock_admin_tab3"):
                 st.session_state["admin_authenticated"] = False
                 st.rerun()
 
@@ -4373,7 +4631,7 @@ if is_admin_url and tab3 is not None:
         with c_top1:
             if not (GH_TOKEN and GH_REPO):
                 st.warning("Set `GITHUB_TOKEN` and `GITHUB_REPO` in Streamlit Secrets to enable GitHub persistence.")
-            elif st.button("🔌 Test GitHub Connection", use_container_width=True, key="btn_test_gh"):
+            elif st.button("Test GitHub Connection", icon=":material/cable:", use_container_width=True, key="btn_test_gh"):
                 r = _gh_session().get(f"https://api.github.com/repos/{GH_REPO}", headers=gh_headers(), timeout=15)
                 if r.status_code == 200:
                     info = r.json()
@@ -4382,7 +4640,7 @@ if is_admin_url and tab3 is not None:
                 else:
                     st.error(f"Connection failed ({r.status_code}): {r.text}")
         with c_top2:
-            if st.button("🔄 Refresh Live Cache", use_container_width=True, key="btn_refresh_cache"):
+            if st.button("Refresh Live Cache", icon=":material/refresh:", use_container_width=True, key="btn_refresh_cache"):
                 st.cache_resource.clear()
                 st.cache_data.clear()
                 st.rerun()
@@ -4403,11 +4661,12 @@ if is_admin_url and tab3 is not None:
 
             if n_matched < 3:
                 st.error(
-                    f"⚠️ Column headers match nathi thata! `{uploaded.name}` mathi fakt **{n_matched} / {len(KEEP_COLS)}** expected columns malya che. "
+                    f"Column headers match nathi thata! `{uploaded.name}` mathi fakt **{n_matched} / {len(KEEP_COLS)}** expected columns malya che. "
                     "Possible reasons: (1) Excel mathi wrong sheet CSV ma save thayi hoy, (2) file ma column names alag hoy, athva (3) CSV format shifted hoy. "
-                    "Live DB safe rakhva mate Save button disable rakhyu che."
+                    "Live DB safe rakhva mate Save button disable rakhyu che.",
+                    icon=":material/warning:",
                 )
-                with st.expander("🔍 Uploaded File ma Je Raw Columns Malya (Click to inspect)", expanded=True):
+                with st.expander("Uploaded File ma Je Raw Columns Malya (Click to inspect)", expanded=True, icon=":material/search:"):
                     st.write(f"**Detected Settings:** `{read_meta}`")
                     st.write("**Raw Columns Found:**", raw_cols[:40])
                     st.dataframe(new_raw.head(5), use_container_width=True)
@@ -4426,9 +4685,10 @@ if is_admin_url and tab3 is not None:
                 st.dataframe(new_df.head(5), use_container_width=True)
 
             replace_db = st.checkbox("Replace entire DB (fresh overwrite instead of append)", value=False, key="chk_replace_db")
-            btn_lbl = "🔄 Replace & Save to GitHub DB" if replace_db else "🚀 Append & Save to GitHub DB"
+            btn_lbl = "Replace & Save to GitHub DB" if replace_db else "Append & Save to GitHub DB"
+            btn_ico = ":material/sync:" if replace_db else ":material/cloud_upload:"
 
-            if st.button(btn_lbl, type="primary", key="btn_save_db", disabled=(n_matched < 3)):
+            if st.button(btn_lbl, icon=btn_ico, type="primary", key="btn_save_db", disabled=(n_matched < 3)):
                 with st.spinner("Processing & pushing Parquet to GitHub..."):
                     if replace_db or not has_data:
                         combined = new_df.copy()
@@ -4475,8 +4735,8 @@ if is_admin_url and tab3 is not None:
                     st.rerun()
 
         st.markdown("---")
-        st.subheader("Upload History Log")
-        if st.toggle("📜 Show Upload History Log", value=False, key="tgl_show_log"):
+        render_section_heading("Upload History Log", icon="history")
+        if st.toggle(":material/history: Show Upload History Log", value=False, key="tgl_show_log"):
             log_df = load_upload_log_cached()
             if not log_df.empty:
                 st.dataframe(log_df, use_container_width=True, hide_index=True)
