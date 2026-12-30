@@ -440,17 +440,24 @@ st.markdown("""
     }
     .st-key-dash_trend_drill_pills,
     .st-key-dash_trend_drill_radio {
+        width: 100% !important;
+        box-sizing: border-box !important;
         display: flex !important;
         justify-content: flex-start !important;
         align-items: center !important;
-        margin-bottom: 0 !important;
+        padding: 10px 14px 2px 14px !important;
+        margin: 0 !important;
     }
     .st-key-dash_trend_drill_pills div[data-testid="stButtonGroup"] {
         gap: 6px !important;
     }
     .st-key-dash_trend_drill_pills button {
-        padding: 4px 14px !important;
-        min-height: 30px !important;
+        padding: 3px 13px !important;
+        min-height: 28px !important;
+    }
+    .st-key-dash_trend_drill_pills + div[data-testid="stElementContainer"] div[data-testid="stPlotlyChart"],
+    .st-key-dash_trend_drill_radio + div[data-testid="stElementContainer"] div[data-testid="stPlotlyChart"] {
+        padding-top: 2px !important;
     }
     .st-key-tab2_dim_pills label[data-testid="stWidgetLabel"] p,
     .st-key-tab2_dim_radio label[data-testid="stWidgetLabel"] p {
@@ -676,7 +683,7 @@ def render_kpi_row(cards):
     st.markdown("".join(parts), unsafe_allow_html=True)
 
 
-def render_chart_card(fig, title_text, icon=""):
+def render_chart_card(fig, title_text, icon="", top_controls_fn=None):
     """Render a Plotly chart inside a rounded card with a styled bordered & tinted header bar."""
     ico_html = f'<span>{icon}</span>' if icon else ""
     safe_title = html.escape(str(title_text))
@@ -685,6 +692,8 @@ def render_chart_card(fig, title_text, icon=""):
             f'<div class="chart-card-hdr">{ico_html}<span class="chart-card-hdr-txt">{safe_title}</span></div>',
             unsafe_allow_html=True,
         )
+        if top_controls_fn is not None:
+            top_controls_fn()
         st.plotly_chart(fig, use_container_width=True, theme="streamlit")
 
 
@@ -3841,27 +3850,24 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
     if st.session_state.get("trend_drill_active") not in DRILL_LEVELS:
         prev_idx = st.session_state.get("trend_drill_idx", 1)
         st.session_state["trend_drill_active"] = DRILL_LEVELS[prev_idx] if prev_idx in (0, 1, 2) else "Month"
+    drill_level = st.session_state["trend_drill_active"]
 
-    if st.session_state.get("dash_trend_metric") not in TREND_METRICS:
-        st.session_state["dash_trend_metric"] = "Sold Amount ($)"
+    def _sync_trend_drill_pill():
+        picked = st.session_state.get("dash_trend_drill_pills")
+        if picked in DRILL_LEVELS:
+            st.session_state["trend_drill_active"] = picked
+        else:
+            st.session_state["dash_trend_drill_pills"] = st.session_state["trend_drill_active"]
 
-    try:
-        c_drill, c_metric = st.columns([1.2, 2.8], vertical_alignment="center")
-    except TypeError:
-        c_drill, c_metric = st.columns([1.2, 2.8])
+    def _sync_trend_drill_radio():
+        picked = st.session_state.get("dash_trend_drill_radio")
+        if picked in DRILL_LEVELS:
+            st.session_state["trend_drill_active"] = picked
 
-    with c_drill:
+    def _render_drill_pills():
         if hasattr(st, "pills"):
             if st.session_state.get("dash_trend_drill_pills") not in DRILL_LEVELS:
                 st.session_state["dash_trend_drill_pills"] = st.session_state["trend_drill_active"]
-
-            def _sync_trend_drill_pill():
-                picked = st.session_state.get("dash_trend_drill_pills")
-                if picked in DRILL_LEVELS:
-                    st.session_state["trend_drill_active"] = picked
-                else:
-                    st.session_state["dash_trend_drill_pills"] = st.session_state["trend_drill_active"]
-
             st.pills(
                 "Period",
                 DRILL_LEVELS,
@@ -3870,27 +3876,27 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
                 on_change=_sync_trend_drill_pill,
                 label_visibility="collapsed",
             )
-            drill_level = st.session_state["trend_drill_active"]
         else:
             if st.session_state.get("dash_trend_drill_radio") not in DRILL_LEVELS:
                 st.session_state["dash_trend_drill_radio"] = st.session_state["trend_drill_active"]
-            drill_level = st.radio(
+            st.radio(
                 "Period",
                 DRILL_LEVELS,
                 horizontal=True,
                 key="dash_trend_drill_radio",
+                on_change=_sync_trend_drill_radio,
                 label_visibility="collapsed",
             )
-            st.session_state["trend_drill_active"] = drill_level
 
-    with c_metric:
-        st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
-        trend_metric = st.radio(
-            "Trend Metric:",
-            list(TREND_METRICS.keys()),
-            horizontal=True,
-            key="dash_trend_metric",
-        )
+    if st.session_state.get("dash_trend_metric") not in TREND_METRICS:
+        st.session_state["dash_trend_metric"] = "Sold Amount ($)"
+    st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
+    trend_metric = st.radio(
+        "Trend Metric:",
+        list(TREND_METRICS.keys()),
+        horizontal=True,
+        key="dash_trend_metric",
+    )
     t_col = TREND_METRICS[trend_metric]["col"]
 
     if enable_yoy and year_1 is not None and year_2 is not None:
@@ -3922,6 +3928,7 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
             make_excel_style_line_chart(y1_df, trend_metric, t1, line_color="#3b82f6", height=305, y_range=y_sync_range),
             t1,
             icon="📈",
+            top_controls_fn=_render_drill_pills,
         )
         render_chart_card(
             make_excel_style_line_chart(y2_df, trend_metric, t2, line_color="#0ea5e9", height=305, y_range=y_sync_range),
@@ -3989,6 +3996,7 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
                 ),
                 main_t_title,
                 icon="📈",
+                top_controls_fn=_render_drill_pills,
             )
 
 
