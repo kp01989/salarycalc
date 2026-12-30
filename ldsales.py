@@ -758,18 +758,34 @@ except Exception:
 DATA_PATH = "sales_data.parquet"
 LOG_PATH = "upload_log.json"
 
-KEEP_COLS = [
-    "Year", "Month", "Inv No", "Inv Date", "Age (In Days)", "Customer Name", "Customer Country",
-    "Sales Person", "Stone No", "Lab", "Shape", "Shape Type", "Cts", "Pcs", "Color",
-    "Clarity", "Cut_G", "Size Group", "Size", "Cost Amount$", "Invoice Amount$",
-    "Final Net Amount$", "P/L Amount$", "Invoice Disc %", "Cost Disc %",
-    "Sales Type", "Source", "Broker", "Handler", "Handlers Type", "Line of Business"
+TEMPLATE_COLS = [
+    "Month", "Inv No", "Inv Date", "Lab Report Date", "Report No", "Upload Date",
+    "Age (In Days)", "Customer Name", "Customer Country", "Billing Customer Name",
+    "Billing Customer Country", "Sales Person", "Internal Office", "Stone No",
+    "Lab", "Shape", "Cts", "Color", "Clarity", "Cut", "Polish", "Symm",
+    "Fluorescence Intensity", "Measurement", "Table Inclusion", "Side Inclusion",
+    "Tinge", "Milky", "Live Rap", "Cost Disc %", "Cost $/Cts", "Cost Amount$",
+    "Web Disc %", "Web $/Cts", "Web Amount$", "Category", "Category Disc %",
+    "Category $/Cts", "Category Amount$", "Blind Amount$", "Volume Amount$",
+    "Promo Amount$", "Export Amount$", "Add Disc Amount$", "Tariff Amount$",
+    "Term Amount$", "Aadat Name", "Aadat Amount$", "Broker Name", "Broker Amount$",
+    "D.C Paid", "Other Charges Amount$", "Other Addless Amount$", "Shipping Charge",
+    "Final Net Amount$", "Invoice Disc %", "Invoice $/Cts", "Invoice Amount$",
+    "Rap Diff %", "On Amount Diff %", "P/L Amount$", "Stock Group", "Size Group",
+    "Credit Terms", "Line of Business", "Stone Origin", "Source", "Ex. Rate",
+    "Sales Type", "Handler", "Pcs", "Handlers Type", "Cut_G", "Size", "Shape Type"
 ]
+
+KEEP_COLS = ["Year"] + TEMPLATE_COLS
+
+DATE_COLS = ["Inv Date", "Lab Report Date", "Upload Date"]
+
+ID_STR_COLS = ["Inv No", "Report No", "Stone No"]
 
 READ_COLS = [
     "Year", "Month", "Inv Date", "Age (In Days)", "Customer Name", "Customer Country",
     "Sales Person", "Shape", "Shape Type", "Cts", "Pcs", "Color", "Clarity", "Size Group",
-    "Cost Amount$", "Invoice Amount$", "P/L Amount$", "Sales Type", "Source", "Broker", "Handler"
+    "Cost Amount$", "Invoice Amount$", "P/L Amount$", "Sales Type", "Source", "Broker Name", "Handler"
 ]
 
 CAT_DIMS = [
@@ -778,8 +794,17 @@ CAT_DIMS = [
 ]
 
 NUM_COLS = [
-    "Cts", "Pcs", "Age (In Days)", "Cost Amount$", "Invoice Amount$",
-    "Final Net Amount$", "P/L Amount$", "Invoice Disc %", "Cost Disc %"
+    "Age (In Days)", "Cts", "Live Rap",
+    "Cost Disc %", "Cost $/Cts", "Cost Amount$",
+    "Web Disc %", "Web $/Cts", "Web Amount$",
+    "Category Disc %", "Category $/Cts", "Category Amount$",
+    "Blind Amount$", "Volume Amount$", "Promo Amount$", "Export Amount$",
+    "Add Disc Amount$", "Tariff Amount$", "Term Amount$",
+    "Aadat Amount$", "Broker Amount$",
+    "Other Charges Amount$", "Other Addless Amount$", "Shipping Charge",
+    "Final Net Amount$", "Invoice Disc %", "Invoice $/Cts", "Invoice Amount$",
+    "Rap Diff %", "On Amount Diff %", "P/L Amount$",
+    "Ex. Rate", "Pcs"
 ]
 
 AGE_BINS = [-999999, 30, 60, 90, 180, 365, 999999]
@@ -2554,7 +2579,7 @@ def _encode_col(series):
 
 
 @st.cache_resource(ttl=86400, show_spinner="Loading Sales DB...")
-def load_columnar_store(_schema_ver=3):
+def load_columnar_store(_schema_ver=4):
     """
     Stores up to 10 Lakh+ rows in ~70 MB RAM as compact NumPy arrays (int16 codes + float arrays).
     Enables ~50 ms vectorized filtering and np.bincount aggregations with minimal memory usage.
@@ -2577,20 +2602,26 @@ def load_columnar_store(_schema_ver=3):
         broker_src = _pick_broker_col(schema_names)
         cols_to_read = []
         for c in READ_COLS:
-            if c == "Broker":
+            if c in ("Broker", "Broker Name"):
                 if broker_src and broker_src not in cols_to_read:
                     cols_to_read.append(broker_src)
             elif c in schema_set and c not in cols_to_read:
                 cols_to_read.append(c)
         df = pd.read_parquet(buf, columns=cols_to_read) if cols_to_read else pd.read_parquet(buf)
         if broker_src and broker_src != "Broker" and broker_src in df.columns:
+            if "Broker" in df.columns:
+                df = df.drop(columns=["Broker"])
             df = df.rename(columns={broker_src: "Broker"})
         has_year_col = "Year" in schema_set
         has_broker_col = broker_src is not None
+        db_col_count = len(schema_names)
     else:
         df = pd.read_parquet(buf)
+        db_col_count = len(df.columns)
         broker_src = _pick_broker_col(df.columns)
         if broker_src and broker_src != "Broker" and broker_src in df.columns:
+            if "Broker" in df.columns:
+                df = df.drop(columns=["Broker"])
             df = df.rename(columns={broker_src: "Broker"})
         has_year_col = "Year" in df.columns
         has_broker_col = broker_src is not None
@@ -2600,9 +2631,10 @@ def load_columnar_store(_schema_ver=3):
 
     n_rows = len(df)
     if n_rows == 0:
-        return {"n": 0, "has_year_col": has_year_col, "has_broker_col": has_broker_col}
+        return {"n": 0, "has_year_col": has_year_col, "has_broker_col": has_broker_col, "db_col_count": db_col_count}
 
-    for col in READ_COLS:
+    internal_read_cols = [("Broker" if c == "Broker Name" else c) for c in READ_COLS]
+    for col in internal_read_cols:
         if col not in df.columns:
             if col == "Pcs":
                 df[col] = 1.0
@@ -2692,6 +2724,7 @@ def load_columnar_store(_schema_ver=3):
         "n": n_rows,
         "has_year_col": has_year_col,
         "has_broker_col": has_broker_col,
+        "db_col_count": db_col_count,
         "date_int": date_int,
         "m_arr": m_arr,
         "yr_arr": yr_arr,
@@ -2723,13 +2756,14 @@ def _norm_col_key(name):
 
 _KEEP_NORM_MAP = {_norm_col_key(c): c for c in KEEP_COLS}
 _KEEP_NORM_MAP.update({
-    "brokername": "Broker",
-    "brokers": "Broker",
-    "broker1name": "Broker",
-    "primarybroker": "Broker",
-    "brokerparty": "Broker",
-    "partybroker": "Broker",
-    "broker1": "Broker",
+    "broker": "Broker Name",
+    "brokername": "Broker Name",
+    "brokers": "Broker Name",
+    "broker1name": "Broker Name",
+    "primarybroker": "Broker Name",
+    "brokerparty": "Broker Name",
+    "partybroker": "Broker Name",
+    "broker1": "Broker Name",
 })
 
 
@@ -2803,21 +2837,23 @@ def read_uploaded_sales_file(uploaded):
         return raw_df, meta
 
     xls = pd.ExcelFile(io.BytesIO(raw_bytes))
-    sheet = "Sales" if "Sales" in xls.sheet_names else xls.sheet_names[0]
-    meta["sheet"] = sheet
-
-    probe = pd.read_excel(io.BytesIO(raw_bytes), sheet_name=sheet, header=None, nrows=20)
-    best_hdr, best_score = 0, -1
-    for r_idx in range(len(probe)):
-        sc = _count_keep_matches(probe.iloc[r_idx].tolist())
-        if sc > best_score:
-            best_score = sc
-            best_hdr = r_idx
+    cand_sheets = ["Sales"] if "Sales" in xls.sheet_names else xls.sheet_names
+    best_sheet, best_hdr, best_score = cand_sheets[0], 0, -1
+    for sh in cand_sheets:
+        probe = pd.read_excel(io.BytesIO(raw_bytes), sheet_name=sh, header=None, nrows=20)
+        for r_idx in range(len(probe)):
+            sc = _count_keep_matches(probe.iloc[r_idx].tolist())
+            if sc > best_score:
+                best_score = sc
+                best_sheet = sh
+                best_hdr = r_idx
     if best_score < 2:
+        best_sheet = cand_sheets[0]
         best_hdr = 0
+    meta["sheet"] = best_sheet
     meta["header_row"] = best_hdr
 
-    raw_df = pd.read_excel(io.BytesIO(raw_bytes), sheet_name=sheet, header=best_hdr)
+    raw_df = pd.read_excel(io.BytesIO(raw_bytes), sheet_name=best_sheet, header=best_hdr)
     raw_df = raw_df.dropna(how="all").reset_index(drop=True)
     return raw_df, meta
 
@@ -2839,13 +2875,15 @@ def clean_sales_df(df, return_meta=False):
     df = df.copy()
     raw_cols = [str(c).replace("\ufeff", "").strip() for c in df.columns]
     df.columns = raw_cols
+    # Drop duplicate column names (keep first occurrence)
+    if df.columns.duplicated().any():
+        df = df.loc[:, ~df.columns.duplicated()].copy()
 
     broker_src = _pick_broker_col(df.columns)
-    if broker_src and broker_src != "Broker":
-        if "Broker" in df.columns:
-            # Prefer explicit 'Broker Name' column over a generic/empty 'Broker' column
-            df = df.drop(columns=["Broker"])
-        df = df.rename(columns={broker_src: "Broker"})
+    if broker_src and broker_src != "Broker Name":
+        if "Broker Name" in df.columns:
+            df = df.drop(columns=["Broker Name"])
+        df = df.rename(columns={broker_src: "Broker Name"})
 
     rename_map = {}
     used_targets = set(c for c in df.columns if c in KEEP_COLS)
@@ -2862,13 +2900,15 @@ def clean_sales_df(df, return_meta=False):
 
     matched_cols = [c for c in KEEP_COLS if c in df.columns]
 
+    num_set = set(NUM_COLS)
+    date_set = set(DATE_COLS)
     for c in KEEP_COLS:
         if c not in df.columns:
             if c == "Pcs":
                 df[c] = 1.0
-            elif c in NUM_COLS:
+            elif c in num_set:
                 df[c] = 0.0
-            elif c == "Inv Date":
+            elif c in date_set:
                 df[c] = pd.NaT
             elif c == "Year":
                 df[c] = np.nan
@@ -2876,16 +2916,23 @@ def clean_sales_df(df, return_meta=False):
                 df[c] = "-"
 
     df = df[KEEP_COLS].copy()
-    df["Inv Date"] = pd.to_datetime(df["Inv Date"], errors="coerce")
+    for c in DATE_COLS:
+        df[c] = pd.to_datetime(df[c], errors="coerce")
     df["Year"] = normalize_year_series(df)
 
     for c in NUM_COLS:
         df[c] = _parse_numeric_col(df[c])
     df["Pcs"] = df["Pcs"].replace(0, 1.0)
 
-    str_cols = [c for c in KEEP_COLS if c not in NUM_COLS + ["Inv Date", "Year"]]
+    id_set = set(ID_STR_COLS)
+    str_cols = [c for c in KEEP_COLS if c not in num_set and c not in date_set and c != "Year"]
     for c in str_cols:
-        df[c] = _normalize_blank_to_dash(df[c])
+        if c in id_set:
+            s_id = df[c].fillna("-").astype(str).str.replace("\ufeff", "", regex=False).str.strip()
+            s_id = s_id.str.replace(r"^(\d+)\.0+$", r"\1", regex=True)
+            df[c] = _normalize_blank_to_dash(s_id)
+        else:
+            df[c] = _normalize_blank_to_dash(df[c])
 
     if return_meta:
         return df, matched_cols, raw_cols
@@ -4047,7 +4094,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-store = load_columnar_store(_schema_ver=3)
+store = load_columnar_store(_schema_ver=4)
 has_data = store is not None and store["n"] > 0
 
 if is_admin_url and has_data and not store.get("has_year_col", True):
@@ -4764,7 +4811,8 @@ if is_admin_url and tab3 is not None:
             _opts = store["opts"]
             _d_rng = f"{_opts['min_d']} to {_opts['max_d']}" if (_opts["min_d"] and _opts["max_d"]) else "N/A"
             _yrs = ", ".join([y for y in _opts["Year"] if y not in ("Unknown", "-")]) or "N/A"
-            st.info(f"Live DB Rows: **{store['n']:,}** | Date Range: **{_d_rng}** | Years: **{_yrs}**")
+            _db_cols = store.get("db_col_count", 0)
+            st.info(f"Live DB Rows: **{store['n']:,}** | Saved Columns: **{_db_cols}/{len(KEEP_COLS)}** | Date Range: **{_d_rng}** | Years: **{_yrs}**")
         else:
             st.warning("No data found in GitHub DB yet. Upload your first Sales Excel/CSV file below.")
 
@@ -4817,16 +4865,21 @@ if is_admin_url and tab3 is not None:
                     if read_meta.get("sheet")
                     else f"CSV sep: `{repr(read_meta['sep'])}` | Header Row: `{read_meta['header_row'] + 1}`"
                 )
-                _brk_matched = "Broker" in matched_cols
-                _brk_unique = int((new_df["Broker"] != "-").sum())
-                _brk_cnt = int(new_df.loc[new_df["Broker"] != "-", "Broker"].nunique())
-                _brk_note = f" | Broker: **{_brk_cnt:,} unique** ({_brk_unique:,} rows)" if _brk_matched else " | Broker column: **Not found in file**"
+                _tpl_matched = [c for c in TEMPLATE_COLS if c in matched_cols]
+                _tpl_missing = [c for c in TEMPLATE_COLS if c not in matched_cols]
+                _brk_matched = "Broker Name" in matched_cols
+                _brk_unique = int((new_df["Broker Name"] != "-").sum())
+                _brk_cnt = int(new_df.loc[new_df["Broker Name"] != "-", "Broker Name"].nunique())
+                _brk_note = f" | Broker Name: **{_brk_cnt:,} unique** ({_brk_unique:,} rows)" if _brk_matched else " | Broker Name: **Not found in file**"
                 st.success(
-                    f"Loaded **{len(new_df):,}** rows from `{uploaded.name}` | Matched **{n_matched}/{len(KEEP_COLS)}** columns "
+                    f"Loaded **{len(new_df):,}** rows from `{uploaded.name}` | Matched **{len(_tpl_matched)}/{len(TEMPLATE_COLS)}** template columns (+ Year = **{len(KEEP_COLS)}** total saved) "
                     f"| {src_note} | Detected Years: **{', '.join(detected_years)}**{_brk_note}"
                 )
                 if missing_core:
                     st.warning(f"Note: Key columns not found in file (filled with defaults): {', '.join(missing_core)}")
+                if _tpl_missing:
+                    with st.expander(f"Missing Template Columns ({len(_tpl_missing)}) — auto-filled with default", expanded=False):
+                        st.write(_tpl_missing)
                 st.dataframe(new_df.head(5), use_container_width=True)
 
             replace_db = st.checkbox("Replace entire DB (fresh overwrite instead of append)", value=False, key="chk_replace_db")
@@ -4841,15 +4894,7 @@ if is_admin_url and tab3 is not None:
                         raw_bytes = gh_fetch_raw_direct(DATA_PATH)
                         if raw_bytes is not None:
                             existing_raw = pd.read_parquet(io.BytesIO(raw_bytes))
-                            _ex_brk = _pick_broker_col(existing_raw.columns)
-                            if _ex_brk and _ex_brk != "Broker":
-                                if "Broker" in existing_raw.columns:
-                                    existing_raw = existing_raw.drop(columns=["Broker"])
-                                existing_raw = existing_raw.rename(columns={_ex_brk: "Broker"})
-                            for c in KEEP_COLS:
-                                if c not in existing_raw.columns:
-                                    existing_raw[c] = "-"
-                            existing_raw = existing_raw[KEEP_COLS]
+                            existing_raw = clean_sales_df(existing_raw)
                             combined = pd.concat([existing_raw, new_df], ignore_index=True)
                         else:
                             combined = new_df.copy()
