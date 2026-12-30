@@ -2506,7 +2506,7 @@ def normalize_year_series(df):
     """Clean Year column; fallback to Month suffix or Inv Date year only if missing."""
     if "Year" in df.columns:
         s = df["Year"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True)
-        missing = df["Year"].isna() | s.str.lower().isin(["", "nan", "none", "unknown"])
+        missing = df["Year"].isna() | s.str.lower().isin(["", "nan", "none", "unknown", "-"])
     else:
         s = pd.Series("", index=df.index, dtype="object")
         missing = pd.Series(True, index=df.index)
@@ -2518,13 +2518,22 @@ def normalize_year_series(df):
             missing = s == ""
         if missing.any() and "Inv Date" in df.columns:
             dt_yr = pd.to_datetime(df.loc[missing, "Inv Date"], errors="coerce").dt.year
-            s.loc[missing] = dt_yr.apply(lambda x: str(int(x)) if pd.notna(x) else "Unknown")
+            s.loc[missing] = dt_yr.apply(lambda x: str(int(x)) if pd.notna(x) else "-")
 
-    return s.replace("", "Unknown")
+    return s.replace("", "-")
+
+
+def _normalize_blank_to_dash(series):
+    s = series.fillna("-").astype(str).str.replace("\ufeff", "", regex=False).str.strip()
+    return s.replace(
+        to_replace=r"^(?i:|-|na|n/a|null|none|nan|unknown)$",
+        value="-",
+        regex=True,
+    ).replace("", "-")
 
 
 def _encode_col(series):
-    s = series.fillna("Unknown").astype(str).str.strip()
+    s = _normalize_blank_to_dash(series)
     cat = pd.Categorical(s)
     return cat.codes.astype(np.int16), cat.categories.tolist()
 
@@ -2574,7 +2583,7 @@ def load_columnar_store():
             elif col == "Year":
                 df[col] = np.nan
             else:
-                df[col] = "Unknown"
+                df[col] = "-"
 
     dt = pd.to_datetime(df["Inv Date"], errors="coerce")
     valid_dt = dt.dropna()
@@ -2601,7 +2610,7 @@ def load_columnar_store():
     age_num = pd.to_numeric(df["Age (In Days)"], errors="coerce")
     age_sum = age_num.fillna(0.0).to_numpy(dtype=np.float32)
     age_cnt = age_num.notna().to_numpy(dtype=np.uint8)
-    df["Age Bucket"] = pd.cut(age_num, bins=AGE_BINS, labels=AGE_LABELS).astype(str).replace("nan", "Unknown")
+    df["Age Bucket"] = _normalize_blank_to_dash(pd.cut(age_num, bins=AGE_BINS, labels=AGE_LABELS).astype(str))
 
     codes = {}
     uniques = {}
@@ -2630,7 +2639,7 @@ def load_columnar_store():
         u = str(val).strip().upper()
         if u in ("ROUND", "RBC", "BR", "RD"):
             return (0, u)
-        if u == "UNKNOWN":
+        if u in ("UNKNOWN", "-"):
             return (2, u)
         return (1, u)
 
@@ -2682,7 +2691,13 @@ def _norm_col_key(name):
 
 
 _KEEP_NORM_MAP = {_norm_col_key(c): c for c in KEEP_COLS}
-_KEEP_NORM_MAP.update({"brokername": "Broker", "brokers": "Broker", "brokerage": "Broker"})
+_KEEP_NORM_MAP.update({
+    "brokername": "Broker",
+    "brokers": "Broker",
+    "brokerage": "Broker",
+    "brokerid": "Broker",
+    "broker1": "Broker",
+})
 
 
 def _count_keep_matches(cols):
@@ -2818,7 +2833,7 @@ def clean_sales_df(df, return_meta=False):
             elif c == "Year":
                 df[c] = np.nan
             else:
-                df[c] = "Unknown"
+                df[c] = "-"
 
     df = df[KEEP_COLS].copy()
     df["Inv Date"] = pd.to_datetime(df["Inv Date"], errors="coerce")
@@ -2830,7 +2845,7 @@ def clean_sales_df(df, return_meta=False):
 
     str_cols = [c for c in KEEP_COLS if c not in NUM_COLS + ["Inv Date", "Year"]]
     for c in str_cols:
-        df[c] = df[c].fillna("Unknown").astype(str).str.replace("\ufeff", "", regex=False).str.strip().replace("", "Unknown")
+        df[c] = _normalize_blank_to_dash(df[c])
 
     if return_meta:
         return df, matched_cols, raw_cols
@@ -3012,7 +3027,7 @@ def build_summary_fast(store, idx, group_col):
         tot_avg_age = abs(round(float(_sl(store["age_sum"], idx).sum()) / age_c)) if age_c > 0 else 0
         return pd.DataFrame([
             {
-                group_col: "Unknown",
+                group_col: "-",
                 "Pcs": tot_pcs,
                 "Cts": tot_cts,
                 "Cost": tot_cost,
@@ -3248,7 +3263,7 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
     is_pct = (chart_metric == "P/L %")
     df = c_df.copy()
     df["_clean_c"] = df["Customer Country"].astype(str).str.strip()
-    df = df[~df["_clean_c"].str.lower().isin(["", "unknown", "nan", "none"])].copy()
+    df = df[~df["_clean_c"].str.lower().isin(["", "-", "unknown", "nan", "none"])].copy()
     if is_pct:
         if "_Cost" in df.columns:
             df = df[df["_Cost"] > 0].copy()
@@ -3519,7 +3534,7 @@ def build_trend_df_fast(store, idx_f, drill_level="Month"):
         rows = []
         for yi in range(n_y):
             yr_str = str(y_uniques[yi]).strip()
-            if yr_str == "Unknown":
+            if yr_str in ("Unknown", "-"):
                 continue
             net_v, pl_v, cost_v, cts_v, pcs_v = float(net_k[yi]), float(pl_k[yi]), float(cost_k[yi]), float(cts_k[yi]), float(pcs_k[yi])
             if not ((pcs_v > 0) or (cts_v > 0) or (net_v != 0) or (pl_v != 0)):
@@ -4530,7 +4545,7 @@ if has_data:
     render_section_heading("Year Comparison", icon="calendar", sidebar=True)
     enable_yoy = st.sidebar.toggle("Month-wise Year Comparison", value=False, key="sb_enable_yoy")
     if enable_yoy:
-        avail_years = [y for y in opts["Year"] if y != "Unknown"]
+        avail_years = [y for y in opts["Year"] if y not in ("Unknown", "-")]
         if avail_years:
             year_1 = st.sidebar.selectbox("Year 1 (Top)", avail_years, index=0, key="sb_year_1")
             year_2 = st.sidebar.selectbox("Year 2 (Bottom)", avail_years, index=len(avail_years) - 1, key="sb_year_2")
@@ -4573,11 +4588,11 @@ with tab1:
             else "No sales data available."
         )
     else:
-        year_opts = [v for v in opts["Year"] if v != "Unknown"] or opts["Year"]
-        shape_slicer_col = "Shape" if any(v != "Unknown" for v in opts["Shape"]) else "Shape Type"
-        shape_opts = [v for v in opts[shape_slicer_col] if v != "Unknown"] or opts[shape_slicer_col]
-        color_opts = [v for v in opts["Color"] if v != "Unknown"] or opts["Color"]
-        clarity_opts = [v for v in opts["Clarity"] if v != "Unknown"] or opts["Clarity"]
+        year_opts = [v for v in opts["Year"] if v not in ("Unknown", "-")] or opts["Year"]
+        shape_slicer_col = "Shape" if any(v not in ("Unknown", "-") for v in opts["Shape"]) else "Shape Type"
+        shape_opts = [v for v in opts[shape_slicer_col] if v not in ("Unknown", "-")] or opts[shape_slicer_col]
+        color_opts = [v for v in opts["Color"] if v not in ("Unknown", "-")] or opts["Color"]
+        clarity_opts = [v for v in opts["Clarity"] if v not in ("Unknown", "-")] or opts["Clarity"]
 
         sl_val = render_top_drag_slicers(
             year_opts=year_opts,
@@ -4704,7 +4719,7 @@ if is_admin_url and tab3 is not None:
         if has_data:
             _opts = store["opts"]
             _d_rng = f"{_opts['min_d']} to {_opts['max_d']}" if (_opts["min_d"] and _opts["max_d"]) else "N/A"
-            _yrs = ", ".join([y for y in _opts["Year"] if y != "Unknown"]) or "N/A"
+            _yrs = ", ".join([y for y in _opts["Year"] if y not in ("Unknown", "-")]) or "N/A"
             st.info(f"Live DB Rows: **{store['n']:,}** | Date Range: **{_d_rng}** | Years: **{_yrs}**")
         else:
             st.warning("No data found in GitHub DB yet. Upload your first Sales Excel/CSV file below.")
@@ -4780,7 +4795,7 @@ if is_admin_url and tab3 is not None:
                             existing_raw = pd.read_parquet(io.BytesIO(raw_bytes))
                             for c in KEEP_COLS:
                                 if c not in existing_raw.columns:
-                                    existing_raw[c] = "Unknown"
+                                    existing_raw[c] = "-"
                             existing_raw = existing_raw[KEEP_COLS]
                             combined = pd.concat([existing_raw, new_df], ignore_index=True)
                         else:
