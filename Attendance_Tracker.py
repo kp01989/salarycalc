@@ -26,7 +26,7 @@ st.set_page_config(page_title="Advanced Attendance & Salary System", layout="wid
 def _app_logo_svg(size=36):
     return (
         f'<svg width="{size}" height="{size}" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" '
-        f'style="flex-shrink:0;vertical-align:middle;filter:drop-shadow(0 3px 8px rgba(14,165,233,0.32));">'
+        f'style="flex-shrink:0;vertical-align:middle;margin-right:14px;transform:translateY(-2px);filter:drop-shadow(0 3px 8px rgba(14,165,233,0.32));">'
         '<defs><linearGradient id="attLogoGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">'
         '<stop offset="0%" stop-color="#6366f1"/><stop offset="52%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs>'
         '<rect width="40" height="40" rx="11" fill="url(#attLogoGrad)"/>'
