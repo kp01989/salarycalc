@@ -2874,31 +2874,51 @@ COUNTRY_GEO_MAP = {
 
 def make_country_world_map(c_df, m_col, m_short, chart_metric):
     """Interactive World Choropleth + Hub Bubble Map so small diamond hubs (Hong Kong, Belgium, Israel, UAE, Singapore) pop clearly."""
+    is_pct = (chart_metric == "P/L %")
     df = c_df.copy()
     df["_clean_c"] = df["Customer Country"].astype(str).str.strip()
     df = df[~df["_clean_c"].str.lower().isin(["", "unknown", "nan", "none"])].copy()
-    df = df[df[m_col] > 0].sort_values(m_col, ascending=False).reset_index(drop=True)
+    if is_pct:
+        if "_Cost" in df.columns:
+            df = df[df["_Cost"] > 0].copy()
+        df = df.sort_values(m_col, ascending=False).reset_index(drop=True)
+    else:
+        df = df[df[m_col] > 0].sort_values(m_col, ascending=False).reset_index(drop=True)
 
-    tot_val = float(df[m_col].sum()) if not df.empty else 0.0
+    tot_val = float(df[m_col].sum()) if (not df.empty and not is_pct) else 0.0
 
     def _fmt_val(v):
         if chart_metric == "Sold Amount ($)":
             return f"${v:,.2f}"
+        if chart_metric == "P/L %":
+            return f"{v:+.2f}%"
         if chart_metric == "Cts":
             return f"{v:,.2f} Cts"
         return f"{v:,.0f} Pcs"
 
+    has_pl_cost = is_pct and ("_PL" in df.columns) and ("_Cost" in df.columns)
     mapped_rows, unmapped_rows = [], []
     for _, row in df.iterrows():
         cname = row["_clean_c"]
         val = float(row[m_col])
-        share = (val / tot_val * 100.0) if tot_val > 0 else 0.0
+        pl_v = float(row["_PL"]) if has_pl_cost else 0.0
+        cost_v = float(row["_Cost"]) if has_pl_cost else 0.0
+        share = (val / tot_val * 100.0) if (not is_pct and tot_val > 0) else 0.0
+        if is_pct:
+            hover_txt = (
+                f"<b>{cname}</b><br>P/L %: <b>{_fmt_val(val)}</b>"
+                + (f"<br>P/L: <b>${pl_v:,.2f}</b><br>Cost: <b>${cost_v:,.2f}</b>" if has_pl_cost else "")
+            )
+        else:
+            hover_txt = f"<b>{cname}</b><br>{m_short}: <b>{_fmt_val(val)}</b><br>Share: <b>{share:.2f}%</b>"
         geo_info = COUNTRY_GEO_MAP.get(cname.upper())
         rec = {
             "Country": cname,
             "Val": val,
             "Share": share,
-            "Hover": f"<b>{cname}</b><br>{m_short}: <b>{_fmt_val(val)}</b><br>Share: <b>{share:.2f}%</b>",
+            "_PL": pl_v,
+            "_Cost": cost_v,
+            "Hover": hover_txt,
         }
         if geo_info:
             rec["ISO3"], rec["Lat"], rec["Lon"] = geo_info
@@ -2915,32 +2935,63 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
         [1.0, "#ef4444"],   # Red (High)
     ]
 
-    z_min = 0.0
     iso_agg = None
     m_pdf = None
     if mapped_rows:
         m_pdf = pd.DataFrame(mapped_rows)
         # Aggregate if aliases map to the same ISO3 for choropleth polygons
-        iso_agg = m_pdf.groupby("ISO3", as_index=False).agg(
-            Country=("Country", "first"),
-            Val=("Val", "sum"),
-            Share=("Share", "sum"),
-        )
-        iso_agg["Hover"] = [
-            f"<b>{c}</b><br>{m_short}: <b>{_fmt_val(v)}</b><br>Share: <b>{s:.2f}%</b>"
-            for c, v, s in zip(iso_agg["Country"], iso_agg["Val"], iso_agg["Share"])
-        ]
+        if is_pct and has_pl_cost:
+            iso_agg = m_pdf.groupby("ISO3", as_index=False).agg(
+                Country=("Country", "first"),
+                _PL=("_PL", "sum"),
+                _Cost=("_Cost", "sum"),
+            )
+            iso_agg["Val"] = np.where(iso_agg["_Cost"] > 0, (iso_agg["_PL"] / iso_agg["_Cost"]) * 100.0, 0.0)
+            iso_agg["Hover"] = [
+                f"<b>{c}</b><br>P/L %: <b>{_fmt_val(v)}</b><br>P/L: <b>${p:,.2f}</b><br>Cost: <b>${co:,.2f}</b>"
+                for c, v, p, co in zip(iso_agg["Country"], iso_agg["Val"], iso_agg["_PL"], iso_agg["_Cost"])
+            ]
+        elif is_pct:
+            iso_agg = m_pdf.groupby("ISO3", as_index=False).agg(
+                Country=("Country", "first"),
+                Val=("Val", "mean"),
+            )
+            iso_agg["Hover"] = [
+                f"<b>{c}</b><br>P/L %: <b>{_fmt_val(v)}</b>"
+                for c, v in zip(iso_agg["Country"], iso_agg["Val"])
+            ]
+        else:
+            iso_agg = m_pdf.groupby("ISO3", as_index=False).agg(
+                Country=("Country", "first"),
+                Val=("Val", "sum"),
+                Share=("Share", "sum"),
+            )
+            iso_agg["Hover"] = [
+                f"<b>{c}</b><br>{m_short}: <b>{_fmt_val(v)}</b><br>Share: <b>{s:.2f}%</b>"
+                for c, v, s in zip(iso_agg["Country"], iso_agg["Val"], iso_agg["Share"])
+            ]
 
-    all_max_cands = []
+    all_vals = []
     if iso_agg is not None and not iso_agg.empty:
-        all_max_cands.append(float(iso_agg["Val"].max()))
+        all_vals.extend(iso_agg["Val"].astype(float).tolist())
     if unmapped_rows:
-        all_max_cands.append(max(float(r["Val"]) for r in unmapped_rows))
-    z_max = max(all_max_cands) if all_max_cands else 1.0
-    if z_max <= z_min:
-        z_max = z_min + 1.0
+        all_vals.extend(float(r["Val"]) for r in unmapped_rows)
+
+    if is_pct:
+        if all_vals:
+            z_min, z_max = min(all_vals), max(all_vals)
+            if z_max <= z_min:
+                z_min, z_max = z_min - 1.0, z_max + 1.0
+        else:
+            z_min, z_max = -5.0, 5.0
+    else:
+        z_min = 0.0
+        z_max = max(all_vals) if all_vals else 1.0
+        if z_max <= z_min:
+            z_max = z_min + 1.0
 
     cb_prefix = "$" if chart_metric == "Sold Amount ($)" else ""
+    cb_suffix = "%" if is_pct else ""
     colorbar_cfg = dict(
         title=dict(text=f"<b>{m_short}</b>", font=dict(family=PLOTLY_FONT["family"], size=11)),
         thickness=12,
@@ -2948,7 +2999,7 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
         y=0.47,
         x=0.96,
         tickprefix=f"<b>{cb_prefix}",
-        ticksuffix="</b>",
+        ticksuffix=f"{cb_suffix}</b>",
         tickfont=dict(family=PLOTLY_FONT["family"], size=10),
     )
 
@@ -2967,8 +3018,15 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
             colorbar=colorbar_cfg,
         ))
 
-        max_v = float(m_pdf["Val"].max()) if len(m_pdf) else 1.0
-        sizes = [7.5 + 17.5 * ((v / max_v) ** 0.45) for v in m_pdf["Val"]]
+        if is_pct:
+            size_src = m_pdf["_Cost"].abs() if (has_pl_cost and float(m_pdf["_Cost"].max()) > 0) else m_pdf["Val"].abs()
+            max_s = float(size_src.max()) if len(size_src) else 1.0
+            max_s = max_s if max_s > 0 else 1.0
+            sizes = [7.5 + 17.5 * ((max(float(v), 0.0) / max_s) ** 0.45) for v in size_src]
+        else:
+            max_v = float(m_pdf["Val"].max()) if len(m_pdf) else 1.0
+            max_v = max_v if max_v > 0 else 1.0
+            sizes = [7.5 + 17.5 * ((max(float(v), 0.0) / max_v) ** 0.45) for v in m_pdf["Val"]]
         fig.add_trace(go.Scattergeo(
             lat=m_pdf["Lat"],
             lon=m_pdf["Lon"],
@@ -3032,6 +3090,7 @@ DRILL_LEVELS = ["Year", "Month", "Week"]
 TREND_METRICS = {
     "Sold Amount ($)": {"col": "Sold_Amount", "y_title": "Sold Amount ($)", "title": "Sold Amount ($)", "hover": "$%{y:,.2f}"},
     "P/L ($)": {"col": "PL", "y_title": "P/L ($)", "title": "P/L ($)", "hover": "$%{y:,.2f}"},
+    "P/L %": {"col": "PL_Pct", "y_title": "P/L %", "title": "P/L %", "hover": "%{y:+.2f}%"},
     "Cts": {"col": "Cts", "y_title": "Total Cts", "title": "Cts", "hover": "%{y:,.2f} Cts"},
     "Pcs": {"col": "Pcs", "y_title": "Stones (Pcs)", "title": "Pcs", "hover": "%{y:,.0f} Pcs"},
 }
@@ -3412,7 +3471,7 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
     y_bold_base = dict(
         title=dict(text=f"<b>{m_meta['y_title']}</b>", font=dict(family=PLOTLY_FONT["family"], size=12)),
         tickprefix="<b>",
-        ticksuffix="</b>",
+        ticksuffix="%</b>" if metric_key == "P/L %" else "</b>",
         tickfont=dict(family=PLOTLY_FONT["family"], size=11),
         showgrid=True,
         gridcolor="rgba(148, 163, 184, 0.16)",
@@ -3592,6 +3651,13 @@ BREAKDOWN_METRIC_CFG = {
         "bar_hover": "%{y}<br>Sold Amount: $%{x:,.2f}<extra></extra>",
         "pie_hover": "%{label}<br>Sold Amount: $%{value:,.2f}<br>Share: %{percent}<extra></extra>",
     },
+    "P/L %": {
+        "store_key": "pl_pct",
+        "col_lbl": "P/L %",
+        "short": "P/L %",
+        "bar_hover": "%{y}<br>P/L %: %{x:+.2f}%<br>P/L: $%{customdata[0]:,.2f}<br>Cost: $%{customdata[1]:,.2f}<extra></extra>",
+        "pie_hover": "%{label}<br>P/L %: %{x:+.2f}%<extra></extra>",
+    },
     "Cts": {
         "store_key": "cts",
         "col_lbl": "Total Cts",
@@ -3683,21 +3749,49 @@ def compute_filter_indices(store, cat_filters, sel_year, date_range, min_size, m
     return idx_attr, idx_f, len(idx_f), size_err
 
 
-def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None):
-    kw = {"color_discrete_sequence": color_seq} if color_seq else {}
-    fig = px.bar(df, x=x_col, y=y_col, orientation="h", **kw)
-    fig.update_traces(hovertemplate=hover_tpl)
+def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None, is_pct=False):
+    if is_pct:
+        bar_colors = ["#22c55e" if float(v) >= 0 else "#ef4444" for v in df[x_col]]
+        cdata = (
+            np.column_stack([df["_PL"].to_numpy(), df["_Cost"].to_numpy()])
+            if ("_PL" in df.columns and "_Cost" in df.columns)
+            else None
+        )
+        fig = go.Figure(
+            go.Bar(
+                x=df[x_col],
+                y=df[y_col],
+                orientation="h",
+                marker_color=bar_colors,
+                customdata=cdata,
+                text=[f"<b>{float(v):+.2f}%</b>" for v in df[x_col]],
+                textposition="outside",
+                cliponaxis=False,
+                hovertemplate=hover_tpl if cdata is not None else "%{y}<br>P/L %: %{x:+.2f}%<extra></extra>",
+            )
+        )
+    else:
+        kw = {"color_discrete_sequence": color_seq} if color_seq else {}
+        fig = px.bar(df, x=x_col, y=y_col, orientation="h", **kw)
+        fig.update_traces(hovertemplate=hover_tpl)
     fig.update_layout(
         font=PLOTLY_FONT,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         title=None,
         height=395,
-        margin=dict(t=16, b=46, l=12, r=18),
+        margin=dict(t=16, b=46, l=12, r=42 if is_pct else 18),
     )
     ax_font = dict(family=PLOTLY_FONT["family"], size=12)
     tk_font = dict(family=PLOTLY_FONT["family"], size=11)
-    fig.update_xaxes(title=dict(text=f"<b>{x_col}</b>", font=ax_font), tickprefix="<b>", ticksuffix="</b>", tickfont=tk_font)
+    fig.update_xaxes(
+        title=dict(text=f"<b>{x_col}</b>", font=ax_font),
+        tickprefix="<b>",
+        ticksuffix="%</b>" if is_pct else "</b>",
+        tickfont=tk_font,
+        zeroline=is_pct,
+        zerolinecolor="rgba(148, 163, 184, 0.45)",
+    )
     fig.update_yaxes(title=dict(text=f"<b>{y_col}</b>", font=ax_font), tickprefix="<b>", ticksuffix="</b>", tickfont=tk_font)
     return fig
 
@@ -3732,7 +3826,7 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
             if both_vals:
                 vmin, vmax = min(both_vals), max(both_vals)
                 span = max(vmax - vmin, abs(vmax) * 0.25, 1.0)
-                lo = 0.0 if vmin >= 0 else (vmin - span * 0.22)
+                lo = 0.0 if (vmin >= 0 and trend_metric != "P/L %") else (vmin - span * 0.22)
                 hi = vmax + span * 0.32
                 if lo < hi:
                     y_sync_range = (lo, hi)
@@ -3834,18 +3928,42 @@ def render_breakdown_section(store, idx_f):
     m_cfg = BREAKDOWN_METRIC_CFG[chart_metric]
     m_col = m_cfg["col_lbl"]
     m_short = m_cfg["short"]
-    weights = _sl(store[m_cfg["store_key"]], idx_f)
+    is_pct = (chart_metric == "P/L %")
 
-    def _dim_chart_df(col_name):
-        u_list = store["uniques"][col_name]
-        sums = np.bincount(_sl(store["codes"][col_name], idx_f), weights=weights, minlength=len(u_list))
-        active = sums != 0
-        return pd.DataFrame({col_name: np.array(u_list, dtype=object)[active], m_col: sums[active]})
+    if is_pct:
+        pl_w = _sl(store["pl"], idx_f)
+        cost_w = _sl(store["cost"], idx_f)
+
+        def _dim_chart_df(col_name):
+            u_list = store["uniques"][col_name]
+            codes = _sl(store["codes"][col_name], idx_f)
+            pl_sums = np.bincount(codes, weights=pl_w, minlength=len(u_list))
+            cost_sums = np.bincount(codes, weights=cost_w, minlength=len(u_list))
+            active = cost_sums > 0
+            pl_pct = (pl_sums[active] / cost_sums[active]) * 100.0
+            return pd.DataFrame({
+                col_name: np.array(u_list, dtype=object)[active],
+                m_col: pl_pct,
+                "_PL": pl_sums[active],
+                "_Cost": cost_sums[active],
+            })
+    else:
+        weights = _sl(store[m_cfg["store_key"]], idx_f)
+
+        def _dim_chart_df(col_name):
+            u_list = store["uniques"][col_name]
+            sums = np.bincount(_sl(store["codes"][col_name], idx_f), weights=weights, minlength=len(u_list))
+            active = sums != 0
+            return pd.DataFrame({col_name: np.array(u_list, dtype=object)[active], m_col: sums[active]})
 
     col_l, col_r = st.columns(2)
     with col_l:
         h_grp = _dim_chart_df("Handler").sort_values(m_col)
-        render_chart_card(_make_hbar_chart(h_grp, m_col, "Handler", m_cfg["bar_hover"]), f"{m_short} by Handler", icon="📊")
+        render_chart_card(
+            _make_hbar_chart(h_grp, m_col, "Handler", m_cfg["bar_hover"], is_pct=is_pct),
+            f"{m_short} by Handler",
+            icon="📊",
+        )
 
     with col_r:
         c_grp_all = _dim_chart_df("Customer Country")
@@ -3855,48 +3973,56 @@ def render_breakdown_section(store, idx_f):
     with col_l2:
         sp_grp = _dim_chart_df("Sales Person").nlargest(10, m_col).sort_values(m_col)
         render_chart_card(
-            _make_hbar_chart(sp_grp, m_col, "Sales Person", m_cfg["bar_hover"], color_seq=["#f59e0b"]),
+            _make_hbar_chart(sp_grp, m_col, "Sales Person", m_cfg["bar_hover"], color_seq=["#f59e0b"], is_pct=is_pct),
             f"Top 10 Sales Persons by {m_short}",
             icon="🏆",
         )
 
     with col_r2:
-        src_grp = _dim_chart_df("Source").sort_values(m_col, ascending=False).reset_index(drop=True)
-        palette = px.colors.qualitative.Plotly
-        slice_colors = [palette[i % len(palette)] for i in range(len(src_grp))]
-        tot_src = float(src_grp[m_col].sum())
-        pcts = (src_grp[m_col] / tot_src * 100.0) if tot_src > 0 else [0.0] * len(src_grp)
-
-        text_labels = []
-        for p, c in zip(pcts, slice_colors):
-            p_str = f"{p:.1f}%" if p >= 10 else (f"{p:.2f}%" if p >= 0.1 else f"{p:.4f}%")
-            text_labels.append(f"<b>{p_str}</b>" if p >= 5 else f'<span style="color:{c};font-weight:700;">{p_str}</span>')
-
-        fig_src = go.Figure(
-            go.Pie(
-                labels=src_grp["Source"],
-                values=src_grp[m_col],
-                text=text_labels,
-                textinfo="text",
-                hovertemplate=m_cfg["pie_hover"],
-                hole=0.45,
-                sort=False,
-                direction="clockwise",
-                rotation=150,
-                marker=dict(colors=slice_colors),
-                insidetextfont=dict(color="#ffffff", size=13),
-                outsidetextfont=dict(size=12),
+        if is_pct:
+            src_grp = _dim_chart_df("Source").sort_values(m_col)
+            render_chart_card(
+                _make_hbar_chart(src_grp, m_col, "Source", m_cfg["bar_hover"], is_pct=True),
+                f"{m_short} by Source",
+                icon="📊",
             )
-        )
-        fig_src.update_layout(
-            font=PLOTLY_FONT,
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            title=None,
-            height=395,
-            margin=dict(t=24, b=28, l=16, r=16),
-        )
-        render_chart_card(fig_src, f"Sales Mix by Source ({m_short})", icon="🍩")
+        else:
+            src_grp = _dim_chart_df("Source").sort_values(m_col, ascending=False).reset_index(drop=True)
+            palette = px.colors.qualitative.Plotly
+            slice_colors = [palette[i % len(palette)] for i in range(len(src_grp))]
+            tot_src = float(src_grp[m_col].sum())
+            pcts = (src_grp[m_col] / tot_src * 100.0) if tot_src > 0 else [0.0] * len(src_grp)
+
+            text_labels = []
+            for p, c in zip(pcts, slice_colors):
+                p_str = f"{p:.1f}%" if p >= 10 else (f"{p:.2f}%" if p >= 0.1 else f"{p:.4f}%")
+                text_labels.append(f"<b>{p_str}</b>" if p >= 5 else f'<span style="color:{c};font-weight:700;">{p_str}</span>')
+
+            fig_src = go.Figure(
+                go.Pie(
+                    labels=src_grp["Source"],
+                    values=src_grp[m_col],
+                    text=text_labels,
+                    textinfo="text",
+                    hovertemplate=m_cfg["pie_hover"],
+                    hole=0.45,
+                    sort=False,
+                    direction="clockwise",
+                    rotation=150,
+                    marker=dict(colors=slice_colors),
+                    insidetextfont=dict(color="#ffffff", size=13),
+                    outsidetextfont=dict(size=12),
+                )
+            )
+            fig_src.update_layout(
+                font=PLOTLY_FONT,
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                title=None,
+                height=395,
+                margin=dict(t=24, b=28, l=16, r=16),
+            )
+            render_chart_card(fig_src, f"Sales Mix by Source ({m_short})", icon="🍩")
 
 
 @_fragment
