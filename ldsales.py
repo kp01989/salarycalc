@@ -412,8 +412,7 @@ st.markdown("""
         }
     }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_pills),
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_radio),
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(div[data-testid="stButtonGroup"]) {
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_radio) {
         background-color: var(--secondary-background-color) !important;
         border: 1px solid rgba(148, 163, 184, 0.28) !important;
         border-radius: 12px !important;
@@ -422,8 +421,7 @@ st.markdown("""
         margin-bottom: 6px !important;
     }
     div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"].st-key-tab2_dim_pills),
-    div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"].st-key-tab2_dim_radio),
-    div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] > div[data-testid="stButtonGroup"]) {
+    div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"].st-key-tab2_dim_radio) {
         background-color: var(--secondary-background-color) !important;
         border: 1px solid rgba(148, 163, 184, 0.28) !important;
         border-radius: 12px !important;
@@ -432,14 +430,27 @@ st.markdown("""
         margin-bottom: 6px !important;
     }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_pills) div[data-testid="stVerticalBlock"],
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_radio) div[data-testid="stVerticalBlock"],
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(div[data-testid="stButtonGroup"]) div[data-testid="stVerticalBlock"] {
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_radio) div[data-testid="stVerticalBlock"] {
         background: transparent !important;
         border: none !important;
         border-radius: 0 !important;
         padding: 0 !important;
         box-shadow: none !important;
         margin-bottom: 0 !important;
+    }
+    .st-key-dash_trend_drill_pills,
+    .st-key-dash_trend_drill_radio {
+        display: flex !important;
+        justify-content: flex-start !important;
+        align-items: center !important;
+        margin-bottom: 0 !important;
+    }
+    .st-key-dash_trend_drill_pills div[data-testid="stButtonGroup"] {
+        gap: 6px !important;
+    }
+    .st-key-dash_trend_drill_pills button {
+        padding: 4px 14px !important;
+        min-height: 30px !important;
     }
     .st-key-tab2_dim_pills label[data-testid="stWidgetLabel"] p,
     .st-key-tab2_dim_radio label[data-testid="stWidgetLabel"] p {
@@ -3549,29 +3560,6 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
     )
     return fig
 
-def render_drill_bar(key_prefix="trend"):
-    """Excel PivotChart style bottom-left breadcrumb + bottom-right [+] [-] drill buttons."""
-    idx = st.session_state.get("trend_drill_idx", 1)
-    pills = []
-    for i, lvl in enumerate(DRILL_LEVELS):
-        if i == idx:
-            pills.append(f'<span style="background:#2563eb;color:#ffffff;padding:3px 10px;border-radius:6px;font-weight:700;font-size:10pt;">{lvl}</span>')
-        else:
-            pills.append(f'<span style="color:var(--text-color);opacity:0.55;padding:3px 8px;font-size:10pt;font-weight:600;">{lvl}</span>')
-    crumb_html = '<div style="display:flex;align-items:center;gap:4px;padding-top:4px;">' + '<span style="opacity:0.4;">▸</span>'.join(pills) + '</div>'
-
-    c_left, _, c_plus, c_minus = st.columns([3.5, 5.1, 0.7, 0.7])
-    with c_left:
-        st.markdown(crumb_html, unsafe_allow_html=True)
-    with c_plus:
-        if st.button("➕", key=f"{key_prefix}_drill_in", help="Drill Down (Year → Month → Week)", disabled=(idx >= 2), use_container_width=True):
-            st.session_state["trend_drill_idx"] = min(2, idx + 1)
-            _rerun_fragment()
-    with c_minus:
-        if st.button("➖", key=f"{key_prefix}_drill_out", help="Drill Up (Week → Month → Year)", disabled=(idx <= 0), use_container_width=True):
-            st.session_state["trend_drill_idx"] = max(0, idx - 1)
-            _rerun_fragment()
-
 APP_LOGO_SVG = (
     '<svg class="app-logo" width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">'
     '<defs>'
@@ -3850,19 +3838,59 @@ def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None, is_pct=False):
 
 @_fragment
 def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, month_order_key, sync_yaxis, is_admin_url):
-    if "trend_drill_idx" not in st.session_state:
-        st.session_state["trend_drill_idx"] = 1
-    drill_level = DRILL_LEVELS[st.session_state["trend_drill_idx"]]
+    if st.session_state.get("trend_drill_active") not in DRILL_LEVELS:
+        prev_idx = st.session_state.get("trend_drill_idx", 1)
+        st.session_state["trend_drill_active"] = DRILL_LEVELS[prev_idx] if prev_idx in (0, 1, 2) else "Month"
 
     if st.session_state.get("dash_trend_metric") not in TREND_METRICS:
         st.session_state["dash_trend_metric"] = "Sold Amount ($)"
-    st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
-    trend_metric = st.radio(
-        "Trend Metric:",
-        list(TREND_METRICS.keys()),
-        horizontal=True,
-        key="dash_trend_metric",
-    )
+
+    try:
+        c_drill, c_metric = st.columns([1.2, 2.8], vertical_alignment="center")
+    except TypeError:
+        c_drill, c_metric = st.columns([1.2, 2.8])
+
+    with c_drill:
+        if hasattr(st, "pills"):
+            if st.session_state.get("dash_trend_drill_pills") not in DRILL_LEVELS:
+                st.session_state["dash_trend_drill_pills"] = st.session_state["trend_drill_active"]
+
+            def _sync_trend_drill_pill():
+                picked = st.session_state.get("dash_trend_drill_pills")
+                if picked in DRILL_LEVELS:
+                    st.session_state["trend_drill_active"] = picked
+                else:
+                    st.session_state["dash_trend_drill_pills"] = st.session_state["trend_drill_active"]
+
+            st.pills(
+                "Period",
+                DRILL_LEVELS,
+                selection_mode="single",
+                key="dash_trend_drill_pills",
+                on_change=_sync_trend_drill_pill,
+                label_visibility="collapsed",
+            )
+            drill_level = st.session_state["trend_drill_active"]
+        else:
+            if st.session_state.get("dash_trend_drill_radio") not in DRILL_LEVELS:
+                st.session_state["dash_trend_drill_radio"] = st.session_state["trend_drill_active"]
+            drill_level = st.radio(
+                "Period",
+                DRILL_LEVELS,
+                horizontal=True,
+                key="dash_trend_drill_radio",
+                label_visibility="collapsed",
+            )
+            st.session_state["trend_drill_active"] = drill_level
+
+    with c_metric:
+        st.markdown('<span class="trend-radio-anchor"></span>', unsafe_allow_html=True)
+        trend_metric = st.radio(
+            "Trend Metric:",
+            list(TREND_METRICS.keys()),
+            horizontal=True,
+            key="dash_trend_metric",
+        )
     t_col = TREND_METRICS[trend_metric]["col"]
 
     if enable_yoy and year_1 is not None and year_2 is not None:
@@ -3900,7 +3928,6 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
             t2,
             icon="📈",
         )
-        render_drill_bar("yoy")
 
         with st.expander(f"📋 Month-wise Variance Table ({year_1} vs {year_2})", expanded=False):
             y1_m = y1_df if drill_level == "Month" else get_year_monthly_fast(store, idx_attr, year_1, month_order_key, "Month")
@@ -3963,7 +3990,6 @@ def render_trend_section(store, idx_f, idx_attr, enable_yoy, year_1, year_2, mon
                 main_t_title,
                 icon="📈",
             )
-            render_drill_bar("main")
 
 
 @_fragment
