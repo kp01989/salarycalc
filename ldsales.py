@@ -127,7 +127,7 @@ def _build_page_icon():
         return ":material/analytics:"
 
 
-st.set_page_config(page_title="Sales Analytics & Reports", page_icon=_build_page_icon(), layout="wide")
+st.set_page_config(page_title="Sales Analytics & Reports", page_icon=_build_page_icon(), layout="wide", initial_sidebar_state="expanded")
 
 _fragment = getattr(st, "fragment", lambda fn: fn)
 
@@ -3004,7 +3004,26 @@ def inject_public_security_shield():
     """Apply toolbar/download hiding, anti-copy CSS, print-blocker, and focus-loss screenshot shield on public view."""
     st.markdown("""
     <style>
-        [data-testid="stToolbar"],
+        [data-testid="stHeader"] {
+            background: transparent !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+        [data-testid="stToolbar"] {
+            visibility: visible !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+        section[data-testid="stSidebar"],
+        [data-testid="stSidebarHeader"],
+        [data-testid="stSidebarCollapseButton"],
+        [data-testid="stExpandSidebarButton"],
+        [data-testid="stSidebarCollapsedControl"],
+        [data-testid="collapsedControl"] {
+            visibility: visible !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
         [data-testid="stToolbarActions"],
         [data-testid="stMainMenu"],
         [data-testid="stAppDeployButton"],
@@ -4113,7 +4132,9 @@ if wants_admin:
         <style>
             section[data-testid="stSidebar"],
             div[data-testid="stSidebarCollapsedControl"],
-            div[data-testid="collapsedControl"] {
+            div[data-testid="collapsedControl"],
+            [data-testid="stExpandSidebarButton"],
+            [data-testid="stSidebarCollapseButton"] {
                 display: none !important;
             }
         </style>
