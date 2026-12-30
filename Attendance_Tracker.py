@@ -20,7 +20,38 @@ try:
 except ImportError:
     HAS_FPDF = False
 
-st.set_page_config(page_title="Advanced Attendance & Salary System", layout="wide", page_icon="📅")
+st.set_page_config(page_title="Advanced Attendance & Salary System", layout="wide", page_icon=":material/event_available:")
+
+# Modern Vector Brand Logo & Inline UI Icons (Retina-sharp, Dark/Light Theme Native)
+def _app_logo_svg(size=34):
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" '
+        f'style="flex-shrink:0;vertical-align:middle;filter:drop-shadow(0 3px 8px rgba(16,185,129,0.28));">'
+        '<defs><linearGradient id="attLogoGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">'
+        '<stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#0d9488"/></linearGradient></defs>'
+        '<rect width="40" height="40" rx="11" fill="url(#attLogoGrad)"/>'
+        '<rect x="9.5" y="12" width="21" height="18.5" rx="3.5" stroke="#ffffff" stroke-width="2.2"/>'
+        '<path d="M9.5 17.5H30.5" stroke="#ffffff" stroke-width="2"/>'
+        '<path d="M15 9.2V13.6M25 9.2V13.6" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>'
+        '<path d="M15.8 23.8L18.6 26.5L24.5 20.8" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+        '</svg>'
+    )
+
+_SVG_PATHS = {
+    "shield": '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+    "lock": '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    "key": '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+    "bolt": '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    "check": '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+}
+
+def _ui_svg(name, size=18, color="currentColor"):
+    p = _SVG_PATHS.get(name, "")
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" '
+        f'stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" '
+        f'style="flex-shrink:0;vertical-align:middle;display:inline-block;">{p}</svg>'
+    )
 
 # ==========================================
 # 1. CONSTANTS, HTTP SESSION & CORE UTILS
@@ -191,8 +222,8 @@ if not st.session_state.get("emp_dict") or "_error" in st.session_state.get("emp
     fetched = fetch_employee_dict()
     if "_error" in fetched:
         fetch_employee_dict.clear()
-        st.error(f"⚠️ Database Load Error: {fetched['_error']}")
-        if st.button("🔄 Retry Connection"):
+        st.error(f"Database Load Error: {fetched['_error']}", icon=":material/error:")
+        if st.button("Retry Connection", icon=":material/sync:"):
             st.rerun()
         st.stop()
     st.session_state.emp_dict = fetched
@@ -846,22 +877,22 @@ def generate_all_employees_salary_excel(df_master, month_str, year_val):
             ws.column_dimensions[cl].width = min(max([len(str(ws.cell(r, c).value or "")) for r in range(2, tr + 1)] + [10]) + 4, 28)
     return out.getvalue()
 
-def _render_slip_downloads(slip_data, emp_name, m_str, y_val, profile, col_x, col_p, kp="", lbl_x="📄 Excel Slip", lbl_p="📕 PDF Slip"):
+def _render_slip_downloads(slip_data, emp_name, m_str, y_val, profile, col_x, col_p, kp="", lbl_x="Excel Slip", lbl_p="PDF Slip"):
     with col_x:
         if HAS_XLSXWRITER:
-            st.download_button(lbl_x, generate_excel_slip(slip_data, emp_name, m_str, y_val), f"{emp_name}_Salary_Slip_{m_str}_{y_val}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=False, key=f"dl_x_{kp}" if kp else None)
+            st.download_button(lbl_x, generate_excel_slip(slip_data, emp_name, m_str, y_val), f"{emp_name}_Salary_Slip_{m_str}_{y_val}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", icon=":material/table_view:", use_container_width=False, key=f"dl_x_{kp}" if kp else None)
         else:
-            st.caption("⚠️ Add `xlsxwriter`")
+            st.caption(":material/warning: Add `xlsxwriter`")
     with col_p:
         if HAS_FPDF:
             hols = count_public_holidays_in_month(int(y_val), MONTH_DICT.get(normalize_month_str(m_str), 1))
-            st.download_button(lbl_p, generate_pdf_slip(slip_data, emp_name, m_str, y_val, profile, paid_holidays_count=hols), f"{emp_name}_Salary_Slip_{m_str}_{y_val}.pdf", "application/pdf", use_container_width=False, key=f"dl_p_{kp}" if kp else None)
+            st.download_button(lbl_p, generate_pdf_slip(slip_data, emp_name, m_str, y_val, profile, paid_holidays_count=hols), f"{emp_name}_Salary_Slip_{m_str}_{y_val}.pdf", "application/pdf", icon=":material/picture_as_pdf:", use_container_width=False, key=f"dl_p_{kp}" if kp else None)
         else:
-            st.caption("⚠️ Add `fpdf`")
+            st.caption(":material/warning: Add `fpdf`")
 
 def _render_profile_form(emp_name, all_profiles, prof_ver, is_admin):
     m_key, d = find_profile_data(all_profiles, emp_name)
-    btn_lbl = "💾 Save Profile to Cloud" if is_admin else "💾 Save Profile Details"
+    btn_lbl = "Save Profile to Cloud" if is_admin else "Save Profile Details"
     with st.form(f"prof_form_{'adm' if is_admin else 'emp'}_{emp_name}_{prof_ver}"):
         c1, c2, c3, c4 = st.columns(4)
         with c1:
@@ -880,7 +911,7 @@ def _render_profile_form(emp_name, all_profiles, prof_ver, is_admin):
             p_desig = st.text_input("Designation", value=d.get("designation", ""), placeholder="Enter designation...")
             p_uan = st.text_input("UAN", value=d.get("uan", ""), placeholder="Enter UAN...")
             p_ac = st.text_input("Bank A/c No", value=d.get("bank_ac", ""), placeholder="Enter A/c No...")
-        if st.form_submit_button(btn_lbl, type="primary", use_container_width=False):
+        if st.form_submit_button(btn_lbl, icon=":material/save:", type="primary", use_container_width=False):
             upd = dict(all_profiles)
             if m_key != emp_name and m_key in upd:
                 del upd[m_key]
@@ -891,7 +922,7 @@ def _render_profile_form(emp_name, all_profiles, prof_ver, is_admin):
             }
             save_profiles(upd)
             st.session_state["prof_form_ver"] = prof_ver + 1
-            st.session_state.flash_msg = f"✅ Profile saved for {emp_name}!"
+            st.session_state.flash_msg = f"Profile saved for {emp_name}!"
             st.rerun()
 
 # ==========================================
@@ -940,7 +971,9 @@ input[aria-label="Department"],input[aria-label="Designation"],input[aria-label=
 input::placeholder,textarea::placeholder,[data-baseweb="input"] input::placeholder,[data-baseweb="base-input"] input::placeholder,[data-baseweb="select"] input::placeholder{color:var(--text-color)!important;opacity:0.42!important;font-weight:400!important;text-transform:none!important;}
 [data-testid="stSelectbox"] [data-baseweb="select"] div[value=""],[data-testid="stMultiSelect"] [data-baseweb="select"] div[value=""]{color:var(--text-color)!important;opacity:0.42!important;font-weight:400!important;}
 @keyframes instantHide{to{opacity:0;max-height:0;padding:0;margin:0;border:none;overflow:hidden;}}
-.auto-hide-success,.auto-hide-error{color:var(--text-color);font-weight:600;padding:16px;border-radius:8px;margin-bottom:1rem;animation:instantHide 0s 5s forwards;}
+.auto-hide-success,.auto-hide-error{display:flex;align-items:center;gap:10px;color:var(--text-color);font-weight:600;padding:14px 16px;border-radius:10px;margin-bottom:1rem;animation:instantHide 0s 5s forwards;}
+[data-testid="stIconMaterial"]{vertical-align:middle!important;}
+[class*="st-key-nav_active_"] button [data-testid="stIconMaterial"]{color:#2ecc71!important;}
 .auto-hide-success{background-color:rgba(29,169,85,0.2);border:1px solid rgba(29,169,85,0.5);}
 .auto-hide-error{background-color:rgba(255,43,43,0.2);border:1px solid rgba(255,43,43,0.5);}
 div[data-testid="InputInstructions"]{display:none!important;}
@@ -992,13 +1025,13 @@ if not st.session_state.is_logged_in:
         entered = str(st.session_state.get(pwd_k, "")).strip()
         if not entered:
             if from_btn:
-                st.session_state["login_err_msg"] = "❌ Please enter your Password!"
+                st.session_state["login_err_msg"] = "Please enter your Password!"
             return
         cp = str(st.session_state.emp_dict.get(u_name, {}).get("password", DEFAULT_EMP_PWD)).strip()
         if entered == cp:
             st.session_state.update({"is_logged_in": True, "user_role": "Employee", "current_user": u_name, "session_token": create_cloud_session(u_name, "Employee", cp), "login_err_msg": ""})
         else:
-            st.session_state["login_err_msg"] = "❌ Incorrect Password!"
+            st.session_state["login_err_msg"] = "Incorrect Password!"
 
     def _clear_login_err():
         st.session_state["login_err_msg"] = ""
@@ -1007,13 +1040,13 @@ if not st.session_state.is_logged_in:
     _, col_l, _ = st.columns([2.5, 5, 2.5])
     with col_l:
         with st.container(border=True):
-            st.markdown("<h2 class='login-card-marker' style='text-align:center;margin-top:0;'>📅 Advanced Attendance & Salary</h2>", unsafe_allow_html=True)
+            st.markdown(f"<h2 class='login-card-marker' style='display:flex;align-items:center;justify-content:center;gap:12px;margin-top:0;font-weight:700;letter-spacing:-0.01em;'>{_app_logo_svg(34)}<span>Advanced Attendance & Salary</span></h2>", unsafe_allow_html=True)
             if is_admin_portal:
-                st.markdown("""<style>div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"])){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:10px!important;}div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="stColumn"],div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="column"]{flex:0 0 auto!important;width:fit-content!important;min-width:0!important;}div:has(.login-card-marker) .st-key-adm_unlock_btn,div:has(.login-card-marker) .st-key-adm_back_emp_btn,div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"]>button,div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"]>button{width:fit-content!important;min-width:0!important;white-space:nowrap!important;}</style><p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🛡️ Administrator Portal</p>""", unsafe_allow_html=True)
-                admin_pwd = st.text_input("🔑 Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
+                st.markdown("""<style>div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"])){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:10px!important;}div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="stColumn"],div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="column"]{flex:0 0 auto!important;width:fit-content!important;min-width:0!important;}div:has(.login-card-marker) .st-key-adm_unlock_btn,div:has(.login-card-marker) .st-key-adm_back_emp_btn,div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"]>button,div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"]>button{width:fit-content!important;min-width:0!important;white-space:nowrap!important;}</style>""" + f"<p style='display:flex;align-items:center;justify-content:center;gap:8px;font-size:1.05rem;opacity:0.85;margin-bottom:20px;'>{_ui_svg('shield', 18, '#38bdf8')}<span>Administrator Portal</span></p>", unsafe_allow_html=True)
+                admin_pwd = st.text_input(":material/key: Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
                 ac1, ac2 = st.columns(2, gap="small")
-                b_adm = ac1.button("Unlock Admin", type="primary", use_container_width=False, key="adm_unlock_btn")
-                b_emp = ac2.button("← Employee Login", use_container_width=False, key="adm_back_emp_btn")
+                b_adm = ac1.button("Unlock Admin", icon=":material/login:", type="primary", use_container_width=False, key="adm_unlock_btn")
+                b_emp = ac2.button("Employee Login", icon=":material/arrow_back:", use_container_width=False, key="adm_back_emp_btn")
                 if b_emp:
                     st.session_state["login_err_msg"] = ""
                     st.query_params.pop("admin", None)
@@ -1025,16 +1058,16 @@ if not st.session_state.is_logged_in:
                         st.query_params.pop("admin", None)
                         st.session_state.session_token = create_cloud_session("Administrator", "Admin", cp)
                         st.rerun()
-                    st.error("❌ Incorrect Admin Password!")
+                    st.error("Incorrect Admin Password!", icon=":material/error:")
             else:
-                st.markdown("<p style='text-align:center;font-size:1.1rem;opacity:0.85;margin-bottom:20px;'>🔒 Please Login to Continue</p>", unsafe_allow_html=True)
-                login_user = st.selectbox("Select Your Profile", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="login_select", on_change=_clear_login_err)
+                st.markdown(f"<p style='display:flex;align-items:center;justify-content:center;gap:8px;font-size:1.05rem;opacity:0.85;margin-bottom:20px;'>{_ui_svg('lock', 17, '#10b981')}<span>Please Login to Continue</span></p>", unsafe_allow_html=True)
+                login_user = st.selectbox(":material/person: Select Your Profile", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="login_select", on_change=_clear_login_err)
                 if login_user:
                     pk = f"login_pwd_{login_user}"
-                    st.text_input("🔑 Enter Password", type="password", placeholder="Enter your password...", key=pk, on_change=_do_emp_login, args=(login_user, pk))
-                    st.button("Unlock", type="primary", on_click=_do_emp_login, args=(login_user, pk, True))
+                    st.text_input(":material/key: Enter Password", type="password", placeholder="Enter your password...", key=pk, on_change=_do_emp_login, args=(login_user, pk))
+                    st.button("Unlock", icon=":material/login:", type="primary", on_click=_do_emp_login, args=(login_user, pk, True))
                     if st.session_state.get("login_err_msg"):
-                        st.error(st.session_state["login_err_msg"])
+                        st.error(st.session_state["login_err_msg"], icon=":material/error:")
     st.stop()
 
 # --- MANDATORY FIRST-TIME / DEFAULT PASSWORD CHANGE ---
@@ -1048,41 +1081,42 @@ if is_employee_unlocked:
         _, col_fp, _ = st.columns([2.5, 5, 2.5])
         with col_fp:
             with st.container(border=True):
-                st.markdown("<h3 style='text-align:center;margin-top:0;'>🔐 Password Change Required</h3>", unsafe_allow_html=True)
-                st.warning(f"Hi **{st.session_state.current_user}**, default password (`{up or DEFAULT_EMP_PWD}`) cannot be kept. Please set a new personal password (min 4 chars) to continue.")
+                st.markdown(f"<h3 style='display:flex;align-items:center;justify-content:center;gap:10px;margin-top:0;'>{_ui_svg('key', 22, '#f59e0b')}<span>Password Change Required</span></h3>", unsafe_allow_html=True)
+                st.warning(f"Hi **{st.session_state.current_user}**, default password (`{up or DEFAULT_EMP_PWD}`) cannot be kept. Please set a new personal password (min 4 chars) to continue.", icon=":material/warning:")
                 with st.form("force_pwd_change_form"):
-                    f_np = st.text_input("🔑 New Password", type="password", placeholder="Enter new password (min 4 chars)...")
-                    f_cp = st.text_input("🔑 Confirm New Password", type="password", placeholder="Re-enter new password...")
+                    f_np = st.text_input(":material/key: New Password", type="password", placeholder="Enter new password (min 4 chars)...")
+                    f_cp = st.text_input(":material/key: Confirm New Password", type="password", placeholder="Re-enter new password...")
                     fc1, fc2 = st.columns(2)
-                    b_save = fc1.form_submit_button("💾 Save & Continue", type="primary", use_container_width=True)
-                    b_out = fc2.form_submit_button("🚪 Logout", use_container_width=True)
+                    b_save = fc1.form_submit_button("Save & Continue", icon=":material/save:", type="primary", use_container_width=True)
+                    b_out = fc2.form_submit_button("Logout", icon=":material/logout:", use_container_width=True)
                 if b_out:
                     logout(); st.rerun()
                 if b_save:
                     np_c, cp_c = f_np.strip(), f_cp.strip()
                     if len(np_c) < 4:
-                        st.error("❌ Password must be at least 4 characters long!")
+                        st.error("Password must be at least 4 characters long!", icon=":material/error:")
                     elif np_c in (blocked_pwds | {up}):
-                        st.error("❌ You cannot use a default password (e.g. 123 / 1234) or your current password!")
+                        st.error("You cannot use a default password (e.g. 123 / 1234) or your current password!", icon=":material/error:")
                     elif np_c != cp_c:
-                        st.error("❌ New Password and Confirm Password do not match!")
+                        st.error("New Password and Confirm Password do not match!", icon=":material/error:")
                     else:
                         cd = st.session_state.emp_dict.copy()
                         cd[st.session_state.current_user].update({"password": np_c, "must_change_pwd": False, "default_pwd": def_p})
                         save_employee_dict(cd)
                         update_cloud_session_pwd(st.session_state.get("session_token"), np_c)
-                        st.session_state.flash_msg = "✅ Password updated successfully! You can now access the application."
+                        st.session_state.flash_msg = "Password updated successfully! You can now access the application."
                         st.rerun()
         st.stop()
 
-st.markdown("""<style>[data-testid="stMain"],section.main{padding-bottom:24px!important;}.block-container,[data-testid="stMainBlockContainer"]{flex:0 0 auto!important;height:auto!important;width:calc(100% - 36px)!important;max-width:calc(100% - 36px)!important;min-height:calc(100vh - 44px)!important;margin:18px auto 24px auto!important;padding:1.4rem 1.8rem 2rem 1.8rem!important;border:1px solid rgba(128,128,128,0.22)!important;border-radius:18px!important;background-color:transparent!important;box-shadow:none!important;box-sizing:border-box!important;}@media (max-width:768px){[data-testid="stMain"],section.main{padding-bottom:16px!important;}.block-container,[data-testid="stMainBlockContainer"]{width:calc(100% - 14px)!important;max-width:calc(100% - 14px)!important;min-height:calc(100dvh - 26px)!important;margin:10px auto 16px auto!important;padding:1rem 0.7rem 1.5rem 0.7rem!important;border-radius:14px!important;}}</style><h1 style='text-align:center;margin:0;padding:0.2rem 0 0.8rem 0;'>📅 Advanced Attendance & Salary Tracker</h1>""", unsafe_allow_html=True)
+st.markdown("""<style>[data-testid="stMain"],section.main{padding-bottom:24px!important;}.block-container,[data-testid="stMainBlockContainer"]{flex:0 0 auto!important;height:auto!important;width:calc(100% - 36px)!important;max-width:calc(100% - 36px)!important;min-height:calc(100vh - 44px)!important;margin:18px auto 24px auto!important;padding:1.4rem 1.8rem 2rem 1.8rem!important;border:1px solid rgba(128,128,128,0.22)!important;border-radius:18px!important;background-color:transparent!important;box-shadow:none!important;box-sizing:border-box!important;}@media (max-width:768px){[data-testid="stMain"],section.main{padding-bottom:16px!important;}.block-container,[data-testid="stMainBlockContainer"]{width:calc(100% - 14px)!important;max-width:calc(100% - 14px)!important;min-height:calc(100dvh - 26px)!important;margin:10px auto 16px auto!important;padding:1rem 0.7rem 1.5rem 0.7rem!important;border-radius:14px!important;}}</style>""" + f"<h1 style='display:flex;align-items:center;justify-content:center;gap:12px;margin:0;padding:0.2rem 0 0.8rem 0;font-weight:700;letter-spacing:-0.01em;'>{_app_logo_svg(36)}<span>Advanced Attendance & Salary Tracker</span></h1>", unsafe_allow_html=True)
 if st.session_state.flash_msg:
-    st.markdown(f'<div class="auto-hide-success">{st.session_state.flash_msg}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="auto-hide-success">{_ui_svg("check", 19, "#2ecc71")}<span>{st.session_state.flash_msg}</span></div>', unsafe_allow_html=True)
     st.session_state.flash_msg = ""
 
 hc1, hc2, hc3 = st.columns([8, 1, 1], vertical_alignment="center")
-hc1.markdown(f"👤 Logged in as: **{st.session_state.current_user}** ({st.session_state.user_role})")
-if hc2.button("🔄 Sync", use_container_width=True, key="hdr_sync_btn"):
+role_ico = ":material/admin_panel_settings:" if is_admin_unlocked else ":material/account_circle:"
+hc1.markdown(f"{role_ico} Logged in as: **{st.session_state.current_user}** ({st.session_state.user_role})")
+if hc2.button("Sync", icon=":material/sync:", use_container_width=True, key="hdr_sync_btn"):
     st.cache_data.clear()
     st.session_state.cached_data.clear()
     st.session_state.cached_holidays = None
@@ -1090,19 +1124,28 @@ if hc2.button("🔄 Sync", use_container_width=True, key="hdr_sync_btn"):
     if "_error" not in se:
         st.session_state.emp_dict = se
         st.session_state.emp_list = sorted([k for k in se if k != "Administrator"])
-    st.session_state.flash_msg = "✅ Cloud data synced!"
+    st.session_state.flash_msg = "Cloud data synced!"
     st.rerun()
-if hc3.button("🚪 Logout", use_container_width=True, key="hdr_logout_btn"):
+if hc3.button("Logout", icon=":material/logout:", use_container_width=True, key="hdr_logout_btn"):
     logout(); st.rerun()
 
-nav_options = ["📝 Add Attendance", "🌴 Holiday Calendar", "📊 Dashboard & History", "💰 Salary & Payroll", "👤 Profile"] + (["⚙️ Manage Employees"] if is_admin_unlocked else []) + ["🔑 Change Password"]
+nav_items = [
+    ("Add Attendance", ":material/edit_calendar:"),
+    ("Holiday Calendar", ":material/calendar_month:"),
+    ("Dashboard & History", ":material/analytics:"),
+    ("Salary & Payroll", ":material/payments:"),
+    ("Profile", ":material/person:"),
+] + ([("Manage Employees", ":material/manage_accounts:")] if is_admin_unlocked else []) + [
+    ("Change Password", ":material/lock_reset:")
+]
+nav_options = [lbl for lbl, _ in nav_items]
 if st.session_state.get("active_nav_tab") not in nav_options:
     ti = get_query_param("tab")
     st.session_state.active_nav_tab = nav_options[int(ti)] if (ti and str(ti).isdigit() and 0 <= int(ti) < len(nav_options)) else nav_options[0]
 
-for idx, (col, opt) in enumerate(zip(st.columns(len(nav_options), gap="small"), nav_options)):
+for idx, (col, (opt, ico)) in enumerate(zip(st.columns(len(nav_items), gap="small"), nav_items)):
     bk = f"nav_active_{idx}" if st.session_state.active_nav_tab == opt else f"nav_idle_{idx}"
-    if col.button(opt, key=bk, use_container_width=False):
+    if col.button(opt, icon=ico, key=bk, use_container_width=False):
         st.session_state.active_nav_tab = opt
         try:
             st.query_params["tab"] = str(idx)
@@ -1110,17 +1153,17 @@ for idx, (col, opt) in enumerate(zip(st.columns(len(nav_options), gap="small"), 
             pass
         st.rerun()
 
-st.markdown("<hr style='margin:-16px 0 18px 0;border:none;border-top:1px solid rgba(255,255,255,0.15);'>", unsafe_allow_html=True)
+st.markdown("<hr style='margin:-16px 0 18px 0;border:none;border-top:1px solid rgba(128,128,128,0.22);'>", unsafe_allow_html=True)
 selected_tab = st.session_state.active_nav_tab
 
 # ==========================================
 # TAB 1: ADD ATTENDANCE (MANUAL, PENDING & BULK)
 # ==========================================
-if selected_tab == "📝 Add Attendance":
-    entry_mode = st.radio("Choose Entry Method:", ["✏️ Manual Entry", "📂 Bulk Upload (Excel/CSV)"], horizontal=True)
+if selected_tab == "Add Attendance":
+    entry_mode = st.radio("Choose Entry Method:", [":material/edit_note: Manual Entry", ":material/upload_file: Bulk Upload (Excel/CSV)"], horizontal=True)
     st.divider()
 
-    if entry_mode == "✏️ Manual Entry":
+    if entry_mode == ":material/edit_note: Manual Entry":
         if is_admin_unlocked:
             target_emp = st.columns([3, 7])[0].selectbox("Select Employee to Add Attendance", options=st.session_state.emp_list, index=None, placeholder="Select an Employee...")
         else:
@@ -1174,13 +1217,13 @@ if selected_tab == "📝 Add Attendance":
             entry_status = c2.selectbox("Status", status_opts, key="manual_status")
             in_time = c3.time_input("In Time", key="manual_in_time")
             out_time = c4.time_input("Out Time", key="manual_out_time")
-            submit = c5.button("Save Entry", type="primary", key=f"save_btn_{st.session_state.form_reset_counter}")
+            submit = c5.button("Save Entry", icon=":material/save:", type="primary", key=f"save_btn_{st.session_state.form_reset_counter}")
 
         if submit:
             if not target_emp:
-                st.error("Please select an Employee Name!")
+                st.error("Please select an Employee Name!", icon=":material/error:")
             elif out_time < in_time and entry_status not in ("PL", "LWP", "Absent"):
-                st.error("Out Time cannot be before In Time for a single shift!")
+                st.error("Out Time cannot be before In Time for a single shift!", icon=":material/error:")
             else:
                 ts = get_sheet_name(entry_date)
                 df_m = st.session_state.cached_data.setdefault(ts, load_data(ts)).copy()
@@ -1188,21 +1231,21 @@ if selected_tab == "📝 Add Attendance":
                 in_s, out_s = in_time.strftime("%H:%M"), out_time.strftime("%H:%M")
                 df_m, res_tag = _upsert_att_entry(df_m, target_emp, ds, d_str, in_s, out_s, entry_status, hols_curr, is_admin=is_admin_unlocked)
                 if res_tag == "overlap":
-                    st.error(f"⚠️ Overlap Error: The entered time ({in_s} to {out_s}) overlaps with an already existing entry!")
+                    st.error(f"Overlap Error: The entered time ({in_s} to {out_s}) overlaps with an already existing entry!", icon=":material/warning:")
                 else:
                     save_data(df_m, ts)
-                    st.session_state.flash_msg = f"✅ {'Additional punch added' if res_tag == 'updated' else 'Record saved'} for {target_emp} on {ds}!"
+                    st.session_state.flash_msg = f"{'Additional punch added' if res_tag == 'updated' else 'Record saved'} for {target_emp} on {ds}!"
                     st.session_state.update({"filter_month_dash": ts, "last_edited": f"{target_emp}_{ds}", "form_reset_counter": st.session_state.form_reset_counter + 1})
                     st.rerun()
 
         st.divider()
         pend_title = (target_emp or 'All Employees') if is_admin_unlocked else target_emp
-        st.subheader(f"⏳ Pending Attendance & Bulk Entry ({pend_title})")
+        st.subheader(f":material/pending_actions: Pending Attendance & Bulk Entry ({pend_title})")
         all_sh = list(dict.fromkeys(get_all_sheet_names() + [today_sheet]))
         pend_opts = sorted(all_sh, key=_parse_sheet_ym, reverse=True)
         pf1, pf2, _ = st.columns([2, 3, 5], vertical_alignment="bottom")
-        sel_pm = pf1.selectbox("📅 Select Month", options=pend_opts, key="pend_bulk_month")
-        sel_all = pf2.checkbox("✅ Select All Pending Rows", value=False, key=f"sel_all_pend_{sel_pm}_{target_emp or 'ALL'}_{st.session_state.form_reset_counter}")
+        sel_pm = pf1.selectbox(":material/calendar_month: Select Month", options=pend_opts, key="pend_bulk_month")
+        sel_all = pf2.checkbox(":material/select_all: Select All Pending Rows", value=False, key=f"sel_all_pend_{sel_pm}_{target_emp or 'ALL'}_{st.session_state.form_reset_counter}")
 
         py, pm = _parse_sheet_ym(sel_pm)
         m_start, m_end = date(py, pm, 1), date(py, pm, calendar.monthrange(py, pm)[1])
@@ -1226,10 +1269,10 @@ if selected_tab == "📝 Add Attendance":
                 },
                 key=f"pend_bulk_ed_{sel_pm}_{sel_all}_{target_emp or 'ALL'}_{st.session_state.form_reset_counter}"
             )
-            if st.button("💾 Save Selected Pending Entries", type="primary", use_container_width=False, key="save_pending_bulk_btn"):
+            if st.button("Save Selected Pending Entries", icon=":material/save:", type="primary", use_container_width=False, key="save_pending_bulk_btn"):
                 to_save = ed_p[ed_p["Mark"] == True]
                 if to_save.empty:
-                    st.warning("⚠️ Please tick at least one row in the 'Mark' column to save.")
+                    st.warning("Please tick at least one row in the 'Mark' column to save.", icon=":material/warning:")
                 else:
                     df_t, saved, skipped = df_ps.copy(), 0, 0
                     for _, r in to_save.iterrows():
@@ -1247,21 +1290,21 @@ if selected_tab == "📝 Add Attendance":
                             saved += 1
                     if saved:
                         save_data(df_t, sel_pm)
-                        st.session_state.update({"filter_month_dash": sel_pm, "form_reset_counter": st.session_state.form_reset_counter + 1, "flash_msg": f"✅ {saved} pending entry(s) saved for {sel_pm}!" + (f" ({skipped} skipped)" if skipped else "")})
+                        st.session_state.update({"filter_month_dash": sel_pm, "form_reset_counter": st.session_state.form_reset_counter + 1, "flash_msg": f"{saved} pending entry(s) saved for {sel_pm}!" + (f" ({skipped} skipped)" if skipped else "")})
                         st.rerun()
-                    st.error("⚠️ Could not save selected entries (check for overlapping or invalid In/Out times).")
+                    st.error("Could not save selected entries (check for overlapping or invalid In/Out times).", icon=":material/warning:")
         else:
-            st.success(f"✅ No pending attendance for {sel_pm}!")
+            st.success(f"No pending attendance for {sel_pm}!", icon=":material/check_circle:")
 
-    elif entry_mode == "📂 Bulk Upload (Excel/CSV)":
-        st.subheader("📂 Upload Monthly Excel/CSV")
+    elif entry_mode == ":material/upload_file: Bulk Upload (Excel/CSV)":
+        st.subheader(":material/upload_file: Upload Monthly Excel/CSV")
         with st.columns([6, 4])[0]:
             st.markdown("**Instructions:** Columns required: `Employee Name`, `Date` (DD/MM/YYYY), `In Time` (HH:MM), `Out Time` (HH:MM), `Status` (Optional). Overlap protection auto-skips duplicates.")
             if not is_admin_unlocked:
-                st.info(f"ℹ️ You can upload attendance records for your own profile (**{st.session_state.current_user}**) only.")
+                st.info(f"You can upload attendance records for your own profile (**{st.session_state.current_user}**) only.", icon=":material/info:")
             tpl_names = ["Manoj Kumar", "Ramesh Patel", "Suresh Desai"] if is_admin_unlocked else [st.session_state.current_user] * 3
             tpl = pd.DataFrame({"Employee Name": tpl_names, "Date": ["01/11/2026", "02/11/2026", "03/11/2026"], "In Time": ["08:00", "09:15", ""], "Out Time": ["18:00", "18:00", ""], "Status": ["Regular", "Holiday", "PL"]})
-            st.download_button("📥 Download CSV Template", tpl.to_csv(index=False).encode('utf-8'), "Attendance_Template.csv", "text/csv")
+            st.download_button("Download CSV Template", tpl.to_csv(index=False).encode('utf-8'), "Attendance_Template.csv", "text/csv", icon=":material/download:")
             st.write("")
             up_f = st.file_uploader("Upload CSV or Excel file", type=["csv", "xlsx"])
             if up_f is not None:
@@ -1269,10 +1312,10 @@ if selected_tab == "📝 Add Attendance":
                     df_up = pd.read_csv(up_f) if up_f.name.endswith('.csv') else pd.read_excel(up_f)
                     req = ["Employee Name", "Date", "In Time", "Out Time"]
                     if not all(c in df_up.columns for c in req):
-                        st.error(f"Missing required columns! Required: {req}")
+                        st.error(f"Missing required columns! Required: {req}", icon=":material/error:")
                     else:
                         st.dataframe(df_up.head(3), use_container_width=True)
-                        if st.button("🚀 Process & Upload Bulk Data", type="primary"):
+                        if st.button("Process & Upload Bulk Data", icon=":material/cloud_upload:", type="primary"):
                             ok, hols = 0, get_flat_holiday_dates()
                             allowed_map = {e.strip().lower(): e for e in (st.session_state.emp_list if is_admin_unlocked else [st.session_state.current_user])}
                             for d_val, grp in df_up.groupby('Date'):
@@ -1296,7 +1339,7 @@ if selected_tab == "📝 Add Attendance":
                                 if changed:
                                     save_data(df_db, sn)
                             st.session_state.form_reset_counter += 1
-                            st.session_state.flash_msg = f"✅ Successfully processed {ok} valid records!"
+                            st.session_state.flash_msg = f"Successfully processed {ok} valid records!"
                             st.rerun()
                 except Exception as e:
                     st.error(f"Error reading file: {e}")
@@ -1304,60 +1347,60 @@ if selected_tab == "📝 Add Attendance":
 # ==========================================
 # TAB 2: HOLIDAY CALENDAR
 # ==========================================
-elif selected_tab == "🌴 Holiday Calendar":
-    st.subheader("🌴 Holiday Calendar")
+elif selected_tab == "Holiday Calendar":
+    st.subheader(":material/calendar_month: Holiday Calendar")
     if st.session_state.cached_holidays is None:
         st.session_state.cached_holidays = load_holidays_data()
     hol_data = st.session_state.cached_holidays
 
     if is_admin_unlocked:
-        st.info("🔓 You have Administrator access to manage holidays.")
+        st.info("You have Administrator access to manage holidays.", icon=":material/admin_panel_settings:")
         with st.form("add_holiday_form"):
             c1, c2, c3, c4, _ = st.columns([1.5, 1.5, 2.5, 1.5, 2], vertical_alignment="bottom")
             fd = c1.date_input("From Date", value=get_ist_today(), format="DD/MM/YYYY")
             td = c2.date_input("To Date", value=fd, format="DD/MM/YYYY")
             hr = c3.text_input("Occasion / Reason", placeholder="e.g. Diwali Holidays")
-            add_h = c4.form_submit_button("➕ Add Holiday", type="primary")
+            add_h = c4.form_submit_button("Add Holiday", icon=":material/add_circle:", type="primary")
         if add_h:
             if td < fd:
-                st.error("⚠️ 'To Date' cannot be before 'From Date'!")
+                st.error("'To Date' cannot be before 'From Date'!", icon=":material/warning:")
             elif not hr.strip():
-                st.error("⚠️ Please enter a Reason!")
+                st.error("Please enter a Reason!", icon=":material/warning:")
             else:
                 dc = (td - fd).days + 1
                 hol_data[str(uuid.uuid4())[:8]] = {"from": fd.strftime("%d/%m/%Y"), "to": td.strftime("%d/%m/%Y"), "reason": _fmt_proper(hr), "days": dc}
                 save_holidays_data(hol_data)
-                st.session_state.flash_msg = f"✅ Holiday Range Added! ({dc} Days)"
+                st.session_state.flash_msg = f"Holiday Range Added! ({dc} Days)"
                 st.rerun()
 
         if hol_data:
-            st.write("### 📅 Existing Holidays")
+            st.write("### :material/event_note: Existing Holidays")
             with st.columns([6, 4])[0]:
                 for hid, hi in list(hol_data.items()):
                     with st.container(border=True):
-                        c1, c2, c3, c4 = st.columns([3, 3, 1, 1], vertical_alignment="center")
-                        c1.write(f"🗓️ **{hi['from']}** to **{hi['to']}**")
-                        c2.write(f"✨ {hi['reason']} ({hi['days']} Days)")
-                        if c3.button("✏️ Edit", key=f"edit_{hid}", use_container_width=True):
+                        c1, c2, c3, c4 = st.columns([3, 3, 1.1, 1.1], vertical_alignment="center")
+                        c1.write(f":material/date_range: **{hi['from']}** to **{hi['to']}**")
+                        c2.write(f":material/celebration: {hi['reason']} ({hi['days']} Days)")
+                        if c3.button("Edit", icon=":material/edit:", key=f"edit_{hid}", use_container_width=True):
                             st.session_state[f"edit_mode_{hid}"] = not st.session_state.get(f"edit_mode_{hid}", False); st.rerun()
-                        if c4.button("🗑️ Delete", key=f"del_{hid}", use_container_width=True):
+                        if c4.button("Delete", icon=":material/delete:", key=f"del_{hid}", use_container_width=True):
                             del hol_data[hid]; save_holidays_data(hol_data)
-                            st.session_state.flash_msg = "✅ Holiday entry deleted successfully!"; st.rerun()
+                            st.session_state.flash_msg = "Holiday entry deleted successfully!"; st.rerun()
                         if st.session_state.get(f"edit_mode_{hid}", False):
                             with st.form(f"edit_form_{hid}"):
-                                ec1, ec2, ec3, ec4 = st.columns([1.5, 1.5, 2, 1], vertical_alignment="bottom")
+                                ec1, ec2, ec3, ec4 = st.columns([1.5, 1.5, 2, 1.1], vertical_alignment="bottom")
                                 ef = ec1.date_input("From Date", value=datetime.strptime(hi['from'], "%d/%m/%Y").date(), format="DD/MM/YYYY", key=f"ef_{hid}")
                                 et = ec2.date_input("To Date", value=datetime.strptime(hi['to'], "%d/%m/%Y").date(), format="DD/MM/YYYY", key=f"et_{hid}")
                                 er = ec3.text_input("Reason", value=hi['reason'], placeholder="Enter occasion...", key=f"er_{hid}")
-                                if ec4.form_submit_button("💾 Save", type="primary"):
+                                if ec4.form_submit_button("Save", icon=":material/save:", type="primary"):
                                     if et < ef:
-                                        st.error("⚠️ 'To Date' cannot be before 'From Date'!")
+                                        st.error("'To Date' cannot be before 'From Date'!", icon=":material/warning:")
                                     else:
                                         hol_data[hid].update({"from": ef.strftime("%d/%m/%Y"), "to": et.strftime("%d/%m/%Y"), "reason": _fmt_proper(er), "days": (et - ef).days + 1})
                                         save_holidays_data(hol_data); st.session_state[f"edit_mode_{hid}"] = False
-                                        st.session_state.flash_msg = "✅ Holiday updated!"; st.rerun()
+                                        st.session_state.flash_msg = "Holiday updated!"; st.rerun()
     else:
-        st.write("### 📅 Upcoming / Declared Holidays")
+        st.write("### :material/event_note: Upcoming / Declared Holidays")
         if hol_data:
             df_h = pd.DataFrame([{"Reason": h['reason'], "From Date": h['from'], "To Date": h['to'], "Total Days": h['days']} for h in hol_data.values()])
             df_h['SortDate'] = pd.to_datetime(df_h['From Date'], format='%d/%m/%Y', errors='coerce')
@@ -1370,15 +1413,15 @@ elif selected_tab == "🌴 Holiday Calendar":
 # ==========================================
 # TAB 3: DASHBOARD & HISTORY (PARALLEL FETCH)
 # ==========================================
-elif selected_tab == "📊 Dashboard & History":
+elif selected_tab == "Dashboard & History":
     all_sh_raw = get_all_sheet_names()
     if current_month_str not in all_sh_raw:
         all_sh_raw.insert(0, current_month_str)
 
     cf1, cf2, _ = st.columns([2, 3.5, 4.5])
-    selected_sheet = cf1.selectbox("Select Month to View", ["All Months"] + all_sh_raw, key="filter_month_dash")
+    selected_sheet = cf1.selectbox(":material/calendar_month: Select Month to View", ["All Months"] + all_sh_raw, key="filter_month_dash")
     if is_admin_unlocked:
-        selected_emps = cf2.multiselect("👤 Select Employee(s)", options=st.session_state.emp_list, placeholder="All Employees (Select 1 or more...)", key="admin_emp_multiselect")
+        selected_emps = cf2.multiselect(":material/group: Select Employee(s)", options=st.session_state.emp_list, placeholder="All Employees (Select 1 or more...)", key="admin_emp_multiselect")
         selected_emp = selected_emps[0] if len(selected_emps) == 1 else "All Employees"
     else:
         selected_emps, selected_emp = [st.session_state.current_user], st.session_state.current_user
@@ -1422,13 +1465,13 @@ elif selected_tab == "📊 Dashboard & History":
         pl_cnt = int((df_disp["Status"] == "PL").sum())
         abs_cnt = int(df_disp["Status"].isin(["LWP", "Absent"]).sum())
 
-        st.subheader(f"📊 Summary Data ({selected_emps[0]})" if len(selected_emps) == 1 else (f"📊 Summary Data ({len(selected_emps)} Employees Selected)" if len(selected_emps) > 1 else "📊 Master Attendance Data (All Employees)"))
-        for col, lbl, val in zip(st.columns(5), ("🕒 Total Working Hrs", "🔥 Total OT Hrs", "⚠️ Total Late/Out Hrs", "🌴 Paid Leaves (PL)", "❌ Absent (LWP)"), (_mins_to_hm(reg_m), _mins_to_hm(ot_m), _mins_to_hm(late_m + out_m), pl_cnt, abs_cnt)):
+        st.subheader(f":material/analytics: Summary Data ({selected_emps[0]})" if len(selected_emps) == 1 else (f":material/analytics: Summary Data ({len(selected_emps)} Employees Selected)" if len(selected_emps) > 1 else ":material/analytics: Master Attendance Data (All Employees)"))
+        for col, lbl, val in zip(st.columns(5), (":material/schedule: Total Working Hrs", ":material/more_time: Total OT Hrs", ":material/warning: Total Late/Out Hrs", ":material/beach_access: Paid Leaves (PL)", ":material/event_busy: Absent (LWP)"), (_mins_to_hm(reg_m), _mins_to_hm(ot_m), _mins_to_hm(late_m + out_m), pl_cnt, abs_cnt)):
             col.metric(lbl, val)
         st.write(""); st.divider()
 
         hc1, hc2 = st.columns([8, 2], vertical_alignment="center")
-        hc1.subheader("📋 Attendance Records")
+        hc1.subheader(":material/list_alt: Attendance Records")
         buf = io.BytesIO()
         with pd.ExcelWriter(buf, engine='openpyxl') as w:
             sn_exp = selected_sheet if selected_sheet != "All Months" else "All_Months"
@@ -1475,8 +1518,8 @@ elif selected_tab == "📊 Dashboard & History":
                     c.fill, c.font = PatternFill('solid', fgColor='D9D9D9'), Font(bold=True)
                 for col_c in ws.columns:
                     ws.column_dimensions[get_column_letter(col_c[0].column)].width = max(len(str(c.value)) for c in col_c) + 2
-        hc2.download_button("⬇️ Download Excel", buf.getvalue(), f"Attendance_{selected_sheet}.xlsx".replace(" ", "_"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        st.markdown("💡 **Tip:** Click Edit or Delete to manage individual records.")
+        hc2.download_button("Download Excel", buf.getvalue(), f"Attendance_{selected_sheet}.xlsx".replace(" ", "_"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", icon=":material/download:")
+        st.markdown(":material/lightbulb: **Tip:** Click Edit or Delete to manage individual records.")
 
         for _, row in df_disp.iterrows():
             sc = "#ff4c4c" if row['Day'] == 'Sun' else ("#4da6ff" if (row['Status'] == 'Holiday' or row['Date'] in hols_hl) else ("#ffb366" if row['Status'] in ('PL', 'LWP', 'Absent') else ("#ffff66" if st.session_state.last_edited == f"{row['Employee Name']}_{row['Date']}" else "#5cd65c")))
@@ -1489,22 +1532,22 @@ elif selected_tab == "📊 Dashboard & History":
                     cols_r[0].markdown(f"""<div style="border-left:5px solid {sc};padding:4px 15px;border-radius:2px;"><span style="color:var(--text-color);opacity:0.7;font-size:0.9em;margin-right:15px;">{row['Date']} ({row['Day']})</span><strong style="font-size:1.05em;margin-right:15px;color:var(--text-color);">{row['Employee Name']}</strong><span style="font-size:0.95em;color:var(--text-color);opacity:0.8;">{row['Status']} | In: {row['In Time']} - Out: {row['Out Time']} | Total: <b>{row['Total Hours']}</b> <span style="font-size:0.9em;">(OT: {row['OT Hours']} | Late: {row['Late Hours']} | Out: {row['Out Hours']})</span></span></div>""", unsafe_allow_html=True)
 
                     if can_ed:
-                        if cols_r[1].button("✏️ Edit", key=f"e_{oi}_{osht}", use_container_width=True):
+                        if cols_r[1].button("Edit", icon=":material/edit:", key=f"e_{oi}_{osht}", use_container_width=True):
                             st.session_state.update({"edit_row": {"index": oi, "sheet": osht, "data": row}, "del_row": None}); st.rerun()
-                        if cols_r[2].button("🗑️ Del", key=f"d_{oi}_{osht}", use_container_width=True):
+                        if cols_r[2].button("Del", icon=":material/delete:", key=f"d_{oi}_{osht}", use_container_width=True):
                             st.session_state.update({"del_row": {"index": oi, "sheet": osht, "data": row}, "edit_row": None}); st.rerun()
 
                         if st.session_state.edit_row and st.session_state.edit_row["index"] == oi and st.session_state.edit_row["sheet"] == osht:
                             st.markdown("---")
                             rd = st.session_state.edit_row["data"]
                             with st.form(f"edit_form_hist_{oi}_{osht}"):
-                                ce1, ce2, ce3, ce4, ce5, ce6 = st.columns([1.5, 1.5, 1, 1, 0.8, 0.8], vertical_alignment="bottom")
+                                ce1, ce2, ce3, ce4, ce5, ce6 = st.columns([1.4, 1.4, 1, 1, 1, 1], vertical_alignment="bottom")
                                 e_dt = ce1.date_input("Date", value=datetime.strptime(rd["Date"], "%d/%m/%Y").date(), format="DD/MM/YYYY")
                                 stats = ["Regular", "Holiday", "PL", "LWP", "Absent"]
                                 e_st = ce2.selectbox("Status", stats, index=stats.index(rd.get("Status", "Regular")) if rd.get("Status") in stats else 0)
                                 e_in = ce3.text_input("In Time", value=rd["In Time"], placeholder="HH:MM")
                                 e_out = ce4.text_input("Out Time", value=rd["Out Time"], placeholder="HH:MM")
-                                b_u, b_c = ce5.form_submit_button("Save", type="primary", use_container_width=True), ce6.form_submit_button("Cancel", use_container_width=True)
+                                b_u, b_c = ce5.form_submit_button("Save", icon=":material/save:", type="primary", use_container_width=True), ce6.form_submit_button("Cancel", icon=":material/close:", use_container_width=True)
                                 if b_u:
                                     en, dse, ns = rd["Employee Name"].strip().title(), e_dt.strftime("%d/%m/%Y"), get_sheet_name(e_dt)
                                     df_o = st.session_state.cached_data.setdefault(osht, load_data(osht)).copy()
@@ -1515,7 +1558,7 @@ elif selected_tab == "📊 Dashboard & History":
                                         df_n = st.session_state.cached_data.setdefault(ns, load_data(ns)).copy()
                                         dup = not df_n[(df_n["Employee Name"].astype(str).str.strip().str.lower() == en.lower()) & (df_n["Date"] == dse)].empty
                                     if dup:
-                                        st.error("⚠️ An entry for this employee on this date already exists!")
+                                        st.error("An entry for this employee on this date already exists!", icon=":material/warning:")
                                     else:
                                         dye = e_dt.strftime("%a")
                                         th, lh, oh, oth = calculate_times(e_in, e_out, dye, e_st, dse in hols_hl)
@@ -1525,32 +1568,32 @@ elif selected_tab == "📊 Dashboard & History":
                                             ur.index = [oi]; df_o.update(ur); save_data(df_o, osht)
                                         else:
                                             save_data(df_o.drop(oi, errors='ignore'), osht); save_data(pd.concat([df_n, ur], ignore_index=True), ns)
-                                        st.session_state.update({"edit_row": None, "form_reset_counter": st.session_state.form_reset_counter + 1, "flash_msg": "✅ Record updated successfully!"}); st.rerun()
+                                        st.session_state.update({"edit_row": None, "form_reset_counter": st.session_state.form_reset_counter + 1, "flash_msg": "Record updated successfully!"}); st.rerun()
                                 if b_c:
                                     st.session_state.edit_row = None; st.rerun()
 
                         elif st.session_state.del_row and st.session_state.del_row["index"] == oi and st.session_state.del_row["sheet"] == osht:
                             st.markdown("---")
-                            st.warning(f"Are you sure you want to delete this record for {row['Employee Name']}?")
-                            cy, cn = st.columns([1, 10])
-                            if cy.button("Yes", type="primary", key=f"conf_d_{oi}_{osht}"):
+                            st.warning(f"Are you sure you want to delete this record for {row['Employee Name']}?", icon=":material/warning:")
+                            cy, cn = st.columns([1.2, 9.8])
+                            if cy.button("Yes", icon=":material/delete:", type="primary", key=f"conf_d_{oi}_{osht}"):
                                 df_o = st.session_state.cached_data.setdefault(osht, load_data(osht)).copy()
                                 save_data(df_o.drop(oi, errors='ignore'), osht)
-                                st.session_state.update({"del_row": None, "form_reset_counter": st.session_state.form_reset_counter + 1, "flash_msg": "✅ Entry permanently deleted!"}); st.rerun()
+                                st.session_state.update({"del_row": None, "form_reset_counter": st.session_state.form_reset_counter + 1, "flash_msg": "Entry permanently deleted!"}); st.rerun()
                             if cn.button("Cancel", key=f"canc_d_{oi}_{osht}"):
                                 st.session_state.del_row = None; st.rerun()
 
 # ==========================================
 # TAB 4: SALARY & PAYROLL (AUTO HOLIDAYS + MASTER EXPORT)
 # ==========================================
-elif selected_tab == "💰 Salary & Payroll":
+elif selected_tab == "Salary & Payroll":
     all_profiles = load_profiles()
     sal_cfg = {c: st.column_config.NumberColumn(format="₹ %,.0f") for c in MONEY_COLS}
     sal_cfg["TDS"] = st.column_config.NumberColumn(format="₹ %,.2f")
     for pc in ("Opening PL", "PL Used", "PL Balance"):
         sal_cfg[pc] = st.column_config.NumberColumn(format="%d")
 
-    sal_emp = st.columns([3, 7])[0].selectbox("👤 Select Employee for Salary", options=st.session_state.emp_list, placeholder="Select Employee...", key="sal_emp_select") if (is_admin_unlocked and st.session_state.emp_list) else ("" if is_admin_unlocked else st.session_state.current_user)
+    sal_emp = st.columns([3, 7])[0].selectbox(":material/person: Select Employee for Salary", options=st.session_state.emp_list, placeholder="Select Employee...", key="sal_emp_select") if (is_admin_unlocked and st.session_state.emp_list) else ("" if is_admin_unlocked else st.session_state.current_user)
 
     if not sal_emp:
         st.info("No employees found. Please add employees in 'Manage Employees' first.")
@@ -1581,9 +1624,9 @@ elif selected_tab == "💰 Salary & Payroll":
         kb = f"{st.session_state.sal_form_key}_{sal_emp.strip()}"
         with st.container(border=True):
             cm, cy, cu, ce = st.columns([1.2, 1.2, 1.3, 2.3], vertical_alignment="bottom")
-            unlock = cu.checkbox("🔓 Edit Any Month", value=False, key=f"sal_unlock_{kb}") if not is_new else True
-            sel_m = cm.selectbox("📅 Month", MONTH_ORDER, index=MONTH_ORDER.index(def_m) if def_m in MONTH_ORDER else 0, disabled=(not is_new and not unlock), key=f"sal_m_{kb}")
-            sel_y = cy.number_input("🗓️ Year", min_value=2024, max_value=2030, value=def_y, disabled=(not is_new and not unlock), key=f"sal_y_{kb}")
+            unlock = cu.checkbox(":material/lock_open: Edit Any Month", value=False, key=f"sal_unlock_{kb}") if not is_new else True
+            sel_m = cm.selectbox(":material/calendar_month: Month", MONTH_ORDER, index=MONTH_ORDER.index(def_m) if def_m in MONTH_ORDER else 0, disabled=(not is_new and not unlock), key=f"sal_m_{kb}")
+            sel_y = cy.number_input(":material/calendar_today: Year", min_value=2024, max_value=2030, value=def_y, disabled=(not is_new and not unlock), key=f"sal_y_{kb}")
             ce.text_input("Employee Name", value=sal_emp, disabled=True)
 
             sm_num = MONTH_DICT.get(normalize_month_str(sel_m), 1)
@@ -1592,7 +1635,7 @@ elif selected_tab == "💰 Salary & Payroll":
             phols = count_public_holidays_in_month(int(sel_y), sm_num)
             auto_wd = max(0, m_days - suns - phols)
             auto_wh = float(auto_wd * 10)
-            st.caption(f"📆 **{sel_m}'{int(sel_y)} Calendar:** {m_days} Days − {suns} Sundays − {phols} Public Holidays = **{auto_wd} Working Days ({int(auto_wh)} Hrs)**")
+            st.caption(f":material/date_range: **{sel_m}'{int(sel_y)} Calendar:** {m_days} Days − {suns} Sundays − {phols} Public Holidays = **{auto_wd} Working Days ({int(auto_wh)} Hrs)**")
 
         prof_ctc = _safe_float(emp_prof.get("base_salary"))
         fd = {"CTC": prof_ctc, "Working_Hrs": auto_wh, "Food": 0.0, "Gratuity": 0.0, "PT": 200.0, "PF": 0.0, "Bonus": 0.0, "Advance": 0.0, "Difference": 0.0, "TDS": 0.0, "ESIC": 0.0, "PL_Used": 0}
@@ -1632,7 +1675,7 @@ elif selected_tab == "💰 Salary & Payroll":
         with st.container(border=True):
             col1, col_ln, col2 = st.columns([1, 0.04, 1])
             with col1:
-                st.subheader("💰 Basic Details (Auto-Synced from Attendance)")
+                st.subheader(":material/payments: Basic Details (Auto-Synced from Attendance)")
                 c11, c12 = st.columns(2)
                 with c11:
                     ctc_sal = st.number_input("CTC Salary (₹)", value=float(fd["CTC"]), format="%.0f", key=f"s_ctc_{fk}")
@@ -1655,9 +1698,9 @@ elif selected_tab == "💰 Salary & Payroll":
                     oc1, oc2 = st.columns(2)
                     o_hi = oc1.number_input("OT Hrs", value=int(dth), step=1, key=f"s_oh_{fk}")
                     o_mi = oc2.number_input("OT Mins", value=int(dtm), min_value=0, max_value=59, step=1, key=f"s_om_{fk}")
-            col_ln.markdown('<style>.sal-vline{width:2px;background-color:rgba(255,255,255,0.2);height:450px;margin:30px auto 0 auto;border-radius:2px;}@media (max-width:768px){.sal-vline{display:none;}}</style><div class="sal-vline"></div>', unsafe_allow_html=True)
+            col_ln.markdown('<style>.sal-vline{width:2px;background-color:rgba(128,128,128,0.25);height:450px;margin:30px auto 0 auto;border-radius:2px;}@media (max-width:768px){.sal-vline{display:none;}}</style><div class="sal-vline"></div>', unsafe_allow_html=True)
             with col2:
-                st.subheader("📉 Deductions & Additions")
+                st.subheader(":material/receipt_long: Deductions & Additions")
                 c21, c22 = st.columns(2)
                 with c21:
                     food = st.number_input("Food (₹)", value=float(def_food), format="%.0f", key=f"s_fd_{fk}")
@@ -1711,7 +1754,7 @@ elif selected_tab == "💰 Salary & Payroll":
                     bank_part = f" &nbsp;|&nbsp; <span style='font-size:0.8rem;opacity:0.85;font-weight:500;'>Bank: ₹ {int(bank_sal):,}</span>" if diff_v != 0 else ""
                     st.markdown(
                         f"{_lt_css}"
-                        f"<div style='font-size:14px;margin-bottom:5px;color:var(--text-color);'>⚡ Live In-Hand Salary</div>"
+                        f"<div style='display:flex;align-items:center;gap:6px;font-size:14px;margin-bottom:5px;color:var(--text-color);'>{_ui_svg('bolt', 15, '#10b981')}<span>Live In-Hand Salary</span></div>"
                         f"<div class='live-sal-card' style='background:{box_bg};border:1px solid {box_bd};border-radius:8px;min-height:40px;padding:6px 12px;display:flex;align-items:center;justify-content:space-between;'>"
                         f"<span class='live-sal-val' style='color:{val_cl};font-size:1.05rem;font-weight:700;'>₹ {int(in_hand):,}{bank_part}</span>"
                         f"<span class='live-sal-pay' style='font-size:0.78rem;{pay_st}'>Pay: {tph_str}</span></div>"
@@ -1720,7 +1763,7 @@ elif selected_tab == "💰 Salary & Payroll":
                     )
 
             st.markdown('<style>@media (min-width:769px){.st-key-sal_save_cloud_btn{width:100%!important;display:flex!important;justify-content:center!important;}.st-key-sal_save_cloud_btn button{width:auto!important;padding:0 22px!important;height:40px!important;min-height:40px!important;}}@media (max-width:768px){.st-key-sal_save_cloud_btn button{width:100%!important;min-height:44px!important;height:44px!important;margin-top:6px!important;}div[data-testid="stVerticalBlockBorderWrapper"]:has(.sal-live-marker) [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"]{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:8px!important;}div[data-testid="stVerticalBlockBorderWrapper"]:has(.sal-live-marker) [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"]>[data-testid="stColumn"],div[data-testid="stVerticalBlockBorderWrapper"]:has(.sal-live-marker) [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"] [data-testid="stHorizontalBlock"]>[data-testid="column"]{flex:1 1 48%!important;min-width:0!important;}}</style><span class="sal-live-marker"></span>', unsafe_allow_html=True)
-            save_sal = st.button("💾 Calculate & Save Salary to Cloud", type="primary", use_container_width=False, key="sal_save_cloud_btn")
+            save_sal = st.button("Calculate & Save Salary to Cloud", icon=":material/save:", type="primary", use_container_width=False, key="sal_save_cloud_btn")
 
         if save_sal:
             st.session_state.sal_calc_result = {
@@ -1756,17 +1799,17 @@ elif selected_tab == "💰 Salary & Payroll":
                 save_salary_history(sal_emp, nr)
 
             st.session_state.sal_form_key += 1
-            st.session_state.flash_msg = f"✅ Salary Saved! {sal_emp} ({sel_m}'{int(sel_y)}) | PL Bal: {fin_pl} | OT: ₹ {int(ot_sal):,} | LWP: ₹ {int(lwp_v):,}" + (f" | PF: ₹ {int(pf):,}" if pf > 0 else "") + f" | In Hand: ₹ {int(in_hand):,}"
+            st.session_state.flash_msg = f"Salary Saved! {sal_emp} ({sel_m}'{int(sel_y)}) | PL Bal: {fin_pl} | OT: ₹ {int(ot_sal):,} | LWP: ₹ {int(lwp_v):,}" + (f" | PF: ₹ {int(pf):,}" if pf > 0 else "") + f" | In Hand: ₹ {int(in_hand):,}"
             st.rerun()
 
         if st.session_state.get('sal_calc_result') and st.session_state.sal_calc_result['name'] == sal_emp:
             rs = st.session_state.sal_calc_result
             _, d1, d2, _ = st.columns([2, 1.2, 1.2, 2])
-            _render_slip_downloads(rs['slip_data'], rs['name'], rs['month'], rs['year'], find_profile_data(all_profiles, rs['name'])[1], d1, d2, lbl_x="📄 Download Excel Slip", lbl_p="📕 Download PDF Slip")
+            _render_slip_downloads(rs['slip_data'], rs['name'], rs['month'], rs['year'], find_profile_data(all_profiles, rs['name'])[1], d1, d2, lbl_x="Download Excel Slip", lbl_p="Download PDF Slip")
 
         if has_hist:
             st.divider()
-            st.subheader(f"📂 Salary History: {sal_emp}")
+            st.subheader(f":material/history: Salary History: {sal_emp}")
             hdf = clean_salary_df(df_sr)
             if 'Month' in hdf.columns:
                 hdf['Month'] = hdf['Month'].apply(normalize_month_str)
@@ -1780,11 +1823,11 @@ elif selected_tab == "💰 Salary & Payroll":
             hl = lambda col: (['background-color:#4a1c1c;color:#ff9999;font-weight:bold'] * len(col)) if col.name == 'Net Salary' else ((['background-color:#1c4a22;color:#99ff99;font-weight:bold'] * len(col)) if col.name == 'In Hand Salary' else [''] * len(col))
             ed_sal = st.data_editor(hdf.style.apply(hl, axis=0), use_container_width=True, num_rows="dynamic", key=f"sal_editor_{sal_emp.lower().replace(' ', '_')}", column_config=sal_cfg)
             if not hdf.equals(ed_sal):
-                save_salary_history(sal_emp, ed_sal); st.toast("✅ Salary Cloud Record updated!"); st.rerun()
+                save_salary_history(sal_emp, ed_sal); st.toast("Salary Cloud Record updated!", icon=":material/check_circle:"); st.rerun()
 
             st.write("")
             with st.container(border=True):
-                st.markdown("#### 📥 Download Slip from History")
+                st.markdown("#### :material/download: Download Slip from History")
                 hs1, hs2, hs3, _ = st.columns([2, 0.8, 0.8, 4.4], vertical_alignment="bottom")
                 h_opts = list(dict.fromkeys([f"{normalize_month_str(r.get('Month', ''))} - {int(r.get('Year', curr_y))}" for _, r in hdf.iterrows()]))
                 sel_ho = hs1.selectbox("Select Month & Year:", h_opts, key=f"sal_hist_sel_{sal_emp}")
@@ -1808,12 +1851,12 @@ elif selected_tab == "💰 Salary & Payroll":
 
     if is_admin_unlocked:
         st.divider()
-        with st.expander("📊 Master Salary Register — Export All Employees (Excel)", expanded=False):
+        with st.expander("Master Salary Register — Export All Employees (Excel)", icon=":material/table_chart:", expanded=False):
             ne = get_ist_now()
             em1, em2, em3, _ = st.columns([1.5, 1.5, 2.5, 4.5], vertical_alignment="bottom")
-            exp_m = em1.selectbox("📅 Month", MONTH_ORDER, index=MONTH_ORDER.index(ne.strftime("%b")), key="master_sal_exp_m")
-            exp_y = em2.number_input("🗓️ Year", min_value=2024, max_value=2030, value=ne.year, key="master_sal_exp_y")
-            if em3.button("🔄 Prepare Master Excel", type="primary", key="gen_master_sal_btn"):
+            exp_m = em1.selectbox(":material/calendar_month: Month", MONTH_ORDER, index=MONTH_ORDER.index(ne.strftime("%b")), key="master_sal_exp_m")
+            exp_y = em2.number_input(":material/calendar_today: Year", min_value=2024, max_value=2030, value=ne.year, key="master_sal_exp_y")
+            if em3.button("Prepare Master Excel", icon=":material/sync:", type="primary", key="gen_master_sal_btn"):
                 m_rows, seen = [], set()
                 for en in list(dict.fromkeys(st.session_state.emp_list + load_salary_history_keys())):
                     nk = get_emp_key(en).lower()
@@ -1841,26 +1884,26 @@ elif selected_tab == "💰 Salary & Payroll":
                     st.session_state.update({"master_sal_excel_bytes": generate_all_employees_salary_excel(dfm, exp_m, int(exp_y)), "master_sal_excel_label": f"{exp_m}_{int(exp_y)}", "master_sal_preview": dfm})
                 else:
                     st.session_state.pop("master_sal_excel_bytes", None)
-                    st.warning(f"⚠️ No saved salary records found for {exp_m}'{int(exp_y)}.")
+                    st.warning(f"No saved salary records found for {exp_m}'{int(exp_y)}.", icon=":material/warning:")
             if st.session_state.get("master_sal_excel_bytes"):
                 lbl_ms = st.session_state.get("master_sal_excel_label", "")
                 st.dataframe(st.session_state["master_sal_preview"], use_container_width=True, hide_index=True, column_config=sal_cfg)
-                st.download_button(f"⬇️ Download Master Salary Register ({lbl_ms}.xlsx)", st.session_state["master_sal_excel_bytes"], f"Master_Salary_Register_{lbl_ms}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="dl_master_sal_xlsx")
+                st.download_button(f"Download Master Salary Register ({lbl_ms}.xlsx)", st.session_state["master_sal_excel_bytes"], f"Master_Salary_Register_{lbl_ms}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", icon=":material/download:", key="dl_master_sal_xlsx")
 
 # ==========================================
 # TAB 5: PROFILE (EMPLOYEE SELF & ADMIN MASTER)
 # ==========================================
-elif selected_tab == "👤 Profile":
+elif selected_tab == "Profile":
     all_profiles = load_profiles()
     p_ver = st.session_state.get("prof_form_ver", 0)
     if is_admin_unlocked:
-        st.subheader("📝 Add / Edit Employee Profile")
+        st.subheader(":material/edit_note: Add / Edit Employee Profile")
         with st.container(border=True):
-            t_emp = st.columns([3, 7])[0].selectbox("Select Employee to Edit Profile:", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="prof_tab_admin_sel")
+            t_emp = st.columns([3, 7])[0].selectbox(":material/person: Select Employee to Edit Profile:", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="prof_tab_admin_sel")
             if t_emp:
                 _render_profile_form(t_emp, all_profiles, p_ver, True)
         st.divider()
-        st.subheader("👥 All Employee Master Profiles (Cloud Data)")
+        st.subheader(":material/group: All Employee Master Profiles (Cloud Data)")
         if all_profiles:
             col_map = {'index': 'Employee Name', 'emp_code': 'Emp Code', 'base_salary': 'Fixed CTC', 'department': 'Department', 'designation': 'Designation', 'doj': 'DOJ', 'dob': 'DOB', 'pan_no': 'PAN No', 'pf_no': 'PF No', 'uan': 'UAN', 'esi_no': 'ESI No', 'bank_name': 'Bank Name', 'bank_ac': 'Bank A/c No'}
             dfp = pd.DataFrame.from_dict(all_profiles, orient='index').reset_index().rename(columns=col_map)
@@ -1876,7 +1919,7 @@ elif selected_tab == "👤 Profile":
             dfp = dfp.sort_values('Employee Name').reset_index(drop=True)
             ed_p = st.data_editor(dfp, use_container_width=True, hide_index=True, num_rows="dynamic", disabled=["Employee Name"], column_config={"Fixed CTC": st.column_config.NumberColumn("Fixed CTC (₹)", format="₹ %,.0f", min_value=0.0, step=500.0)}, key=f"prof_master_editor_{p_ver}")
             b1, b2, _ = st.columns([2, 2.2, 5.8])
-            if b1.button("💾 Save Table Changes", type="primary", key="prof_master_save_btn"):
+            if b1.button("Save Table Changes", icon=":material/save:", type="primary", key="prof_master_save_btn"):
                 cp = lambda v: "" if pd.isna(v) else str(v).strip()
                 rev = {v: k for k, v in col_map.items() if k != 'index'}
                 upd_m = {}
@@ -1885,40 +1928,40 @@ elif selected_tab == "👤 Profile":
                     if en and en.lower() != "nan":
                         upd_m[en] = {k: (_safe_float(r.get(lbl)) if k == 'base_salary' else cp(r.get(lbl, ""))) for lbl, k in rev.items()}
                 save_profiles(upd_m); st.session_state["prof_form_ver"] = p_ver + 1
-                st.session_state.flash_msg = "✅ All Employee Master Profiles updated in Cloud!"; st.rerun()
-            b2.download_button("📥 Download Profile Data (CSV)", ed_p.to_csv(index=False).encode('utf-8'), "employee_master_data.csv", "text/csv", key="prof_tab_csv_dl")
+                st.session_state.flash_msg = "All Employee Master Profiles updated in Cloud!"; st.rerun()
+            b2.download_button("Download Profile Data (CSV)", ed_p.to_csv(index=False).encode('utf-8'), "employee_master_data.csv", "text/csv", icon=":material/download:", key="prof_tab_csv_dl")
         else:
-            st.info("⚠️ No employee profiles found in Cloud Database.")
+            st.info("No employee profiles found in Cloud Database.", icon=":material/info:")
     else:
-        st.subheader(f"👤 Profile Details — {st.session_state.current_user}")
+        st.subheader(f":material/person: Profile Details — {st.session_state.current_user}")
         _render_profile_form(st.session_state.current_user, all_profiles, p_ver, False)
 
 # ==========================================
 # TAB 6: MANAGE EMPLOYEES (ADMIN ONLY)
 # ==========================================
-elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
-    st.subheader("⚙️ Master Employee Control (Passwords & Details)")
-    st.info("💡 Edit employee names, passwords, or details directly in the table below and click 'Save Master Data' at the bottom.")
+elif selected_tab == "Manage Employees" and is_admin_unlocked:
+    st.subheader(":material/manage_accounts: Master Employee Control (Passwords & Details)")
+    st.info("Edit employee names, passwords, or details directly in the table below and click 'Save Master Data' at the bottom.", icon=":material/lightbulb:")
     with st.form("add_new_emp_form"):
         e1, e2, e3, _ = st.columns([2.5, 1.5, 1.5, 2.5], vertical_alignment="bottom")
         nn = e1.text_input("Enter New Employee Name", placeholder="e.g. Rahul Patel")
         np_v = e2.text_input("Initial Password", value=DEFAULT_EMP_PWD, placeholder="Default password...")
-        if e3.form_submit_button("➕ Add Employee", type="primary"):
+        if e3.form_submit_button("Add Employee", icon=":material/add_circle:", type="primary"):
             cn = nn.strip().title()
             if not cn or cn == "Administrator":
-                st.error("⚠️ Please enter a valid employee name!")
+                st.error("Please enter a valid employee name!", icon=":material/warning:")
             elif cn in st.session_state.emp_dict:
-                st.error("⚠️ Employee already exists!")
+                st.error("Employee already exists!", icon=":material/warning:")
             else:
                 init_p = np_v.strip() or DEFAULT_EMP_PWD
                 cd = st.session_state.emp_dict.copy()
                 cd[cn] = {"password": init_p, "default_pwd": init_p, "details": "", "must_change_pwd": True}
-                save_employee_dict(cd); st.session_state.flash_msg = f"✅ Employee '{cn}' successfully added!"; st.rerun()
+                save_employee_dict(cd); st.session_state.flash_msg = f"Employee '{cn}' successfully added!"; st.rerun()
 
     st.divider()
     edf = pd.DataFrame([{"Employee Name": n, "Password": d.get("password", DEFAULT_EMP_PWD), "Details/Phone": d.get("details", "")} for n, d in st.session_state.emp_dict.items() if n != "Administrator"] or [], columns=["Employee Name", "Password", "Details/Phone"])
     ed_e = st.data_editor(edf, num_rows="dynamic", use_container_width=True, column_config={"Employee Name": st.column_config.TextColumn("Employee Name", required=True), "Password": st.column_config.TextColumn("Password (Required)", required=True), "Details/Phone": st.column_config.TextColumn("Details/Phone")})
-    if st.button("💾 Save Master Data", type="primary"):
+    if st.button("Save Master Data", icon=":material/save:", type="primary"):
         nd = {"Administrator": st.session_state.emp_dict.get("Administrator", {"password": "1234", "details": "Master Admin"})}
         for _, r in ed_e.iterrows():
             if pd.isna(r.get("Employee Name")):
@@ -1937,20 +1980,20 @@ elif selected_tab == "⚙️ Manage Employees" and is_admin_unlocked:
                     "details": "" if pd.isna(r.get("Details/Phone")) else str(r["Details/Phone"]).strip(),
                     "must_change_pwd": True if is_reset else bool(oi.get("must_change_pwd", False))
                 }
-        save_employee_dict(nd); st.session_state.flash_msg = "✅ All passwords and details saved successfully!"; st.rerun()
+        save_employee_dict(nd); st.session_state.flash_msg = "All passwords and details saved successfully!"; st.rerun()
 
 # ==========================================
 # TAB 7: CHANGE PASSWORD (FOR EVERYONE)
 # ==========================================
-elif selected_tab == "🔑 Change Password":
-    st.subheader(f"🔑 Update Password for: **{st.session_state.current_user}**")
+elif selected_tab == "Change Password":
+    st.subheader(f":material/lock_reset: Update Password for: **{st.session_state.current_user}**")
     st.markdown("Update your password below. Please do not share your new password with anyone.")
     with st.form("change_pwd_form"):
         cp1, cp2, cp3, cp4 = st.columns([1.5, 1.5, 1.5, 1.5], vertical_alignment="bottom")
         op = cp1.text_input("Current Password", type="password", placeholder="Enter current password...")
         np_i = cp2.text_input("New Password", type="password", placeholder="Enter new password (min 4 chars)...")
         cp_i = cp3.text_input("Confirm New Password", type="password", placeholder="Re-enter new password...")
-        if cp4.form_submit_button("Update Password", type="primary"):
+        if cp4.form_submit_button("Update Password", icon=":material/lock_reset:", type="primary"):
             cd = st.session_state.emp_dict.copy()
             u_rec = cd.get(st.session_state.current_user, {})
             ap = str(u_rec.get("password", DEFAULT_EMP_PWD)).strip()
@@ -1958,17 +2001,17 @@ elif selected_tab == "🔑 Change Password":
             nc, cc = np_i.strip(), cp_i.strip()
             blocked_set = {DEFAULT_EMP_PWD} if is_admin_unlocked else {DEFAULT_EMP_PWD, "1234", def_p}
             if op.strip() != ap:
-                st.error("❌ Incorrect Current Password!")
+                st.error("Incorrect Current Password!", icon=":material/error:")
             elif len(nc) < 4:
-                st.error("❌ New password must be at least 4 characters long!")
+                st.error("New password must be at least 4 characters long!", icon=":material/error:")
             elif nc in blocked_set:
-                st.error("❌ Default password cannot be used! Please choose a personal password.")
+                st.error("Default password cannot be used! Please choose a personal password.", icon=":material/error:")
             elif nc != cc:
-                st.error("❌ New Password and Confirm Password do not match!")
+                st.error("New Password and Confirm Password do not match!", icon=":material/error:")
             elif op.strip() == nc:
-                st.warning("⚠️ New password cannot be the same as the current password.")
+                st.warning("New password cannot be the same as the current password.", icon=":material/warning:")
             else:
                 cd[st.session_state.current_user].update({"password": nc, "must_change_pwd": False, "default_pwd": def_p})
                 save_employee_dict(cd)
                 update_cloud_session_pwd(st.session_state.get("session_token"), nc)
-                st.success("✅ Your new password has been successfully updated!")
+                st.success("Your new password has been successfully updated!", icon=":material/check_circle:")
