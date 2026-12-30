@@ -3069,7 +3069,22 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
         plot_bgcolor="rgba(0,0,0,0)",
         title=None,
         height=395,
-        margin=dict(t=22, b=8, l=6, r=36),
+        margin=dict(t=22, b=8, l=34, r=36),
+        annotations=[
+            dict(
+                text="<b>Country</b>",
+                x=0.0,
+                y=0.5,
+                xref="paper",
+                yref="paper",
+                xshift=-18,
+                xanchor="center",
+                yanchor="middle",
+                textangle=-90,
+                showarrow=False,
+                font=dict(family=PLOTLY_FONT["family"], size=12),
+            )
+        ],
         geo=dict(
             projection_type="natural earth",
             showframe=False,
