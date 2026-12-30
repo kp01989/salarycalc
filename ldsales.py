@@ -2523,13 +2523,28 @@ def normalize_year_series(df):
     return s.replace("", "-")
 
 
+_BLANK_TOKENS = {"", "-", "--", "---", "na", "n/a", "null", "none", "nan", "unknown"}
+
+
 def _normalize_blank_to_dash(series):
     s = series.fillna("-").astype(str).str.replace("\ufeff", "", regex=False).str.strip()
-    return s.replace(
-        to_replace=r"^(?i:|-|na|n/a|null|none|nan|unknown)$",
-        value="-",
-        regex=True,
-    ).replace("", "-")
+    mask = s.str.lower().isin(_BLANK_TOKENS)
+    if mask.any():
+        s = s.mask(mask, "-")
+    return s
+
+
+def _pick_broker_col(cols):
+    """Prioritize 'Broker Name' over 'Broker' / aliases and never match numeric 'Brokerage' or 'Broker ID'."""
+    norm_to_orig = {}
+    for c in cols:
+        nk = re.sub(r"[^a-z0-9]+", "", str(c).replace("\ufeff", "").strip().lower())
+        if nk not in norm_to_orig:
+            norm_to_orig[nk] = c
+    for key in ("brokername", "broker", "brokers", "broker1name", "primarybroker", "brokerparty", "partybroker", "broker1"):
+        if key in norm_to_orig:
+            return norm_to_orig[key]
+    return None
 
 
 def _encode_col(series):
@@ -2539,7 +2554,7 @@ def _encode_col(series):
 
 
 @st.cache_resource(ttl=86400, show_spinner="Loading Sales DB...")
-def load_columnar_store():
+def load_columnar_store(_schema_ver=3):
     """
     Stores up to 10 Lakh+ rows in ~70 MB RAM as compact NumPy arrays (int16 codes + float arrays).
     Enables ~50 ms vectorized filtering and np.bincount aggregations with minimal memory usage.
@@ -2549,28 +2564,43 @@ def load_columnar_store():
         return None
 
     buf = io.BytesIO(raw)
+    schema_names = None
     try:
-        df = pd.read_parquet(buf, columns=READ_COLS)
-        has_year_col = True
+        import pyarrow.parquet as pq
+        schema_names = list(pq.read_schema(buf).names)
     except Exception:
-        buf.seek(0)
-        try:
-            import pyarrow.parquet as pq
-            schema_cols = set(pq.read_schema(buf).names)
-            avail_cols = [c for c in READ_COLS if c in schema_cols]
-            buf.seek(0)
-            df = pd.read_parquet(buf, columns=avail_cols) if avail_cols else pd.read_parquet(buf)
-        except Exception:
-            buf.seek(0)
-            df = pd.read_parquet(buf)
+        schema_names = None
+
+    buf.seek(0)
+    if schema_names is not None:
+        schema_set = set(schema_names)
+        broker_src = _pick_broker_col(schema_names)
+        cols_to_read = []
+        for c in READ_COLS:
+            if c == "Broker":
+                if broker_src and broker_src not in cols_to_read:
+                    cols_to_read.append(broker_src)
+            elif c in schema_set and c not in cols_to_read:
+                cols_to_read.append(c)
+        df = pd.read_parquet(buf, columns=cols_to_read) if cols_to_read else pd.read_parquet(buf)
+        if broker_src and broker_src != "Broker" and broker_src in df.columns:
+            df = df.rename(columns={broker_src: "Broker"})
+        has_year_col = "Year" in schema_set
+        has_broker_col = broker_src is not None
+    else:
+        df = pd.read_parquet(buf)
+        broker_src = _pick_broker_col(df.columns)
+        if broker_src and broker_src != "Broker" and broker_src in df.columns:
+            df = df.rename(columns={broker_src: "Broker"})
         has_year_col = "Year" in df.columns
+        has_broker_col = broker_src is not None
 
     del raw, buf
     gc.collect()
 
     n_rows = len(df)
     if n_rows == 0:
-        return {"n": 0, "has_year_col": has_year_col}
+        return {"n": 0, "has_year_col": has_year_col, "has_broker_col": has_broker_col}
 
     for col in READ_COLS:
         if col not in df.columns:
@@ -2661,6 +2691,7 @@ def load_columnar_store():
     return {
         "n": n_rows,
         "has_year_col": has_year_col,
+        "has_broker_col": has_broker_col,
         "date_int": date_int,
         "m_arr": m_arr,
         "yr_arr": yr_arr,
@@ -2694,8 +2725,10 @@ _KEEP_NORM_MAP = {_norm_col_key(c): c for c in KEEP_COLS}
 _KEEP_NORM_MAP.update({
     "brokername": "Broker",
     "brokers": "Broker",
-    "brokerage": "Broker",
-    "brokerid": "Broker",
+    "broker1name": "Broker",
+    "primarybroker": "Broker",
+    "brokerparty": "Broker",
+    "partybroker": "Broker",
     "broker1": "Broker",
 })
 
@@ -2806,6 +2839,13 @@ def clean_sales_df(df, return_meta=False):
     df = df.copy()
     raw_cols = [str(c).replace("\ufeff", "").strip() for c in df.columns]
     df.columns = raw_cols
+
+    broker_src = _pick_broker_col(df.columns)
+    if broker_src and broker_src != "Broker":
+        if "Broker" in df.columns:
+            # Prefer explicit 'Broker Name' column over a generic/empty 'Broker' column
+            df = df.drop(columns=["Broker"])
+        df = df.rename(columns={broker_src: "Broker"})
 
     rename_map = {}
     used_targets = set(c for c in df.columns if c in KEEP_COLS)
@@ -4007,11 +4047,13 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-store = load_columnar_store()
+store = load_columnar_store(_schema_ver=3)
 has_data = store is not None and store["n"] > 0
 
-if is_admin_url and has_data and not store["has_year_col"]:
+if is_admin_url and has_data and not store.get("has_year_col", True):
     st.info("The `Year` column is not yet saved in the current DB. Please re-upload your file in the **Upload & GitHub DB** tab to save it.")
+if is_admin_url and has_data and not store.get("has_broker_col", False):
+    st.warning("`Broker Name` column current GitHub DB (`sales_data.parquet`) ma haju save nathi thayu — **Upload & GitHub DB** tab ma tamari Excel/CSV **Replace entire DB** sathe ek vaar re-upload karso etle badha Broker Names live dekhase.")
 
 # --- Fast O(1) LUT Filtering Helper + Reusable Horizontal Bar Builder ---
 SUMMARY_FMT_DICT = {
@@ -4500,6 +4542,8 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
                 key="tab2_dim_radio",
             )
 
+    if dim == "Broker" and not store.get("has_broker_col", False):
+        st.info("Current saved DB ma `Broker Name` column nathi (etle badha rows `-` ma dekhay che). Admin (`?admin=1`) -> **Upload & GitHub DB** ma Excel/CSV **Replace entire DB** sathe re-upload karso etle badha Broker Names aavi jase.")
     rep_df = build_summary_fast(store, idx_f, dim)
     rep_export_df = render_sortable_summary_table(
         rep_df,
@@ -4773,9 +4817,13 @@ if is_admin_url and tab3 is not None:
                     if read_meta.get("sheet")
                     else f"CSV sep: `{repr(read_meta['sep'])}` | Header Row: `{read_meta['header_row'] + 1}`"
                 )
+                _brk_matched = "Broker" in matched_cols
+                _brk_unique = int((new_df["Broker"] != "-").sum())
+                _brk_cnt = int(new_df.loc[new_df["Broker"] != "-", "Broker"].nunique())
+                _brk_note = f" | Broker: **{_brk_cnt:,} unique** ({_brk_unique:,} rows)" if _brk_matched else " | Broker column: **Not found in file**"
                 st.success(
                     f"Loaded **{len(new_df):,}** rows from `{uploaded.name}` | Matched **{n_matched}/{len(KEEP_COLS)}** columns "
-                    f"| {src_note} | Detected Years: **{', '.join(detected_years)}**"
+                    f"| {src_note} | Detected Years: **{', '.join(detected_years)}**{_brk_note}"
                 )
                 if missing_core:
                     st.warning(f"Note: Key columns not found in file (filled with defaults): {', '.join(missing_core)}")
@@ -4793,6 +4841,11 @@ if is_admin_url and tab3 is not None:
                         raw_bytes = gh_fetch_raw_direct(DATA_PATH)
                         if raw_bytes is not None:
                             existing_raw = pd.read_parquet(io.BytesIO(raw_bytes))
+                            _ex_brk = _pick_broker_col(existing_raw.columns)
+                            if _ex_brk and _ex_brk != "Broker":
+                                if "Broker" in existing_raw.columns:
+                                    existing_raw = existing_raw.drop(columns=["Broker"])
+                                existing_raw = existing_raw.rename(columns={_ex_brk: "Broker"})
                             for c in KEEP_COLS:
                                 if c not in existing_raw.columns:
                                     existing_raw[c] = "-"
