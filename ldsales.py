@@ -3005,9 +3005,12 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
     colorbar_cfg = dict(
         title=dict(text=f"<b>{m_short}</b>", font=dict(family=PLOTLY_FONT["family"], size=11)),
         thickness=12,
-        len=0.72,
-        y=0.47,
-        x=0.96,
+        len=0.76,
+        y=0.5,
+        yanchor="middle",
+        x=1.0,
+        xanchor="left",
+        xpad=14,
         tickprefix=f"<b>{cb_prefix}",
         ticksuffix=f"{cb_suffix}</b>",
         tickfont=dict(family=PLOTLY_FONT["family"], size=10),
@@ -3079,7 +3082,7 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
         plot_bgcolor="rgba(0,0,0,0)",
         title=None,
         height=395,
-        margin=dict(t=22, b=8, l=34, r=36),
+        margin=dict(t=22, b=10, l=40, r=96),
         annotations=[
             dict(
                 text="<b>Country</b>",
@@ -3087,7 +3090,7 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
                 y=0.5,
                 xref="paper",
                 yref="paper",
-                xshift=-18,
+                xshift=-22,
                 xanchor="center",
                 yanchor="middle",
                 textangle=-90,
@@ -3096,6 +3099,7 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
             )
         ],
         geo=dict(
+            domain=dict(x=[0.0, 1.0], y=[0.0, 1.0]),
             projection_type="natural earth",
             showframe=False,
             showcoastlines=True,
