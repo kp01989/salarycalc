@@ -21,6 +21,29 @@ except ImportError:
     HAS_FPDF = False
 
 st.set_page_config(page_title="Advanced Attendance & Salary System", layout="wide", page_icon=":material/event_available:")
+def _get_page_icon():
+    try:
+        import numpy as np
+        from PIL import Image, ImageDraw
+        S = 128
+        t = (np.linspace(0, 1, S)[None, :] + np.linspace(0, 1, S)[:, None]) / 2.0
+        c0, c1, c2 = np.array([99, 102, 241]), np.array([14, 165, 233]), np.array([16, 185, 129])
+        rgb = np.where((t < 0.5)[..., None], c0 + (c1 - c0) * (t * 2)[..., None], c1 + (c2 - c1) * ((t - 0.5) * 2)[..., None]).astype(np.uint8)
+        img, mask = Image.new("RGBA", (S, S), (0, 0, 0, 0)), Image.new("L", (S, S), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([4, 4, S - 5, S - 5], radius=32, fill=255)
+        img.paste(Image.fromarray(rgb, "RGB").convert("RGBA"), (0, 0), mask)
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([5, 5, S - 6, S - 6], radius=31, outline=(255, 255, 255, 120), width=3)
+        d.rounded_rectangle([26, 36, S - 27, S - 28], radius=12, fill=(255, 255, 255, 45), outline=(255, 255, 255, 255), width=8)
+        d.line([(26, 56), (S - 27, 56)], fill=(255, 255, 255, 255), width=7)
+        d.line([(46, 24), (46, 42)], fill=(255, 255, 255, 255), width=8)
+        d.line([(S - 47, 24), (S - 47, 42)], fill=(255, 255, 255, 255), width=8)
+        d.line([(47, 77), (60, 90), (83, 66)], fill=(253, 224, 71, 255), width=11, joint="curve")
+        return img.resize((64, 64), Image.LANCZOS)
+    except Exception:
+        return "🗓️"
+
+st.set_page_config(page_title="Advanced Attendance & Salary System", layout="wide", page_icon=_get_page_icon())
 
 # Modern Colorful Vector Brand Logo & Duotone UI Icons (Retina-sharp, Light/Dark Theme Native)
 def _app_logo_svg(size=36):
