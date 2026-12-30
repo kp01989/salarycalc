@@ -341,21 +341,21 @@ st.markdown("""
         height: 0 !important;
     }
     section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
-        padding-top: 0.75rem !important;
-        padding-bottom: 0.75rem !important;
+        padding-top: 1.1rem !important;
+        padding-bottom: 1.15rem !important;
     }
     section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-        gap: 0.55rem !important;
+        gap: 0.85rem !important;
     }
     section[data-testid="stSidebar"] hr {
-        margin: 0.45rem 0 !important;
+        margin: 0.85rem 0 !important;
     }
     .sb-sec-hdr {
         display: flex;
         align-items: center;
         justify-content: flex-start;
         gap: 8px;
-        margin: 0 0 0.25rem 0;
+        margin: 0.1rem 0 0.35rem 0;
         font-size: 11.5pt !important;
         font-weight: 700 !important;
         color: var(--text-color);
