@@ -2545,7 +2545,15 @@ def load_columnar_store():
         has_year_col = True
     except Exception:
         buf.seek(0)
-        df = pd.read_parquet(buf)
+        try:
+            import pyarrow.parquet as pq
+            schema_cols = set(pq.read_schema(buf).names)
+            avail_cols = [c for c in READ_COLS if c in schema_cols]
+            buf.seek(0)
+            df = pd.read_parquet(buf, columns=avail_cols) if avail_cols else pd.read_parquet(buf)
+        except Exception:
+            buf.seek(0)
+            df = pd.read_parquet(buf)
         has_year_col = "Year" in df.columns
 
     del raw, buf
@@ -2990,6 +2998,42 @@ def _sl(arr, idx):
 
 def build_summary_fast(store, idx, group_col):
     """Instant C-speed aggregation via np.bincount with zero-copy unfiltered fast path."""
+    if group_col not in store.get("uniques", {}) or group_col not in store.get("codes", {}):
+        n_rows = store.get("n", 0)
+        sub_n = n_rows if idx is None else len(idx)
+        if sub_n == 0:
+            return pd.DataFrame(columns=[group_col, "Pcs", "Cts", "Cost", "Sold Amount", "PL", "Avg_Age", "Avg $/Ct", "P/L %"])
+        tot_pcs = float(_sl(store["pcs"], idx).sum())
+        tot_cts = float(_sl(store["cts"], idx).sum())
+        tot_cost = float(_sl(store["cost"], idx).sum())
+        tot_net = float(_sl(store["net"], idx).sum())
+        tot_pl = float(_sl(store["pl"], idx).sum())
+        age_c = float(_sl(store["age_cnt"], idx).sum())
+        tot_avg_age = abs(round(float(_sl(store["age_sum"], idx).sum()) / age_c)) if age_c > 0 else 0
+        return pd.DataFrame([
+            {
+                group_col: "Unknown",
+                "Pcs": tot_pcs,
+                "Cts": tot_cts,
+                "Cost": tot_cost,
+                "Sold Amount": tot_net,
+                "PL": tot_pl,
+                "Avg_Age": tot_avg_age,
+                "Avg $/Ct": (tot_net / tot_cts) if tot_cts > 0 else 0.0,
+                "P/L %": (tot_pl / tot_cost) * 100.0 if tot_cost > 0 else 0.0,
+            },
+            {
+                group_col: "GRAND TOTAL",
+                "Pcs": tot_pcs,
+                "Cts": tot_cts,
+                "Cost": tot_cost,
+                "Sold Amount": tot_net,
+                "PL": tot_pl,
+                "Avg_Age": tot_avg_age,
+                "Avg $/Ct": (tot_net / tot_cts) if tot_cts > 0 else 0.0,
+                "P/L %": (tot_pl / tot_cost) * 100.0 if tot_cost > 0 else 0.0,
+            },
+        ])
     u_list = store["uniques"][group_col]
     n_cats = len(u_list)
     c_sub = _sl(store["codes"][group_col], idx)
