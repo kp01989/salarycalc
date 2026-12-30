@@ -3750,11 +3750,13 @@ def compute_filter_indices(store, cat_filters, sel_year, date_range, min_size, m
 
 
 def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None, is_pct=False):
+    x_range = None
     if is_pct:
-        bar_colors = ["#22c55e" if float(v) >= 0 else "#ef4444" for v in df[x_col]]
+        vals = df[x_col].astype(float).tolist() if not df.empty else []
+        bar_colors = ["#22c55e" if v >= 0 else "#ef4444" for v in vals]
         cdata = (
             np.column_stack([df["_PL"].to_numpy(), df["_Cost"].to_numpy()])
-            if ("_PL" in df.columns and "_Cost" in df.columns)
+            if ("_PL" in df.columns and "_Cost" in df.columns and not df.empty)
             else None
         )
         fig = go.Figure(
@@ -3764,12 +3766,21 @@ def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None, is_pct=False):
                 orientation="h",
                 marker_color=bar_colors,
                 customdata=cdata,
-                text=[f"<b>{float(v):+.2f}%</b>" for v in df[x_col]],
+                text=[f"<b>{v:+.2f}%</b>" for v in vals],
                 textposition="outside",
+                textfont=dict(family=PLOTLY_FONT["family"], size=11),
                 cliponaxis=False,
                 hovertemplate=hover_tpl if cdata is not None else "%{y}<br>P/L %: %{x:+.2f}%<extra></extra>",
             )
         )
+        if vals:
+            v_min = min(0.0, min(vals))
+            v_max = max(0.0, max(vals))
+            span = max(v_max - v_min, 1.0)
+            x_lo = (v_min - max(span * 0.30, abs(v_min) * 0.35)) if v_min < 0 else 0.0
+            x_hi = (v_max + max(span * 0.24, abs(v_max) * 0.22)) if v_max > 0 else max(span * 0.06, 0.5)
+            if x_lo < x_hi:
+                x_range = [x_lo, x_hi]
     else:
         kw = {"color_discrete_sequence": color_seq} if color_seq else {}
         fig = px.bar(df, x=x_col, y=y_col, orientation="h", **kw)
@@ -3780,11 +3791,11 @@ def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None, is_pct=False):
         plot_bgcolor="rgba(0,0,0,0)",
         title=None,
         height=395,
-        margin=dict(t=16, b=46, l=12, r=42 if is_pct else 18),
+        margin=dict(t=16, b=46, l=12, r=24 if is_pct else 18),
     )
     ax_font = dict(family=PLOTLY_FONT["family"], size=12)
     tk_font = dict(family=PLOTLY_FONT["family"], size=11)
-    fig.update_xaxes(
+    x_cfg = dict(
         title=dict(text=f"<b>{x_col}</b>", font=ax_font),
         tickprefix="<b>",
         ticksuffix="%</b>" if is_pct else "</b>",
@@ -3792,7 +3803,19 @@ def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None, is_pct=False):
         zeroline=is_pct,
         zerolinecolor="rgba(148, 163, 184, 0.45)",
     )
-    fig.update_yaxes(title=dict(text=f"<b>{y_col}</b>", font=ax_font), tickprefix="<b>", ticksuffix="</b>", tickfont=tk_font)
+    if x_range is not None:
+        x_cfg["range"] = x_range
+    fig.update_xaxes(**x_cfg)
+    fig.update_yaxes(
+        title=dict(text=f"<b>{y_col}</b>", font=ax_font),
+        tickprefix="<b>",
+        ticksuffix="</b>",
+        tickfont=tk_font,
+        automargin=True,
+        ticks="outside",
+        ticklen=6,
+        tickcolor="rgba(0,0,0,0)",
+    )
     return fig
 
 
