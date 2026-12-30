@@ -22,35 +22,34 @@ except ImportError:
 
 st.set_page_config(page_title="Advanced Attendance & Salary System", layout="wide", page_icon=":material/event_available:")
 
-# Modern Vector Brand Logo & Inline UI Icons (Retina-sharp, Dark/Light Theme Native)
-def _app_logo_svg(size=34):
+# Modern Colorful Vector Brand Logo & Duotone UI Icons (Retina-sharp, Light/Dark Theme Native)
+def _app_logo_svg(size=36):
     return (
         f'<svg width="{size}" height="{size}" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" '
-        f'style="flex-shrink:0;vertical-align:middle;filter:drop-shadow(0 3px 8px rgba(16,185,129,0.28));">'
+        f'style="flex-shrink:0;vertical-align:middle;filter:drop-shadow(0 3px 8px rgba(14,165,233,0.32));">'
         '<defs><linearGradient id="attLogoGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">'
-        '<stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#0d9488"/></linearGradient></defs>'
+        '<stop offset="0%" stop-color="#6366f1"/><stop offset="52%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs>'
         '<rect width="40" height="40" rx="11" fill="url(#attLogoGrad)"/>'
-        '<rect x="9.5" y="12" width="21" height="18.5" rx="3.5" stroke="#ffffff" stroke-width="2.2"/>'
+        '<rect x="9.5" y="12" width="21" height="18.5" rx="3.5" fill="rgba(255,255,255,0.14)" stroke="#ffffff" stroke-width="2.1"/>'
         '<path d="M9.5 17.5H30.5" stroke="#ffffff" stroke-width="2"/>'
         '<path d="M15 9.2V13.6M25 9.2V13.6" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>'
-        '<path d="M15.8 23.8L18.6 26.5L24.5 20.8" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<path d="M15.6 24L18.6 26.8L24.8 20.6" stroke="#fde047" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
         '</svg>'
     )
 
-_SVG_PATHS = {
-    "shield": '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
-    "lock": '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-    "key": '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
-    "bolt": '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
-    "check": '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+_SVG_COLOR_ICONS = {
+    "shield": '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="rgba(56,189,248,0.22)" stroke="#0ea5e9" stroke-width="2"/><path d="m9 12 2 2 4-4" stroke="#10b981" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>',
+    "lock": '<rect x="4" y="11" width="16" height="10" rx="2.5" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="1.4" fill="#10b981"/>',
+    "key": '<circle cx="7.5" cy="15.5" r="5" fill="rgba(245,158,11,0.22)" stroke="#f59e0b" stroke-width="2"/><path d="m21 3-9.3 9.3M15.5 8.5l2.8 2.8M18.5 5.5l2.5 2.5" stroke="#f97316" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
+    "bolt": '<polygon points="13 2 3 14 11.5 14 10.5 22 21 10 12.5 10 13 2" fill="#f59e0b" stroke="#ea580c" stroke-width="1.4" stroke-linejoin="round"/>',
+    "check": '<circle cx="12" cy="12" r="10" fill="#10b981"/><path d="m8.2 12.3 2.5 2.5 5.2-5.4" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>',
 }
 
-def _ui_svg(name, size=18, color="currentColor"):
-    p = _SVG_PATHS.get(name, "")
+def _ui_svg(name, size=18):
+    inner = _SVG_COLOR_ICONS.get(name, "")
     return (
-        f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" '
-        f'stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" '
-        f'style="flex-shrink:0;vertical-align:middle;display:inline-block;">{p}</svg>'
+        f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" '
+        f'style="flex-shrink:0;vertical-align:middle;display:inline-block;">{inner}</svg>'
     )
 
 # ==========================================
@@ -882,13 +881,13 @@ def _render_slip_downloads(slip_data, emp_name, m_str, y_val, profile, col_x, co
         if HAS_XLSXWRITER:
             st.download_button(lbl_x, generate_excel_slip(slip_data, emp_name, m_str, y_val), f"{emp_name}_Salary_Slip_{m_str}_{y_val}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", icon=":material/table_view:", use_container_width=False, key=f"dl_x_{kp}" if kp else None)
         else:
-            st.caption(":material/warning: Add `xlsxwriter`")
+            st.caption(":orange[:material/warning:] Add `xlsxwriter`")
     with col_p:
         if HAS_FPDF:
             hols = count_public_holidays_in_month(int(y_val), MONTH_DICT.get(normalize_month_str(m_str), 1))
             st.download_button(lbl_p, generate_pdf_slip(slip_data, emp_name, m_str, y_val, profile, paid_holidays_count=hols), f"{emp_name}_Salary_Slip_{m_str}_{y_val}.pdf", "application/pdf", icon=":material/picture_as_pdf:", use_container_width=False, key=f"dl_p_{kp}" if kp else None)
         else:
-            st.caption(":material/warning: Add `fpdf`")
+            st.caption(":orange[:material/warning:] Add `fpdf`")
 
 def _render_profile_form(emp_name, all_profiles, prof_ver, is_admin):
     m_key, d = find_profile_data(all_profiles, emp_name)
@@ -973,13 +972,24 @@ input::placeholder,textarea::placeholder,[data-baseweb="input"] input::placehold
 @keyframes instantHide{to{opacity:0;max-height:0;padding:0;margin:0;border:none;overflow:hidden;}}
 .auto-hide-success,.auto-hide-error{display:flex;align-items:center;gap:10px;color:var(--text-color);font-weight:600;padding:14px 16px;border-radius:10px;margin-bottom:1rem;animation:instantHide 0s 5s forwards;}
 [data-testid="stIconMaterial"]{vertical-align:middle!important;}
-[class*="st-key-nav_active_"] button [data-testid="stIconMaterial"]{color:#2ecc71!important;}
+[class*="st-key-nav_idle_att"] [data-testid="stIconMaterial"],[class*="st-key-nav_active_att"] [data-testid="stIconMaterial"]{color:#10b981!important;}
+[class*="st-key-nav_idle_hol"] [data-testid="stIconMaterial"],[class*="st-key-nav_active_hol"] [data-testid="stIconMaterial"]{color:#0ea5e9!important;}
+[class*="st-key-nav_idle_dash"] [data-testid="stIconMaterial"],[class*="st-key-nav_active_dash"] [data-testid="stIconMaterial"]{color:#8b5cf6!important;}
+[class*="st-key-nav_idle_sal"] [data-testid="stIconMaterial"],[class*="st-key-nav_active_sal"] [data-testid="stIconMaterial"]{color:#f59e0b!important;}
+[class*="st-key-nav_idle_prof"] [data-testid="stIconMaterial"],[class*="st-key-nav_active_prof"] [data-testid="stIconMaterial"]{color:#ec4899!important;}
+[class*="st-key-nav_idle_emp"] [data-testid="stIconMaterial"],[class*="st-key-nav_active_emp"] [data-testid="stIconMaterial"]{color:#14b8a6!important;}
+[class*="st-key-nav_idle_pwd"] [data-testid="stIconMaterial"],[class*="st-key-nav_active_pwd"] [data-testid="stIconMaterial"]{color:#f97316!important;}
+.st-key-hdr_sync_btn [data-testid="stIconMaterial"],.st-key-adm_back_emp_btn [data-testid="stIconMaterial"]{color:#0ea5e9!important;}
+.st-key-hdr_logout_btn [data-testid="stIconMaterial"],[class*="st-key-del_"] [data-testid="stIconMaterial"],[class*="st-key-d_"] [data-testid="stIconMaterial"]{color:#ef4444!important;}
+[class*="st-key-edit_"] [data-testid="stIconMaterial"],[class*="st-key-e_"] [data-testid="stIconMaterial"]{color:#f59e0b!important;}
+div[data-testid="stDownloadButton"] [data-testid="stIconMaterial"],[data-testid="stExpander"] summary [data-testid="stIconMaterial"]{color:#10b981!important;}
+[class*="st-key-dl_p_"] [data-testid="stIconMaterial"]{color:#ef4444!important;}
 .auto-hide-success{background-color:rgba(29,169,85,0.2);border:1px solid rgba(29,169,85,0.5);}
 .auto-hide-error{background-color:rgba(255,43,43,0.2);border:1px solid rgba(255,43,43,0.5);}
 div[data-testid="InputInstructions"]{display:none!important;}
 div[data-testid="stFormSubmitButton"] button{position:relative!important;top:-5px!important;height:40px!important;min-height:40px!important;}
 [class*="st-key-nav_idle_"] button,[class*="st-key-nav_active_"] button{background-color:transparent!important;border:none!important;border-radius:0!important;padding:6px 2px 10px 2px!important;box-shadow:none!important;min-height:0!important;height:auto!important;transition:all 0.2s ease!important;}
-[class*="st-key-nav_idle_"] button{border-bottom:3px solid transparent!important;opacity:0.72!important;color:var(--text-color)!important;}
+[class*="st-key-nav_idle_"] button{border-bottom:3px solid transparent!important;opacity:0.86!important;color:var(--text-color)!important;}
 [class*="st-key-nav_idle_"] button:hover{opacity:1!important;border-bottom:3px solid rgba(46,204,113,0.5)!important;color:var(--text-color)!important;}
 [class*="st-key-nav_idle_"] button:focus{box-shadow:none!important;}
 [class*="st-key-nav_active_"] button,[class*="st-key-nav_active_"] button:hover,[class*="st-key-nav_active_"] button:focus{border-bottom:3px solid #2ecc71!important;opacity:1!important;color:var(--text-color)!important;box-shadow:none!important;}
@@ -1042,8 +1052,8 @@ if not st.session_state.is_logged_in:
         with st.container(border=True):
             st.markdown(f"<h2 class='login-card-marker' style='display:flex;align-items:center;justify-content:center;gap:12px;margin-top:0;font-weight:700;letter-spacing:-0.01em;'>{_app_logo_svg(34)}<span>Advanced Attendance & Salary</span></h2>", unsafe_allow_html=True)
             if is_admin_portal:
-                st.markdown("""<style>div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"])){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:10px!important;}div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="stColumn"],div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="column"]{flex:0 0 auto!important;width:fit-content!important;min-width:0!important;}div:has(.login-card-marker) .st-key-adm_unlock_btn,div:has(.login-card-marker) .st-key-adm_back_emp_btn,div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"]>button,div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"]>button{width:fit-content!important;min-width:0!important;white-space:nowrap!important;}</style>""" + f"<p style='display:flex;align-items:center;justify-content:center;gap:8px;font-size:1.05rem;opacity:0.85;margin-bottom:20px;'>{_ui_svg('shield', 18, '#38bdf8')}<span>Administrator Portal</span></p>", unsafe_allow_html=True)
-                admin_pwd = st.text_input(":material/key: Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
+                st.markdown("""<style>div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"])){display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:flex-start!important;align-items:center!important;gap:10px!important;}div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="stColumn"],div[data-testid="stHorizontalBlock"]:has(.st-key-adm_unlock_btn):not(:has(div[data-testid="stHorizontalBlock"]))>[data-testid="column"]{flex:0 0 auto!important;width:fit-content!important;min-width:0!important;}div:has(.login-card-marker) .st-key-adm_unlock_btn,div:has(.login-card-marker) .st-key-adm_back_emp_btn,div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"],div:has(.login-card-marker) .st-key-adm_unlock_btn [data-testid="stButton"]>button,div:has(.login-card-marker) .st-key-adm_back_emp_btn [data-testid="stButton"]>button{width:fit-content!important;min-width:0!important;white-space:nowrap!important;}</style>""" + f"<p style='display:flex;align-items:center;justify-content:center;gap:8px;font-size:1.05rem;opacity:0.85;margin-bottom:20px;'>{_ui_svg('shield', 19)}<span>Administrator Portal</span></p>", unsafe_allow_html=True)
+                admin_pwd = st.text_input(":orange[:material/key:] Enter Admin Password", type="password", placeholder="Enter admin password...", key="admin_login_pwd")
                 ac1, ac2 = st.columns(2, gap="small")
                 b_adm = ac1.button("Unlock Admin", icon=":material/login:", type="primary", use_container_width=False, key="adm_unlock_btn")
                 b_emp = ac2.button("Employee Login", icon=":material/arrow_back:", use_container_width=False, key="adm_back_emp_btn")
@@ -1060,11 +1070,11 @@ if not st.session_state.is_logged_in:
                         st.rerun()
                     st.error("Incorrect Admin Password!", icon=":material/error:")
             else:
-                st.markdown(f"<p style='display:flex;align-items:center;justify-content:center;gap:8px;font-size:1.05rem;opacity:0.85;margin-bottom:20px;'>{_ui_svg('lock', 17, '#10b981')}<span>Please Login to Continue</span></p>", unsafe_allow_html=True)
-                login_user = st.selectbox(":material/person: Select Your Profile", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="login_select", on_change=_clear_login_err)
+                st.markdown(f"<p style='display:flex;align-items:center;justify-content:center;gap:8px;font-size:1.05rem;opacity:0.85;margin-bottom:20px;'>{_ui_svg('lock', 18)}<span>Please Login to Continue</span></p>", unsafe_allow_html=True)
+                login_user = st.selectbox(":blue[:material/person:] Select Your Profile", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="login_select", on_change=_clear_login_err)
                 if login_user:
                     pk = f"login_pwd_{login_user}"
-                    st.text_input(":material/key: Enter Password", type="password", placeholder="Enter your password...", key=pk, on_change=_do_emp_login, args=(login_user, pk))
+                    st.text_input(":orange[:material/key:] Enter Password", type="password", placeholder="Enter your password...", key=pk, on_change=_do_emp_login, args=(login_user, pk))
                     st.button("Unlock", icon=":material/login:", type="primary", on_click=_do_emp_login, args=(login_user, pk, True))
                     if st.session_state.get("login_err_msg"):
                         st.error(st.session_state["login_err_msg"], icon=":material/error:")
@@ -1081,11 +1091,11 @@ if is_employee_unlocked:
         _, col_fp, _ = st.columns([2.5, 5, 2.5])
         with col_fp:
             with st.container(border=True):
-                st.markdown(f"<h3 style='display:flex;align-items:center;justify-content:center;gap:10px;margin-top:0;'>{_ui_svg('key', 22, '#f59e0b')}<span>Password Change Required</span></h3>", unsafe_allow_html=True)
+                st.markdown(f"<h3 style='display:flex;align-items:center;justify-content:center;gap:10px;margin-top:0;'>{_ui_svg('key', 23)}<span>Password Change Required</span></h3>", unsafe_allow_html=True)
                 st.warning(f"Hi **{st.session_state.current_user}**, default password (`{up or DEFAULT_EMP_PWD}`) cannot be kept. Please set a new personal password (min 4 chars) to continue.", icon=":material/warning:")
                 with st.form("force_pwd_change_form"):
-                    f_np = st.text_input(":material/key: New Password", type="password", placeholder="Enter new password (min 4 chars)...")
-                    f_cp = st.text_input(":material/key: Confirm New Password", type="password", placeholder="Re-enter new password...")
+                    f_np = st.text_input(":orange[:material/key:] New Password", type="password", placeholder="Enter new password (min 4 chars)...")
+                    f_cp = st.text_input(":orange[:material/key:] Confirm New Password", type="password", placeholder="Re-enter new password...")
                     fc1, fc2 = st.columns(2)
                     b_save = fc1.form_submit_button("Save & Continue", icon=":material/save:", type="primary", use_container_width=True)
                     b_out = fc2.form_submit_button("Logout", icon=":material/logout:", use_container_width=True)
@@ -1110,11 +1120,11 @@ if is_employee_unlocked:
 
 st.markdown("""<style>[data-testid="stMain"],section.main{padding-bottom:24px!important;}.block-container,[data-testid="stMainBlockContainer"]{flex:0 0 auto!important;height:auto!important;width:calc(100% - 36px)!important;max-width:calc(100% - 36px)!important;min-height:calc(100vh - 44px)!important;margin:18px auto 24px auto!important;padding:1.4rem 1.8rem 2rem 1.8rem!important;border:1px solid rgba(128,128,128,0.22)!important;border-radius:18px!important;background-color:transparent!important;box-shadow:none!important;box-sizing:border-box!important;}@media (max-width:768px){[data-testid="stMain"],section.main{padding-bottom:16px!important;}.block-container,[data-testid="stMainBlockContainer"]{width:calc(100% - 14px)!important;max-width:calc(100% - 14px)!important;min-height:calc(100dvh - 26px)!important;margin:10px auto 16px auto!important;padding:1rem 0.7rem 1.5rem 0.7rem!important;border-radius:14px!important;}}</style>""" + f"<h1 style='display:flex;align-items:center;justify-content:center;gap:12px;margin:0;padding:0.2rem 0 0.8rem 0;font-weight:700;letter-spacing:-0.01em;'>{_app_logo_svg(36)}<span>Advanced Attendance & Salary Tracker</span></h1>", unsafe_allow_html=True)
 if st.session_state.flash_msg:
-    st.markdown(f'<div class="auto-hide-success">{_ui_svg("check", 19, "#2ecc71")}<span>{st.session_state.flash_msg}</span></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="auto-hide-success">{_ui_svg("check", 19)}<span>{st.session_state.flash_msg}</span></div>', unsafe_allow_html=True)
     st.session_state.flash_msg = ""
 
 hc1, hc2, hc3 = st.columns([8, 1, 1], vertical_alignment="center")
-role_ico = ":material/admin_panel_settings:" if is_admin_unlocked else ":material/account_circle:"
+role_ico = ":blue[:material/admin_panel_settings:]" if is_admin_unlocked else ":green[:material/account_circle:]"
 hc1.markdown(f"{role_ico} Logged in as: **{st.session_state.current_user}** ({st.session_state.user_role})")
 if hc2.button("Sync", icon=":material/sync:", use_container_width=True, key="hdr_sync_btn"):
     st.cache_data.clear()
@@ -1130,21 +1140,21 @@ if hc3.button("Logout", icon=":material/logout:", use_container_width=True, key=
     logout(); st.rerun()
 
 nav_items = [
-    ("Add Attendance", ":material/edit_calendar:"),
-    ("Holiday Calendar", ":material/calendar_month:"),
-    ("Dashboard & History", ":material/analytics:"),
-    ("Salary & Payroll", ":material/payments:"),
-    ("Profile", ":material/person:"),
-] + ([("Manage Employees", ":material/manage_accounts:")] if is_admin_unlocked else []) + [
-    ("Change Password", ":material/lock_reset:")
+    ("Add Attendance", ":material/edit_calendar:", "att"),
+    ("Holiday Calendar", ":material/calendar_month:", "hol"),
+    ("Dashboard & History", ":material/analytics:", "dash"),
+    ("Salary & Payroll", ":material/payments:", "sal"),
+    ("Profile", ":material/person:", "prof"),
+] + ([("Manage Employees", ":material/manage_accounts:", "emp")] if is_admin_unlocked else []) + [
+    ("Change Password", ":material/lock_reset:", "pwd")
 ]
-nav_options = [lbl for lbl, _ in nav_items]
+nav_options = [lbl for lbl, _, _ in nav_items]
 if st.session_state.get("active_nav_tab") not in nav_options:
     ti = get_query_param("tab")
     st.session_state.active_nav_tab = nav_options[int(ti)] if (ti and str(ti).isdigit() and 0 <= int(ti) < len(nav_options)) else nav_options[0]
 
-for idx, (col, (opt, ico)) in enumerate(zip(st.columns(len(nav_items), gap="small"), nav_items)):
-    bk = f"nav_active_{idx}" if st.session_state.active_nav_tab == opt else f"nav_idle_{idx}"
+for idx, (col, (opt, ico, slug)) in enumerate(zip(st.columns(len(nav_items), gap="small"), nav_items)):
+    bk = f"nav_active_{slug}" if st.session_state.active_nav_tab == opt else f"nav_idle_{slug}"
     if col.button(opt, icon=ico, key=bk, use_container_width=False):
         st.session_state.active_nav_tab = opt
         try:
@@ -1160,10 +1170,10 @@ selected_tab = st.session_state.active_nav_tab
 # TAB 1: ADD ATTENDANCE (MANUAL, PENDING & BULK)
 # ==========================================
 if selected_tab == "Add Attendance":
-    entry_mode = st.radio("Choose Entry Method:", [":material/edit_note: Manual Entry", ":material/upload_file: Bulk Upload (Excel/CSV)"], horizontal=True)
+    entry_mode = st.radio("Choose Entry Method:", [":green[:material/edit_note:] Manual Entry", ":blue[:material/upload_file:] Bulk Upload (Excel/CSV)"], horizontal=True)
     st.divider()
 
-    if entry_mode == ":material/edit_note: Manual Entry":
+    if entry_mode == ":green[:material/edit_note:] Manual Entry":
         if is_admin_unlocked:
             target_emp = st.columns([3, 7])[0].selectbox("Select Employee to Add Attendance", options=st.session_state.emp_list, index=None, placeholder="Select an Employee...")
         else:
@@ -1240,12 +1250,12 @@ if selected_tab == "Add Attendance":
 
         st.divider()
         pend_title = (target_emp or 'All Employees') if is_admin_unlocked else target_emp
-        st.subheader(f":material/pending_actions: Pending Attendance & Bulk Entry ({pend_title})")
+        st.subheader(f":orange[:material/pending_actions:] Pending Attendance & Bulk Entry ({pend_title})")
         all_sh = list(dict.fromkeys(get_all_sheet_names() + [today_sheet]))
         pend_opts = sorted(all_sh, key=_parse_sheet_ym, reverse=True)
         pf1, pf2, _ = st.columns([2, 3, 5], vertical_alignment="bottom")
-        sel_pm = pf1.selectbox(":material/calendar_month: Select Month", options=pend_opts, key="pend_bulk_month")
-        sel_all = pf2.checkbox(":material/select_all: Select All Pending Rows", value=False, key=f"sel_all_pend_{sel_pm}_{target_emp or 'ALL'}_{st.session_state.form_reset_counter}")
+        sel_pm = pf1.selectbox(":blue[:material/calendar_month:] Select Month", options=pend_opts, key="pend_bulk_month")
+        sel_all = pf2.checkbox(":green[:material/select_all:] Select All Pending Rows", value=False, key=f"sel_all_pend_{sel_pm}_{target_emp or 'ALL'}_{st.session_state.form_reset_counter}")
 
         py, pm = _parse_sheet_ym(sel_pm)
         m_start, m_end = date(py, pm, 1), date(py, pm, calendar.monthrange(py, pm)[1])
@@ -1296,8 +1306,8 @@ if selected_tab == "Add Attendance":
         else:
             st.success(f"No pending attendance for {sel_pm}!", icon=":material/check_circle:")
 
-    elif entry_mode == ":material/upload_file: Bulk Upload (Excel/CSV)":
-        st.subheader(":material/upload_file: Upload Monthly Excel/CSV")
+    elif entry_mode == ":blue[:material/upload_file:] Bulk Upload (Excel/CSV)":
+        st.subheader(":blue[:material/upload_file:] Upload Monthly Excel/CSV")
         with st.columns([6, 4])[0]:
             st.markdown("**Instructions:** Columns required: `Employee Name`, `Date` (DD/MM/YYYY), `In Time` (HH:MM), `Out Time` (HH:MM), `Status` (Optional). Overlap protection auto-skips duplicates.")
             if not is_admin_unlocked:
@@ -1348,7 +1358,7 @@ if selected_tab == "Add Attendance":
 # TAB 2: HOLIDAY CALENDAR
 # ==========================================
 elif selected_tab == "Holiday Calendar":
-    st.subheader(":material/calendar_month: Holiday Calendar")
+    st.subheader(":blue[:material/calendar_month:] Holiday Calendar")
     if st.session_state.cached_holidays is None:
         st.session_state.cached_holidays = load_holidays_data()
     hol_data = st.session_state.cached_holidays
@@ -1374,13 +1384,13 @@ elif selected_tab == "Holiday Calendar":
                 st.rerun()
 
         if hol_data:
-            st.write("### :material/event_note: Existing Holidays")
+            st.write("### :violet[:material/event_note:] Existing Holidays")
             with st.columns([6, 4])[0]:
                 for hid, hi in list(hol_data.items()):
                     with st.container(border=True):
                         c1, c2, c3, c4 = st.columns([3, 3, 1.1, 1.1], vertical_alignment="center")
-                        c1.write(f":material/date_range: **{hi['from']}** to **{hi['to']}**")
-                        c2.write(f":material/celebration: {hi['reason']} ({hi['days']} Days)")
+                        c1.write(f":blue[:material/date_range:] **{hi['from']}** to **{hi['to']}**")
+                        c2.write(f":orange[:material/celebration:] {hi['reason']} ({hi['days']} Days)")
                         if c3.button("Edit", icon=":material/edit:", key=f"edit_{hid}", use_container_width=True):
                             st.session_state[f"edit_mode_{hid}"] = not st.session_state.get(f"edit_mode_{hid}", False); st.rerun()
                         if c4.button("Delete", icon=":material/delete:", key=f"del_{hid}", use_container_width=True):
@@ -1400,7 +1410,7 @@ elif selected_tab == "Holiday Calendar":
                                         save_holidays_data(hol_data); st.session_state[f"edit_mode_{hid}"] = False
                                         st.session_state.flash_msg = "Holiday updated!"; st.rerun()
     else:
-        st.write("### :material/event_note: Upcoming / Declared Holidays")
+        st.write("### :violet[:material/event_note:] Upcoming / Declared Holidays")
         if hol_data:
             df_h = pd.DataFrame([{"Reason": h['reason'], "From Date": h['from'], "To Date": h['to'], "Total Days": h['days']} for h in hol_data.values()])
             df_h['SortDate'] = pd.to_datetime(df_h['From Date'], format='%d/%m/%Y', errors='coerce')
@@ -1419,9 +1429,9 @@ elif selected_tab == "Dashboard & History":
         all_sh_raw.insert(0, current_month_str)
 
     cf1, cf2, _ = st.columns([2, 3.5, 4.5])
-    selected_sheet = cf1.selectbox(":material/calendar_month: Select Month to View", ["All Months"] + all_sh_raw, key="filter_month_dash")
+    selected_sheet = cf1.selectbox(":blue[:material/calendar_month:] Select Month to View", ["All Months"] + all_sh_raw, key="filter_month_dash")
     if is_admin_unlocked:
-        selected_emps = cf2.multiselect(":material/group: Select Employee(s)", options=st.session_state.emp_list, placeholder="All Employees (Select 1 or more...)", key="admin_emp_multiselect")
+        selected_emps = cf2.multiselect(":violet[:material/group:] Select Employee(s)", options=st.session_state.emp_list, placeholder="All Employees (Select 1 or more...)", key="admin_emp_multiselect")
         selected_emp = selected_emps[0] if len(selected_emps) == 1 else "All Employees"
     else:
         selected_emps, selected_emp = [st.session_state.current_user], st.session_state.current_user
@@ -1465,13 +1475,13 @@ elif selected_tab == "Dashboard & History":
         pl_cnt = int((df_disp["Status"] == "PL").sum())
         abs_cnt = int(df_disp["Status"].isin(["LWP", "Absent"]).sum())
 
-        st.subheader(f":material/analytics: Summary Data ({selected_emps[0]})" if len(selected_emps) == 1 else (f":material/analytics: Summary Data ({len(selected_emps)} Employees Selected)" if len(selected_emps) > 1 else ":material/analytics: Master Attendance Data (All Employees)"))
-        for col, lbl, val in zip(st.columns(5), (":material/schedule: Total Working Hrs", ":material/more_time: Total OT Hrs", ":material/warning: Total Late/Out Hrs", ":material/beach_access: Paid Leaves (PL)", ":material/event_busy: Absent (LWP)"), (_mins_to_hm(reg_m), _mins_to_hm(ot_m), _mins_to_hm(late_m + out_m), pl_cnt, abs_cnt)):
+        st.subheader(f":violet[:material/analytics:] Summary Data ({selected_emps[0]})" if len(selected_emps) == 1 else (f":violet[:material/analytics:] Summary Data ({len(selected_emps)} Employees Selected)" if len(selected_emps) > 1 else ":violet[:material/analytics:] Master Attendance Data (All Employees)"))
+        for col, lbl, val in zip(st.columns(5), (":blue[:material/schedule:] Total Working Hrs", ":orange[:material/more_time:] Total OT Hrs", ":red[:material/warning:] Total Late/Out Hrs", ":green[:material/beach_access:] Paid Leaves (PL)", ":red[:material/event_busy:] Absent (LWP)"), (_mins_to_hm(reg_m), _mins_to_hm(ot_m), _mins_to_hm(late_m + out_m), pl_cnt, abs_cnt)):
             col.metric(lbl, val)
         st.write(""); st.divider()
 
         hc1, hc2 = st.columns([8, 2], vertical_alignment="center")
-        hc1.subheader(":material/list_alt: Attendance Records")
+        hc1.subheader(":blue[:material/list_alt:] Attendance Records")
         buf = io.BytesIO()
         with pd.ExcelWriter(buf, engine='openpyxl') as w:
             sn_exp = selected_sheet if selected_sheet != "All Months" else "All_Months"
@@ -1519,7 +1529,7 @@ elif selected_tab == "Dashboard & History":
                 for col_c in ws.columns:
                     ws.column_dimensions[get_column_letter(col_c[0].column)].width = max(len(str(c.value)) for c in col_c) + 2
         hc2.download_button("Download Excel", buf.getvalue(), f"Attendance_{selected_sheet}.xlsx".replace(" ", "_"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", icon=":material/download:")
-        st.markdown(":material/lightbulb: **Tip:** Click Edit or Delete to manage individual records.")
+        st.markdown(":orange[:material/lightbulb:] **Tip:** Click Edit or Delete to manage individual records.")
 
         for _, row in df_disp.iterrows():
             sc = "#ff4c4c" if row['Day'] == 'Sun' else ("#4da6ff" if (row['Status'] == 'Holiday' or row['Date'] in hols_hl) else ("#ffb366" if row['Status'] in ('PL', 'LWP', 'Absent') else ("#ffff66" if st.session_state.last_edited == f"{row['Employee Name']}_{row['Date']}" else "#5cd65c")))
@@ -1593,7 +1603,7 @@ elif selected_tab == "Salary & Payroll":
     for pc in ("Opening PL", "PL Used", "PL Balance"):
         sal_cfg[pc] = st.column_config.NumberColumn(format="%d")
 
-    sal_emp = st.columns([3, 7])[0].selectbox(":material/person: Select Employee for Salary", options=st.session_state.emp_list, placeholder="Select Employee...", key="sal_emp_select") if (is_admin_unlocked and st.session_state.emp_list) else ("" if is_admin_unlocked else st.session_state.current_user)
+    sal_emp = st.columns([3, 7])[0].selectbox(":violet[:material/person:] Select Employee for Salary", options=st.session_state.emp_list, placeholder="Select Employee...", key="sal_emp_select") if (is_admin_unlocked and st.session_state.emp_list) else ("" if is_admin_unlocked else st.session_state.current_user)
 
     if not sal_emp:
         st.info("No employees found. Please add employees in 'Manage Employees' first.")
@@ -1624,9 +1634,9 @@ elif selected_tab == "Salary & Payroll":
         kb = f"{st.session_state.sal_form_key}_{sal_emp.strip()}"
         with st.container(border=True):
             cm, cy, cu, ce = st.columns([1.2, 1.2, 1.3, 2.3], vertical_alignment="bottom")
-            unlock = cu.checkbox(":material/lock_open: Edit Any Month", value=False, key=f"sal_unlock_{kb}") if not is_new else True
-            sel_m = cm.selectbox(":material/calendar_month: Month", MONTH_ORDER, index=MONTH_ORDER.index(def_m) if def_m in MONTH_ORDER else 0, disabled=(not is_new and not unlock), key=f"sal_m_{kb}")
-            sel_y = cy.number_input(":material/calendar_today: Year", min_value=2024, max_value=2030, value=def_y, disabled=(not is_new and not unlock), key=f"sal_y_{kb}")
+            unlock = cu.checkbox(":orange[:material/lock_open:] Edit Any Month", value=False, key=f"sal_unlock_{kb}") if not is_new else True
+            sel_m = cm.selectbox(":blue[:material/calendar_month:] Month", MONTH_ORDER, index=MONTH_ORDER.index(def_m) if def_m in MONTH_ORDER else 0, disabled=(not is_new and not unlock), key=f"sal_m_{kb}")
+            sel_y = cy.number_input(":violet[:material/calendar_today:] Year", min_value=2024, max_value=2030, value=def_y, disabled=(not is_new and not unlock), key=f"sal_y_{kb}")
             ce.text_input("Employee Name", value=sal_emp, disabled=True)
 
             sm_num = MONTH_DICT.get(normalize_month_str(sel_m), 1)
@@ -1635,7 +1645,7 @@ elif selected_tab == "Salary & Payroll":
             phols = count_public_holidays_in_month(int(sel_y), sm_num)
             auto_wd = max(0, m_days - suns - phols)
             auto_wh = float(auto_wd * 10)
-            st.caption(f":material/date_range: **{sel_m}'{int(sel_y)} Calendar:** {m_days} Days − {suns} Sundays − {phols} Public Holidays = **{auto_wd} Working Days ({int(auto_wh)} Hrs)**")
+            st.caption(f":blue[:material/date_range:] **{sel_m}'{int(sel_y)} Calendar:** {m_days} Days − {suns} Sundays − {phols} Public Holidays = **{auto_wd} Working Days ({int(auto_wh)} Hrs)**")
 
         prof_ctc = _safe_float(emp_prof.get("base_salary"))
         fd = {"CTC": prof_ctc, "Working_Hrs": auto_wh, "Food": 0.0, "Gratuity": 0.0, "PT": 200.0, "PF": 0.0, "Bonus": 0.0, "Advance": 0.0, "Difference": 0.0, "TDS": 0.0, "ESIC": 0.0, "PL_Used": 0}
@@ -1675,7 +1685,7 @@ elif selected_tab == "Salary & Payroll":
         with st.container(border=True):
             col1, col_ln, col2 = st.columns([1, 0.04, 1])
             with col1:
-                st.subheader(":material/payments: Basic Details (Auto-Synced from Attendance)")
+                st.subheader(":green[:material/payments:] Basic Details (Auto-Synced from Attendance)")
                 c11, c12 = st.columns(2)
                 with c11:
                     ctc_sal = st.number_input("CTC Salary (₹)", value=float(fd["CTC"]), format="%.0f", key=f"s_ctc_{fk}")
@@ -1700,7 +1710,7 @@ elif selected_tab == "Salary & Payroll":
                     o_mi = oc2.number_input("OT Mins", value=int(dtm), min_value=0, max_value=59, step=1, key=f"s_om_{fk}")
             col_ln.markdown('<style>.sal-vline{width:2px;background-color:rgba(128,128,128,0.25);height:450px;margin:30px auto 0 auto;border-radius:2px;}@media (max-width:768px){.sal-vline{display:none;}}</style><div class="sal-vline"></div>', unsafe_allow_html=True)
             with col2:
-                st.subheader(":material/receipt_long: Deductions & Additions")
+                st.subheader(":red[:material/receipt_long:] Deductions & Additions")
                 c21, c22 = st.columns(2)
                 with c21:
                     food = st.number_input("Food (₹)", value=float(def_food), format="%.0f", key=f"s_fd_{fk}")
@@ -1754,7 +1764,7 @@ elif selected_tab == "Salary & Payroll":
                     bank_part = f" &nbsp;|&nbsp; <span style='font-size:0.8rem;opacity:0.85;font-weight:500;'>Bank: ₹ {int(bank_sal):,}</span>" if diff_v != 0 else ""
                     st.markdown(
                         f"{_lt_css}"
-                        f"<div style='display:flex;align-items:center;gap:6px;font-size:14px;margin-bottom:5px;color:var(--text-color);'>{_ui_svg('bolt', 15, '#10b981')}<span>Live In-Hand Salary</span></div>"
+                        f"<div style='display:flex;align-items:center;gap:6px;font-size:14px;margin-bottom:5px;color:var(--text-color);'>{_ui_svg('bolt', 16)}<span>Live In-Hand Salary</span></div>"
                         f"<div class='live-sal-card' style='background:{box_bg};border:1px solid {box_bd};border-radius:8px;min-height:40px;padding:6px 12px;display:flex;align-items:center;justify-content:space-between;'>"
                         f"<span class='live-sal-val' style='color:{val_cl};font-size:1.05rem;font-weight:700;'>₹ {int(in_hand):,}{bank_part}</span>"
                         f"<span class='live-sal-pay' style='font-size:0.78rem;{pay_st}'>Pay: {tph_str}</span></div>"
@@ -1805,11 +1815,11 @@ elif selected_tab == "Salary & Payroll":
         if st.session_state.get('sal_calc_result') and st.session_state.sal_calc_result['name'] == sal_emp:
             rs = st.session_state.sal_calc_result
             _, d1, d2, _ = st.columns([2, 1.2, 1.2, 2])
-            _render_slip_downloads(rs['slip_data'], rs['name'], rs['month'], rs['year'], find_profile_data(all_profiles, rs['name'])[1], d1, d2, lbl_x="Download Excel Slip", lbl_p="Download PDF Slip")
+            _render_slip_downloads(rs['slip_data'], rs['name'], rs['month'], rs['year'], find_profile_data(all_profiles, rs['name'])[1], d1, d2, kp="latest_sal", lbl_x="Download Excel Slip", lbl_p="Download PDF Slip")
 
         if has_hist:
             st.divider()
-            st.subheader(f":material/history: Salary History: {sal_emp}")
+            st.subheader(f":violet[:material/history:] Salary History: {sal_emp}")
             hdf = clean_salary_df(df_sr)
             if 'Month' in hdf.columns:
                 hdf['Month'] = hdf['Month'].apply(normalize_month_str)
@@ -1827,7 +1837,7 @@ elif selected_tab == "Salary & Payroll":
 
             st.write("")
             with st.container(border=True):
-                st.markdown("#### :material/download: Download Slip from History")
+                st.markdown("#### :green[:material/download:] Download Slip from History")
                 hs1, hs2, hs3, _ = st.columns([2, 0.8, 0.8, 4.4], vertical_alignment="bottom")
                 h_opts = list(dict.fromkeys([f"{normalize_month_str(r.get('Month', ''))} - {int(r.get('Year', curr_y))}" for _, r in hdf.iterrows()]))
                 sel_ho = hs1.selectbox("Select Month & Year:", h_opts, key=f"sal_hist_sel_{sal_emp}")
@@ -1854,8 +1864,8 @@ elif selected_tab == "Salary & Payroll":
         with st.expander("Master Salary Register — Export All Employees (Excel)", icon=":material/table_chart:", expanded=False):
             ne = get_ist_now()
             em1, em2, em3, _ = st.columns([1.5, 1.5, 2.5, 4.5], vertical_alignment="bottom")
-            exp_m = em1.selectbox(":material/calendar_month: Month", MONTH_ORDER, index=MONTH_ORDER.index(ne.strftime("%b")), key="master_sal_exp_m")
-            exp_y = em2.number_input(":material/calendar_today: Year", min_value=2024, max_value=2030, value=ne.year, key="master_sal_exp_y")
+            exp_m = em1.selectbox(":blue[:material/calendar_month:] Month", MONTH_ORDER, index=MONTH_ORDER.index(ne.strftime("%b")), key="master_sal_exp_m")
+            exp_y = em2.number_input(":violet[:material/calendar_today:] Year", min_value=2024, max_value=2030, value=ne.year, key="master_sal_exp_y")
             if em3.button("Prepare Master Excel", icon=":material/sync:", type="primary", key="gen_master_sal_btn"):
                 m_rows, seen = [], set()
                 for en in list(dict.fromkeys(st.session_state.emp_list + load_salary_history_keys())):
@@ -1897,13 +1907,13 @@ elif selected_tab == "Profile":
     all_profiles = load_profiles()
     p_ver = st.session_state.get("prof_form_ver", 0)
     if is_admin_unlocked:
-        st.subheader(":material/edit_note: Add / Edit Employee Profile")
+        st.subheader(":blue[:material/edit_note:] Add / Edit Employee Profile")
         with st.container(border=True):
-            t_emp = st.columns([3, 7])[0].selectbox(":material/person: Select Employee to Edit Profile:", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="prof_tab_admin_sel")
+            t_emp = st.columns([3, 7])[0].selectbox(":violet[:material/person:] Select Employee to Edit Profile:", options=st.session_state.emp_list, index=None, placeholder="Select Employee...", key="prof_tab_admin_sel")
             if t_emp:
                 _render_profile_form(t_emp, all_profiles, p_ver, True)
         st.divider()
-        st.subheader(":material/group: All Employee Master Profiles (Cloud Data)")
+        st.subheader(":violet[:material/group:] All Employee Master Profiles (Cloud Data)")
         if all_profiles:
             col_map = {'index': 'Employee Name', 'emp_code': 'Emp Code', 'base_salary': 'Fixed CTC', 'department': 'Department', 'designation': 'Designation', 'doj': 'DOJ', 'dob': 'DOB', 'pan_no': 'PAN No', 'pf_no': 'PF No', 'uan': 'UAN', 'esi_no': 'ESI No', 'bank_name': 'Bank Name', 'bank_ac': 'Bank A/c No'}
             dfp = pd.DataFrame.from_dict(all_profiles, orient='index').reset_index().rename(columns=col_map)
@@ -1933,14 +1943,14 @@ elif selected_tab == "Profile":
         else:
             st.info("No employee profiles found in Cloud Database.", icon=":material/info:")
     else:
-        st.subheader(f":material/person: Profile Details — {st.session_state.current_user}")
+        st.subheader(f":blue[:material/person:] Profile Details — {st.session_state.current_user}")
         _render_profile_form(st.session_state.current_user, all_profiles, p_ver, False)
 
 # ==========================================
 # TAB 6: MANAGE EMPLOYEES (ADMIN ONLY)
 # ==========================================
 elif selected_tab == "Manage Employees" and is_admin_unlocked:
-    st.subheader(":material/manage_accounts: Master Employee Control (Passwords & Details)")
+    st.subheader(":blue[:material/manage_accounts:] Master Employee Control (Passwords & Details)")
     st.info("Edit employee names, passwords, or details directly in the table below and click 'Save Master Data' at the bottom.", icon=":material/lightbulb:")
     with st.form("add_new_emp_form"):
         e1, e2, e3, _ = st.columns([2.5, 1.5, 1.5, 2.5], vertical_alignment="bottom")
@@ -1986,7 +1996,7 @@ elif selected_tab == "Manage Employees" and is_admin_unlocked:
 # TAB 7: CHANGE PASSWORD (FOR EVERYONE)
 # ==========================================
 elif selected_tab == "Change Password":
-    st.subheader(f":material/lock_reset: Update Password for: **{st.session_state.current_user}**")
+    st.subheader(f":orange[:material/lock_reset:] Update Password for: **{st.session_state.current_user}**")
     st.markdown("Update your password below. Please do not share your new password with anyone.")
     with st.form("change_pwd_form"):
         cp1, cp2, cp3, cp4 = st.columns([1.5, 1.5, 1.5, 1.5], vertical_alignment="bottom")
