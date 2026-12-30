@@ -763,18 +763,18 @@ KEEP_COLS = [
     "Sales Person", "Stone No", "Lab", "Shape", "Shape Type", "Cts", "Pcs", "Color",
     "Clarity", "Cut_G", "Size Group", "Size", "Cost Amount$", "Invoice Amount$",
     "Final Net Amount$", "P/L Amount$", "Invoice Disc %", "Cost Disc %",
-    "Sales Type", "Source", "Handler", "Handlers Type", "Line of Business"
+    "Sales Type", "Source", "Broker", "Handler", "Handlers Type", "Line of Business"
 ]
 
 READ_COLS = [
     "Year", "Month", "Inv Date", "Age (In Days)", "Customer Name", "Customer Country",
     "Sales Person", "Shape", "Shape Type", "Cts", "Pcs", "Color", "Clarity", "Size Group",
-    "Cost Amount$", "Invoice Amount$", "P/L Amount$", "Sales Type", "Source", "Handler"
+    "Cost Amount$", "Invoice Amount$", "P/L Amount$", "Sales Type", "Source", "Broker", "Handler"
 ]
 
 CAT_DIMS = [
     "Year", "Handler", "Month", "Size Group", "Shape", "Shape Type", "Color", "Clarity",
-    "Customer Country", "Sales Person", "Customer Name", "Sales Type", "Source", "Age Bucket"
+    "Customer Country", "Sales Person", "Broker", "Customer Name", "Sales Type", "Source", "Age Bucket"
 ]
 
 NUM_COLS = [
@@ -2674,6 +2674,7 @@ def _norm_col_key(name):
 
 
 _KEEP_NORM_MAP = {_norm_col_key(c): c for c in KEEP_COLS}
+_KEEP_NORM_MAP.update({"brokername": "Broker", "brokers": "Broker", "brokerage": "Broker"})
 
 
 def _count_keep_matches(cols):
@@ -3998,7 +3999,7 @@ BREAKDOWN_METRIC_CFG = {
 
 DIM_OPTIONS = [
     "Year", "Month", "Handler", "Shape", "Shape Type", "Size Group",
-    "Color", "Clarity", "Customer Country", "Sales Person", "Customer Name",
+    "Color", "Clarity", "Customer Country", "Sales Person", "Broker", "Customer Name",
     "Sales Type", "Source",
 ]
 
