@@ -780,7 +780,7 @@ KEEP_COLS = ["Year"] + TEMPLATE_COLS
 
 DATE_COLS = ["Inv Date", "Lab Report Date", "Upload Date"]
 
-ID_STR_COLS = ["Inv No", "Report No", "Stone No"]
+ID_STR_COLS = ["Inv No", "Report No", "Stone No", "Credit Terms"]
 
 READ_COLS = [
     "Year", "Month", "Inv Date", "Age (In Days)", "Customer Name", "Customer Country",
@@ -2566,10 +2566,17 @@ _BLANK_TOKENS = {"", "-", "--", "---", "na", "n/a", "null", "none", "nan", "unkn
 
 def _normalize_blank_to_dash(series):
     s = series.fillna("-").astype(str).str.replace("\ufeff", "", regex=False).str.strip()
-    mask = s.str.lower().isin(_BLANK_TOKENS)
+    # Treat known blank placeholders AND pure-punctuation/symbol tokens (e.g. `, ', ., –, —) as "-"
+    mask = s.str.lower().isin(_BLANK_TOKENS) | s.str.fullmatch(r"[\W_]+", na=True)
     if mask.any():
         s = s.mask(mask, "-")
     return s
+
+
+def _clean_int_str(series):
+    s = series.fillna("-").astype(str).str.replace("\ufeff", "", regex=False).str.strip()
+    s = s.str.replace(r"^(-?\d+)\.0+$", r"\1", regex=True)
+    return _normalize_blank_to_dash(s)
 
 
 def _pick_broker_col(cols):
@@ -2621,7 +2628,7 @@ def _encode_col(series):
 
 
 @st.cache_resource(ttl=86400, show_spinner="Loading Sales DB...")
-def load_columnar_store(_schema_ver=5):
+def load_columnar_store(_schema_ver=6):
     """
     Stores up to 10 Lakh+ rows in ~70 MB RAM as compact NumPy arrays (int16 codes + float arrays).
     Enables ~50 ms vectorized filtering and np.bincount aggregations with minimal memory usage.
@@ -2695,6 +2702,7 @@ def load_columnar_store(_schema_ver=5):
                 df[col] = "-"
 
     # Map & bucket derived Report Dimensions
+    df["Credit Terms"] = _clean_int_str(df["Credit Terms"])
     df["Fluo"] = df["Fluorescence Intensity"]
     df["Cut Group"] = df["Cut_G"]
     df["Tinge"] = _bucket_tinge(df["Tinge"])
@@ -2983,9 +2991,7 @@ def clean_sales_df(df, return_meta=False):
     str_cols = [c for c in KEEP_COLS if c not in num_set and c not in date_set and c != "Year"]
     for c in str_cols:
         if c in id_set:
-            s_id = df[c].fillna("-").astype(str).str.replace("\ufeff", "", regex=False).str.strip()
-            s_id = s_id.str.replace(r"^(\d+)\.0+$", r"\1", regex=True)
-            df[c] = _normalize_blank_to_dash(s_id)
+            df[c] = _clean_int_str(df[c])
         else:
             df[c] = _normalize_blank_to_dash(df[c])
 
@@ -4149,7 +4155,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-store = load_columnar_store(_schema_ver=5)
+store = load_columnar_store(_schema_ver=6)
 has_data = store is not None and store["n"] > 0
 
 if is_admin_url and has_data and not store.get("has_year_col", True):
