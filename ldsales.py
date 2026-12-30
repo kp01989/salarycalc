@@ -785,13 +785,26 @@ ID_STR_COLS = ["Inv No", "Report No", "Stone No"]
 READ_COLS = [
     "Year", "Month", "Inv Date", "Age (In Days)", "Customer Name", "Customer Country",
     "Sales Person", "Shape", "Shape Type", "Cts", "Pcs", "Color", "Clarity", "Size Group",
-    "Cost Amount$", "Invoice Amount$", "P/L Amount$", "Sales Type", "Source", "Broker Name", "Handler"
+    "Cost Amount$", "Invoice Amount$", "P/L Amount$", "Sales Type", "Source", "Broker Name", "Handler",
+    "Line of Business", "Credit Terms", "Stone Origin", "Stock Group",
+    "Fluorescence Intensity", "Cut_G", "Tinge", "Milky", "Table Inclusion", "Side Inclusion"
 ]
 
 CAT_DIMS = [
     "Year", "Handler", "Month", "Size Group", "Shape", "Shape Type", "Color", "Clarity",
-    "Customer Country", "Sales Person", "Broker", "Customer Name", "Sales Type", "Source", "Age Bucket"
+    "Customer Country", "Sales Person", "Broker", "Customer Name", "Sales Type", "Source",
+    "Line of Business", "Credit Terms", "Stone Origin", "Stock Group",
+    "Fluo", "Cut Group", "Tinge", "Milky", "Table Inc", "Side Inc",
+    "Age Bucket"
 ]
+
+DIM_SRC_MAP = {
+    "Broker": "Broker Name",
+    "Fluo": "Fluorescence Intensity",
+    "Cut Group": "Cut_G",
+    "Table Inc": "Table Inclusion",
+    "Side Inc": "Side Inclusion",
+}
 
 NUM_COLS = [
     "Age (In Days)", "Cts", "Live Rap",
@@ -2572,6 +2585,35 @@ def _pick_broker_col(cols):
     return None
 
 
+_NO_TINGE_TOKENS = {
+    "", "-", "--", "---", "no", "none", "no tinge", "notinge", "no-tinge", "no_tinge",
+    "n", "nt", "n/a", "na", "nil", "null", "nan", "unknown", "0", "non", "no ting", "white", "normal"
+}
+_TABLE_INC_KEEP = {"TB01": "TB01", "TB1": "TB1", "TB2": "TB2", "TB3": "TB3"}
+_SIDE_INC_KEEP = {
+    "SB01": "SB01", "SB1": "SB1", "SB2": "SB2", "SB3": "SB3",
+    "TB01": "TB01", "TB1": "TB1", "TB2": "TB2", "TB3": "TB3",
+}
+
+
+def _bucket_tinge(series):
+    s = series.fillna("").astype(str).str.replace("\ufeff", "", regex=False).str.strip().str.lower()
+    is_no = s.isin(_NO_TINGE_TOKENS) | s.str.startswith("no ")
+    return pd.Series(np.where(is_no, "No Tinge", "Tinge"), index=series.index, dtype="object")
+
+
+def _bucket_inclusion(series, keep_map):
+    s_key = (
+        series.fillna("")
+        .astype(str)
+        .str.replace("\ufeff", "", regex=False)
+        .str.strip()
+        .str.upper()
+        .str.replace(r"[\s\-_]+", "", regex=True)
+    )
+    return s_key.map(keep_map).fillna("No Inclusion")
+
+
 def _encode_col(series):
     s = _normalize_blank_to_dash(series)
     cat = pd.Categorical(s)
@@ -2579,7 +2621,7 @@ def _encode_col(series):
 
 
 @st.cache_resource(ttl=86400, show_spinner="Loading Sales DB...")
-def load_columnar_store(_schema_ver=4):
+def load_columnar_store(_schema_ver=5):
     """
     Stores up to 10 Lakh+ rows in ~70 MB RAM as compact NumPy arrays (int16 codes + float arrays).
     Enables ~50 ms vectorized filtering and np.bincount aggregations with minimal memory usage.
@@ -2615,9 +2657,11 @@ def load_columnar_store(_schema_ver=4):
         has_year_col = "Year" in schema_set
         has_broker_col = broker_src is not None
         db_col_count = len(schema_names)
+        saved_cols_set = set(schema_names)
     else:
         df = pd.read_parquet(buf)
         db_col_count = len(df.columns)
+        saved_cols_set = set(df.columns)
         broker_src = _pick_broker_col(df.columns)
         if broker_src and broker_src != "Broker" and broker_src in df.columns:
             if "Broker" in df.columns:
@@ -2631,7 +2675,10 @@ def load_columnar_store(_schema_ver=4):
 
     n_rows = len(df)
     if n_rows == 0:
-        return {"n": 0, "has_year_col": has_year_col, "has_broker_col": has_broker_col, "db_col_count": db_col_count}
+        return {
+            "n": 0, "has_year_col": has_year_col, "has_broker_col": has_broker_col,
+            "db_col_count": db_col_count, "saved_cols_set": saved_cols_set,
+        }
 
     internal_read_cols = [("Broker" if c == "Broker Name" else c) for c in READ_COLS]
     for col in internal_read_cols:
@@ -2646,6 +2693,13 @@ def load_columnar_store(_schema_ver=4):
                 df[col] = np.nan
             else:
                 df[col] = "-"
+
+    # Map & bucket derived Report Dimensions
+    df["Fluo"] = df["Fluorescence Intensity"]
+    df["Cut Group"] = df["Cut_G"]
+    df["Tinge"] = _bucket_tinge(df["Tinge"])
+    df["Table Inc"] = _bucket_inclusion(df["Table Inclusion"], _TABLE_INC_KEEP)
+    df["Side Inc"] = _bucket_inclusion(df["Side Inclusion"], _SIDE_INC_KEEP)
 
     dt = pd.to_datetime(df["Inv Date"], errors="coerce")
     valid_dt = dt.dropna()
@@ -2725,6 +2779,7 @@ def load_columnar_store(_schema_ver=4):
         "has_year_col": has_year_col,
         "has_broker_col": has_broker_col,
         "db_col_count": db_col_count,
+        "saved_cols_set": saved_cols_set,
         "date_int": date_int,
         "m_arr": m_arr,
         "yr_arr": yr_arr,
@@ -4094,7 +4149,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-store = load_columnar_store(_schema_ver=4)
+store = load_columnar_store(_schema_ver=5)
 has_data = store is not None and store["n"] > 0
 
 if is_admin_url and has_data and not store.get("has_year_col", True):
@@ -4149,6 +4204,8 @@ DIM_OPTIONS = [
     "Year", "Month", "Handler", "Shape", "Shape Type", "Size Group",
     "Color", "Clarity", "Customer Country", "Sales Person", "Broker", "Customer Name",
     "Sales Type", "Source",
+    "Line of Business", "Credit Terms", "Stone Origin", "Stock Group",
+    "Fluo", "Cut Group", "Tinge", "Milky", "Table Inc", "Side Inc",
 ]
 
 
@@ -4589,8 +4646,12 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
                 key="tab2_dim_radio",
             )
 
+    _saved_cols = store.get("saved_cols_set")
+    _src_col_needed = DIM_SRC_MAP.get(dim, dim)
     if dim == "Broker" and not store.get("has_broker_col", False):
         st.info("Current saved DB ma `Broker Name` column nathi (etle badha rows `-` ma dekhay che). Admin (`?admin=1`) -> **Upload & GitHub DB** ma Excel/CSV **Replace entire DB** sathe re-upload karso etle badha Broker Names aavi jase.")
+    elif _saved_cols is not None and _src_col_needed not in _saved_cols and dim != "Broker":
+        st.info(f"Current saved DB ma `{_src_col_needed}` column nathi. Admin (`?admin=1`) -> **Upload & GitHub DB** ma Excel/CSV **Replace entire DB** sathe ek vaar re-upload karso etle `{dim}` nu live data aavi jase.")
     rep_df = build_summary_fast(store, idx_f, dim)
     rep_export_df = render_sortable_summary_table(
         rep_df,
