@@ -548,20 +548,27 @@ st.markdown("""
         border: none !important;
         border-bottom: 2px solid #16a34a !important;
         border-radius: 0 !important;
-        padding: 9px 14px !important;
+        padding: 11px 16px !important;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 7px;
+        gap: 9px;
         text-align: center;
-        font-size: 10.5pt !important;
+        font-size: 13pt !important;
         font-weight: 700 !important;
         color: var(--text-color);
         letter-spacing: 0.015em;
         line-height: 1.25;
     }
+    .chart-card-hdr-ico {
+        font-size: 15.5pt !important;
+        line-height: 1 !important;
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
     .chart-card-hdr-txt {
-        font-size: 10.5pt !important;
+        font-size: 13pt !important;
         font-weight: 700 !important;
         color: var(--text-color);
     }
@@ -685,7 +692,7 @@ def render_kpi_row(cards):
 
 def render_chart_card(fig, title_text, icon="", top_controls_fn=None):
     """Render a Plotly chart inside a rounded card with a styled bordered & tinted header bar."""
-    ico_html = f'<span>{icon}</span>' if icon else ""
+    ico_html = f'<span class="chart-card-hdr-ico">{icon}</span>' if icon else ""
     safe_title = html.escape(str(title_text))
     with st.container(border=True):
         st.markdown(
