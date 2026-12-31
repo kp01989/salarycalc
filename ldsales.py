@@ -197,12 +197,19 @@ st.markdown("""
     }
     .header-wrap {
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
-        flex-wrap: wrap;
-        gap: 12px 14px;
-        margin: 0 0 1.15rem 0;
-        padding: 4px 0;
+        gap: 7px;
+        margin: 0 0 1.05rem 0;
+        padding: 2px 0;
+        width: 100%;
+    }
+    .header-title-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 13px;
     }
     .app-logo {
         flex-shrink: 0;
@@ -218,17 +225,19 @@ st.markdown("""
     .title-period-badge {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        padding: 5px 13px;
+        justify-content: center;
+        gap: 7px;
+        padding: 4px 14px;
         border-radius: 999px;
         background: rgba(22, 163, 74, 0.13);
-        border: 1px solid rgba(34, 197, 94, 0.38);
+        border: 1px solid rgba(34, 197, 94, 0.40);
         color: var(--text-color);
-        font-size: 10pt !important;
+        font-size: 9.5pt !important;
         font-weight: 700;
-        letter-spacing: 0.01em;
+        letter-spacing: 0.02em;
         white-space: nowrap;
-        line-height: 1.2;
+        line-height: 1.25;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.10);
     }
     .title-period-badge svg {
         width: 14px;
@@ -3559,6 +3568,40 @@ def export_excel(summary_df, sheet_name="Summary"):
 
 PLOTLY_FONT = dict(family="Century Gothic, CenturyGothic, AppleGothic, Didact Gothic, sans-serif", size=13)
 
+PLOTLY_HOVERLABEL = dict(
+    bgcolor="rgba(15, 23, 42, 0.96)",
+    bordercolor="#38bdf8",
+    font=dict(
+        family=PLOTLY_FONT["family"],
+        size=14,
+        color="#f8fafc",
+    ),
+    align="left",
+    namelength=0,
+)
+
+
+def _build_rich_hover_html(title, pcs, cts, cost, sold, pl, pl_pct, share_pct=None):
+    """Rich multi-metric hover tooltip with larger font and P/L % in brackets beside P/L Amount."""
+    safe_t = html.escape(str(title))
+    pl_v = float(pl)
+    pct_v = float(pl_pct)
+    pl_color = "#4ade80" if pl_v >= 0 else "#f87171"
+    pct_color = "#4ade80" if pct_v >= 0 else "#f87171"
+    pl_sign = "-" if pl_v < 0 else ""
+    pl_str = f"{pl_sign}${abs(pl_v):,.2f}"
+    lines = [
+        f'<span style="font-size:15px;"><b>{safe_t}</b></span>',
+        f'Pcs: <b>{float(pcs):,.0f}</b>',
+        f'Cts: <b>{float(cts):,.2f}</b>',
+        f'Cost Amount: <b>${float(cost):,.2f}</b>',
+        f'Sold Amount: <b>${float(sold):,.2f}</b>',
+        f'P/L Amount: <span style="color:{pl_color};"><b>{pl_str}</b></span> <span style="color:{pct_color};"><b>({pct_v:+.2f}%)</b></span>',
+    ]
+    if share_pct is not None:
+        lines.append(f'Share: <b>{float(share_pct):.2f}%</b>')
+    return "<br>".join(lines)
+
 COUNTRY_GEO_MAP = {
     "INDIA": ("IND", 20.5937, 78.9629),
     "HONG KONG": ("HKG", 22.3193, 114.1694),
@@ -3681,15 +3724,25 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
             return f"{v:,.2f} Cts"
         return f"{v:,.0f} Pcs"
 
-    has_pl_cost = is_pct and ("_PL" in df.columns) and ("_Cost" in df.columns)
+    has_rich = {"_Pcs", "_Cts", "_Cost", "_Sold", "_PL"}.issubset(df.columns)
+    has_pl_cost = ("_PL" in df.columns) and ("_Cost" in df.columns)
     mapped_rows, unmapped_rows = [], []
     for _, row in df.iterrows():
         cname = row["_clean_c"]
         val = float(row[m_col])
-        pl_v = float(row["_PL"]) if has_pl_cost else 0.0
+        pcs_v = float(row["_Pcs"]) if has_rich else 0.0
+        cts_v = float(row["_Cts"]) if has_rich else 0.0
         cost_v = float(row["_Cost"]) if has_pl_cost else 0.0
+        sold_v = float(row["_Sold"]) if has_rich else (val if chart_metric == "Sold Amount ($)" else 0.0)
+        pl_v = float(row["_PL"]) if has_pl_cost else 0.0
+        pl_pct_v = (pl_v / cost_v * 100.0) if cost_v > 0 else (val if is_pct else 0.0)
         share = (val / tot_val * 100.0) if (not is_pct and tot_val > 0) else 0.0
-        if is_pct:
+        if has_rich:
+            hover_txt = _build_rich_hover_html(
+                cname, pcs_v, cts_v, cost_v, sold_v, pl_v, pl_pct_v,
+                share_pct=None if is_pct else share,
+            )
+        elif is_pct:
             hover_txt = (
                 f"<b>{cname}</b><br>P/L %: <b>{_fmt_val(val)}</b>"
                 + (f"<br>P/L: <b>${pl_v:,.2f}</b><br>Cost: <b>${cost_v:,.2f}</b>" if has_pl_cost else "")
@@ -3701,8 +3754,11 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
             "Country": cname,
             "Val": val,
             "Share": share,
-            "_PL": pl_v,
+            "_Pcs": pcs_v,
+            "_Cts": cts_v,
             "_Cost": cost_v,
+            "_Sold": sold_v,
+            "_PL": pl_v,
             "Hover": hover_txt,
         }
         if geo_info:
@@ -3725,7 +3781,28 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
     if mapped_rows:
         m_pdf = pd.DataFrame(mapped_rows)
         # Aggregate if aliases map to the same ISO3 for choropleth polygons
-        if is_pct and has_pl_cost:
+        if has_rich:
+            iso_agg = m_pdf.groupby("ISO3", as_index=False).agg(
+                Country=("Country", "first"),
+                Val=("Val", "sum"),
+                Share=("Share", "sum"),
+                _Pcs=("_Pcs", "sum"),
+                _Cts=("_Cts", "sum"),
+                _Cost=("_Cost", "sum"),
+                _Sold=("_Sold", "sum"),
+                _PL=("_PL", "sum"),
+            )
+            iso_pl_pct = np.where(iso_agg["_Cost"] > 0, (iso_agg["_PL"] / iso_agg["_Cost"]) * 100.0, 0.0)
+            if is_pct:
+                iso_agg["Val"] = iso_pl_pct
+            iso_agg["Hover"] = [
+                _build_rich_hover_html(c, p, ct, co, so, pl, pp, share_pct=None if is_pct else sh)
+                for c, p, ct, co, so, pl, pp, sh in zip(
+                    iso_agg["Country"], iso_agg["_Pcs"], iso_agg["_Cts"],
+                    iso_agg["_Cost"], iso_agg["_Sold"], iso_agg["_PL"], iso_pl_pct, iso_agg["Share"],
+                )
+            ]
+        elif is_pct and has_pl_cost:
             iso_agg = m_pdf.groupby("ISO3", as_index=False).agg(
                 Country=("Country", "first"),
                 _PL=("_PL", "sum"),
@@ -3857,6 +3934,7 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
         plot_bgcolor="rgba(0,0,0,0)",
         title=None,
         height=395,
+        hoverlabel=PLOTLY_HOVERLABEL,
         margin=dict(t=22, b=10, l=40, r=96),
         annotations=[
             dict(
@@ -4181,18 +4259,33 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
         else "rgba(59, 130, 246, 0.22)"
     )
 
+    hover_texts = [
+        _build_rich_hover_html(lbl, pcs_v, cts_v, cost_v, sold_v, pl_v, pl_pct_v) if has_d else ""
+        for lbl, pcs_v, cts_v, cost_v, sold_v, pl_v, pl_pct_v, has_d in zip(
+            m_df["Hover_Lbl"],
+            m_df["Pcs"],
+            m_df["Cts"],
+            m_df["Cost"],
+            m_df["Sold_Amount"],
+            m_df["PL"],
+            m_df["PL_Pct"],
+            m_df["Has_Data"],
+        )
+    ]
+
     fig = go.Figure()
     fig.add_trace(go.Scatter(
         x=x_pos,
         y=y_vals,
         mode="lines+markers",
         name=metric_key,
-        customdata=m_df["Hover_Lbl"].tolist(),
+        customdata=hover_texts,
         fill="tozeroy",
         fillcolor=fill_rgba,
         line=dict(color=line_color, width=2.6 if n_pts <= 28 else 2.0),
         marker=dict(color=marker_colors, size=marker_sizes, line=dict(color="#ffffff", width=1.1)),
-        hovertemplate=f"%{{customdata}}<br>{metric_key}: {m_meta['hover']}<extra></extra>",
+        hovertemplate="%{customdata}<extra></extra>",
+        hoverlabel=PLOTLY_HOVERLABEL,
         connectgaps=False,
     ))
 
@@ -4320,6 +4413,7 @@ def make_excel_style_line_chart(m_df, metric_key, title_text, line_color="#3b82f
         yaxis=y_cfg,
         shapes=shapes,
         annotations=annotations,
+        hoverlabel=PLOTLY_HOVERLABEL,
         showlegend=False,
     )
     return fig
@@ -4373,8 +4467,8 @@ if wants_admin:
         """, unsafe_allow_html=True)
 
         st.markdown(
-            f'<div class="header-wrap">{APP_LOGO_SVG}'
-            '<span class="main-title">Sales Analytics &amp; Reports</span></div>',
+            f'<div class="header-wrap"><div class="header-title-row">{APP_LOGO_SVG}'
+            '<span class="main-title">Sales Analytics &amp; Reports</span></div></div>',
             unsafe_allow_html=True,
         )
 
@@ -4417,8 +4511,8 @@ if has_data:
         )
 
 st.markdown(
-    f'<div class="header-wrap">{APP_LOGO_SVG}'
-    f'<span class="main-title">Sales Analytics &amp; Reports</span>{_title_period_html}</div>',
+    f'<div class="header-wrap"><div class="header-title-row">{APP_LOGO_SVG}'
+    f'<span class="main-title">Sales Analytics &amp; Reports</span></div>{_title_period_html}</div>',
     unsafe_allow_html=True,
 )
 
@@ -4549,14 +4643,29 @@ def compute_filter_indices(store, cat_filters, sel_year, date_range, min_size, m
 
 def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None, is_pct=False):
     x_range = None
+    has_rich = {"_Pcs", "_Cts", "_Cost", "_Sold", "_PL", "_PL_Pct"}.issubset(df.columns) and not df.empty
+    rich_hovers = (
+        [
+            _build_rich_hover_html(lbl, p, ct, co, so, pl, pp)
+            for lbl, p, ct, co, so, pl, pp in zip(
+                df[y_col], df["_Pcs"], df["_Cts"], df["_Cost"], df["_Sold"], df["_PL"], df["_PL_Pct"]
+            )
+        ]
+        if has_rich
+        else None
+    )
     if is_pct:
         vals = df[x_col].astype(float).tolist() if not df.empty else []
         bar_colors = ["#22c55e" if v >= 0 else "#ef4444" for v in vals]
-        cdata = (
-            np.column_stack([df["_PL"].to_numpy(), df["_Cost"].to_numpy()])
-            if ("_PL" in df.columns and "_Cost" in df.columns and not df.empty)
-            else None
-        )
+        if has_rich:
+            cdata, h_tpl = rich_hovers, "%{customdata}<extra></extra>"
+        else:
+            cdata = (
+                np.column_stack([df["_PL"].to_numpy(), df["_Cost"].to_numpy()])
+                if ("_PL" in df.columns and "_Cost" in df.columns and not df.empty)
+                else None
+            )
+            h_tpl = hover_tpl if cdata is not None else "%{y}<br>P/L %: %{x:+.2f}%<extra></extra>"
         fig = go.Figure(
             go.Bar(
                 x=df[x_col],
@@ -4568,7 +4677,8 @@ def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None, is_pct=False):
                 textposition="outside",
                 textfont=dict(family=PLOTLY_FONT["family"], size=11),
                 cliponaxis=False,
-                hovertemplate=hover_tpl if cdata is not None else "%{y}<br>P/L %: %{x:+.2f}%<extra></extra>",
+                hovertemplate=h_tpl,
+                hoverlabel=PLOTLY_HOVERLABEL,
             )
         )
         if vals:
@@ -4582,13 +4692,17 @@ def _make_hbar_chart(df, x_col, y_col, hover_tpl, color_seq=None, is_pct=False):
     else:
         kw = {"color_discrete_sequence": color_seq} if color_seq else {}
         fig = px.bar(df, x=x_col, y=y_col, orientation="h", **kw)
-        fig.update_traces(hovertemplate=hover_tpl)
+        if has_rich:
+            fig.update_traces(customdata=rich_hovers, hovertemplate="%{customdata}<extra></extra>", hoverlabel=PLOTLY_HOVERLABEL)
+        else:
+            fig.update_traces(hovertemplate=hover_tpl, hoverlabel=PLOTLY_HOVERLABEL)
     fig.update_layout(
         font=PLOTLY_FONT,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         title=None,
         height=395,
+        hoverlabel=PLOTLY_HOVERLABEL,
         margin=dict(t=16, b=46, l=12, r=24 if is_pct else 18),
     )
     ax_font = dict(family=PLOTLY_FONT["family"], size=12)
@@ -4788,31 +4902,39 @@ def render_breakdown_section(store, idx_f):
     m_short = m_cfg["short"]
     is_pct = (chart_metric == "P/L %")
 
-    if is_pct:
-        pl_w = _sl(store["pl"], idx_f)
-        cost_w = _sl(store["cost"], idx_f)
+    pcs_w = _sl(store["pcs"], idx_f)
+    cts_w = _sl(store["cts"], idx_f)
+    cost_w = _sl(store["cost"], idx_f)
+    net_w = _sl(store["net"], idx_f)
+    pl_w = _sl(store["pl"], idx_f)
 
-        def _dim_chart_df(col_name):
-            u_list = store["uniques"][col_name]
-            codes = _sl(store["codes"][col_name], idx_f)
-            pl_sums = np.bincount(codes, weights=pl_w, minlength=len(u_list))
-            cost_sums = np.bincount(codes, weights=cost_w, minlength=len(u_list))
-            active = cost_sums > 0
-            pl_pct = (pl_sums[active] / cost_sums[active]) * 100.0
-            return pd.DataFrame({
-                col_name: np.array(u_list, dtype=object)[active],
-                m_col: pl_pct,
-                "_PL": pl_sums[active],
-                "_Cost": cost_sums[active],
-            })
-    else:
-        weights = _sl(store[m_cfg["store_key"]], idx_f)
-
-        def _dim_chart_df(col_name):
-            u_list = store["uniques"][col_name]
-            sums = np.bincount(_sl(store["codes"][col_name], idx_f), weights=weights, minlength=len(u_list))
-            active = sums != 0
-            return pd.DataFrame({col_name: np.array(u_list, dtype=object)[active], m_col: sums[active]})
+    def _dim_chart_df(col_name):
+        u_list = store["uniques"][col_name]
+        n_cats = len(u_list)
+        codes = _sl(store["codes"][col_name], idx_f)
+        pcs_s = np.bincount(codes, weights=pcs_w, minlength=n_cats)
+        cts_s = np.bincount(codes, weights=cts_w, minlength=n_cats)
+        cost_s = np.bincount(codes, weights=cost_w, minlength=n_cats)
+        net_s = np.bincount(codes, weights=net_w, minlength=n_cats)
+        pl_s = np.bincount(codes, weights=pl_w, minlength=n_cats)
+        pl_pct_s = np.where(cost_s > 0, (pl_s / cost_s) * 100.0, 0.0)
+        if is_pct:
+            active = cost_s > 0
+            metric_vals = pl_pct_s[active]
+        else:
+            sel_arr = {"net": net_s, "cts": cts_s, "pcs": pcs_s}[m_cfg["store_key"]]
+            active = sel_arr != 0
+            metric_vals = sel_arr[active]
+        return pd.DataFrame({
+            col_name: np.array(u_list, dtype=object)[active],
+            m_col: metric_vals,
+            "_Pcs": pcs_s[active],
+            "_Cts": cts_s[active],
+            "_Cost": cost_s[active],
+            "_Sold": net_s[active],
+            "_PL": pl_s[active],
+            "_PL_Pct": pl_pct_s[active],
+        })
 
     col_l, col_r = st.columns(2)
     with col_l:
@@ -4856,13 +4978,22 @@ def render_breakdown_section(store, idx_f):
                 p_str = f"{p:.1f}%" if p >= 10 else (f"{p:.2f}%" if p >= 0.1 else f"{p:.4f}%")
                 text_labels.append(f"<b>{p_str}</b>" if p >= 5 else f'<span style="color:{c};font-weight:700;">{p_str}</span>')
 
+            src_hovers = [
+                _build_rich_hover_html(lbl, p, ct, co, so, pl, pp, share_pct=sh)
+                for lbl, p, ct, co, so, pl, pp, sh in zip(
+                    src_grp["Source"], src_grp["_Pcs"], src_grp["_Cts"],
+                    src_grp["_Cost"], src_grp["_Sold"], src_grp["_PL"], src_grp["_PL_Pct"], pcts,
+                )
+            ]
             fig_src = go.Figure(
                 go.Pie(
                     labels=src_grp["Source"],
                     values=src_grp[m_col],
                     text=text_labels,
                     textinfo="text",
-                    hovertemplate=m_cfg["pie_hover"],
+                    customdata=src_hovers,
+                    hovertemplate="%{customdata}<extra></extra>",
+                    hoverlabel=PLOTLY_HOVERLABEL,
                     hole=0.45,
                     sort=False,
                     direction="clockwise",
@@ -4878,6 +5009,7 @@ def render_breakdown_section(store, idx_f):
                 plot_bgcolor="rgba(0,0,0,0)",
                 title=None,
                 height=395,
+                hoverlabel=PLOTLY_HOVERLABEL,
                 margin=dict(t=24, b=28, l=16, r=16),
             )
             render_chart_card(fig_src, f"Sales Mix by Source ({m_short})", icon="donut")
