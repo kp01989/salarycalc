@@ -199,7 +199,8 @@ st.markdown("""
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 14px;
+        flex-wrap: wrap;
+        gap: 12px 14px;
         margin: 0 0 1.15rem 0;
         padding: 4px 0;
     }
@@ -213,6 +214,26 @@ st.markdown("""
         letter-spacing: -0.02em;
         color: var(--text-color);
         line-height: 1.15;
+    }
+    .title-period-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 13px;
+        border-radius: 999px;
+        background: rgba(22, 163, 74, 0.13);
+        border: 1px solid rgba(34, 197, 94, 0.38);
+        color: var(--text-color);
+        font-size: 10pt !important;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        line-height: 1.2;
+    }
+    .title-period-badge svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
     }
     h1, h2, h3, h4,
     div[data-testid="stHeadingWithActionElements"],
@@ -473,6 +494,16 @@ st.markdown("""
         max-width: 100%;
         text-align: center;
         line-height: 1.2;
+    }
+    .kpi-sub-pos {
+        color: #16a34a !important;
+        opacity: 1 !important;
+        font-weight: 700 !important;
+    }
+    .kpi-sub-neg {
+        color: #dc2626 !important;
+        opacity: 1 !important;
+        font-weight: 700 !important;
     }
     iframe[srcdoc][height="0"] {
         display: none !important;
@@ -1004,7 +1035,8 @@ def render_kpi_row(cards):
             cls = "kpi-delta-pos" if is_pos else "kpi-delta-neg"
             delta_html = f'<span class="{cls}">({html.escape(str(delta))})</span>'
         sub = card.get("sub")
-        sub_html = f'<div class="kpi-sub">{html.escape(str(sub))}</div>' if sub else ""
+        sub_cls = "kpi-sub" + (f' {card["sub_cls"]}' if card.get("sub_cls") else "")
+        sub_html = f'<div class="{sub_cls}">{html.escape(str(sub))}</div>' if sub else ""
         tooltip = card.get("tooltip")
         tip_attr = f' title="{html.escape(str(tooltip), quote=True)}"' if tooltip else ""
         parts.append(
@@ -3264,14 +3296,14 @@ def _month_invoice_totals(store, idx):
 
 def compute_mom_and_daily_kpis(store, idx_f, idx_attr, tot_net, date_range, sel_year):
     """Compute (mom_card_dict, daily_card_dict) for the Executive Dashboard KPI row."""
-    # --- 1) Previous Month +/- % (Invoice Amount$) ---
+    # --- 1) Latest (Current) Month Sold Amount + Previous Month +/- % ---
     m_f = _month_invoice_totals(store, idx_f)
     mom_card = {
-        "icon": "mom_up",
-        "title": "MoM Invoice %",
-        "value": "N/A",
-        "sub": "No prev month",
-        "tooltip": "Month-over-month % change in Invoice Amount$ requires at least 2 months of data.",
+        "icon": "calendar",
+        "title": "Current Month",
+        "value": "$0.00",
+        "sub": "No valid dates",
+        "tooltip": "No valid invoice dates available for Current Month Sold Amount.",
     }
     if m_f:
         sorted_ym = sorted(m_f.keys())
@@ -3290,37 +3322,41 @@ def compute_mom_and_daily_kpis(store, idx_f, idx_attr, tot_net, date_range, sel_
                 prev_amt = m_attr[prev_cal]
 
         curr_lbl = f"{MONTH_NAMES[curr_ym[1]]}'{str(curr_ym[0])[-2:]}"
+        card_title = f"{curr_lbl} Sale"
         if prev_ym is not None:
             prev_lbl = f"{MONTH_NAMES[prev_ym[1]]}'{str(prev_ym[0])[-2:]}"
             diff_amt = curr_amt - prev_amt
             if prev_amt != 0:
                 mom_pct = (diff_amt / abs(prev_amt)) * 100.0
                 is_pos = mom_pct >= 0
-                diff_sign = "+" if diff_amt >= 0 else ""
+                diff_sign = "+" if diff_amt >= 0 else "-"
                 mom_card = {
                     "icon": "mom_up" if is_pos else "mom_down",
-                    "title": "MoM Invoice %",
-                    "value": f"{mom_pct:+.2f}%",
-                    "value_cls": "kpi-val-pos" if is_pos else "kpi-val-neg",
-                    "delta": f"{diff_sign}{_fmt_compact_usd(diff_amt)}",
-                    "is_positive": is_pos,
-                    "sub": f"{curr_lbl} vs {prev_lbl}",
+                    "title": card_title,
+                    "value": f"${curr_amt:,.2f}",
+                    "sub": f"{mom_pct:+.2f}% vs {prev_lbl}",
+                    "sub_cls": "kpi-sub-pos" if is_pos else "kpi-sub-neg",
                     "tooltip": (
                         f"{curr_lbl}: ${curr_amt:,.2f}  |  {prev_lbl}: ${prev_amt:,.2f}  |  "
-                        f"Change: {diff_sign}${diff_amt:,.2f} ({mom_pct:+.2f}%)"
+                        f"Change: {diff_sign}${abs(diff_amt):,.2f} ({mom_pct:+.2f}%)"
                     ),
                 }
             else:
                 mom_card = {
-                    "icon": "mom_up",
-                    "title": "MoM Invoice %",
-                    "value": "N/A",
-                    "sub": f"{curr_lbl} vs {prev_lbl} ($0)",
+                    "icon": "calendar",
+                    "title": card_title,
+                    "value": f"${curr_amt:,.2f}",
+                    "sub": f"N/A vs {prev_lbl} ($0)",
                     "tooltip": f"{curr_lbl}: ${curr_amt:,.2f}  |  {prev_lbl}: $0.00",
                 }
         else:
-            mom_card["sub"] = f"{curr_lbl} only"
-            mom_card["tooltip"] = f"{curr_lbl}: ${curr_amt:,.2f}  |  Previous month data unavailable."
+            mom_card = {
+                "icon": "calendar",
+                "title": card_title,
+                "value": f"${curr_amt:,.2f}",
+                "sub": "No prev month",
+                "tooltip": f"{curr_lbl}: ${curr_amt:,.2f}  |  Previous month data unavailable.",
+            }
 
     # --- 2) Per Day Sale (Invoice Amount$ / Calendar Days) ---
     d_arr = _sl(store["date_int"], idx_f)
@@ -4366,14 +4402,25 @@ else:
     is_admin_url = False
     inject_public_security_shield()
 
-st.markdown(
-    f'<div class="header-wrap">{APP_LOGO_SVG}'
-    '<span class="main-title">Sales Analytics &amp; Reports</span></div>',
-    unsafe_allow_html=True,
-)
-
 store = load_columnar_store(_schema_ver=6)
 has_data = store is not None and store["n"] > 0
+
+_title_period_html = ""
+if has_data:
+    _min_d_hdr = store["opts"].get("min_d")
+    _max_d_hdr = store["opts"].get("max_d")
+    if _min_d_hdr is not None and _max_d_hdr is not None:
+        _period_txt = f"{_min_d_hdr.strftime('%d-%m-%Y')} to {_max_d_hdr.strftime('%d-%m-%Y')}"
+        _title_period_html = (
+            f'<span class="title-period-badge">{get_svg_icon("calendar", size=14)}'
+            f'<span>{html.escape(_period_txt)}</span></span>'
+        )
+
+st.markdown(
+    f'<div class="header-wrap">{APP_LOGO_SVG}'
+    f'<span class="main-title">Sales Analytics &amp; Reports</span>{_title_period_html}</div>',
+    unsafe_allow_html=True,
+)
 
 if is_admin_url and has_data and not store.get("has_year_col", True):
     st.info("The `Year` column is not yet saved in the current DB. Please re-upload your file in the **Upload & GitHub DB** tab to save it.")
