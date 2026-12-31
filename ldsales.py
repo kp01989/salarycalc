@@ -1739,11 +1739,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     --dim-hover: #253045;
     --dim-brd: rgba(148, 163, 184, 0.34);
     --row-hover: rgba(148, 163, 184, 0.09);
+    --sel-row-bg: #172722;
+    --sel-dim-bg: #163026;
+    --sel-brd: rgba(34, 197, 94, 0.55);
     --child-bg: rgba(15, 23, 42, 0.42);
     --child-dim-bg: #161d2b;
     --child-hover: rgba(34, 197, 94, 0.08);
     --tree-line: rgba(34, 197, 94, 0.48);
     --toolbar-bg: #131924;
+    --input-bg: rgba(15, 23, 42, 0.72);
     --badge-bg: rgba(148, 163, 184, 0.16);
     --badge-txt: rgba(248, 250, 252, 0.78);
     --txt: #fafafa;
@@ -1754,6 +1758,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     --accent: #22c55e;
     --pos: #16a34a;
     --neg: #ef4444;
+    --thead-h: 37px;
     --font: "Century Gothic", "CenturyGothic", "AppleGothic", "Didact Gothic", "Questrial", sans-serif;
   }
   * {
@@ -1774,6 +1779,12 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     user-select: none !important;
     -webkit-touch-callout: none !important;
     -webkit-user-drag: none !important;
+  }
+  body.protected input.tree-search-input {
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
   }
   body.is-dragging, body.is-dragging * {
     cursor: grabbing !important;
@@ -1830,10 +1841,119 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     color: var(--muted);
     font-weight: 600;
   }
+  .tree-sel-chip {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    max-width: 280px;
+    padding: 2px 8px 2px 9px;
+    border-radius: 999px;
+    background: rgba(22, 163, 74, 0.20);
+    border: 1px solid rgba(34, 197, 94, 0.55);
+    color: var(--txt);
+    font-size: 8.4pt;
+    font-weight: 700;
+  }
+  .tree-sel-chip.visible {
+    display: inline-flex;
+  }
+  .tree-sel-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .tree-sel-name:hover {
+    color: var(--accent);
+  }
+  .tree-sel-clear {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    padding: 0;
+    border-radius: 999px;
+    border: none;
+    background: rgba(239, 68, 68, 0.22);
+    color: #f87171;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .tree-sel-clear:hover {
+    background: rgba(239, 68, 68, 0.38);
+    color: #ffffff;
+  }
   .tree-tb-right {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
+  }
+  .tree-search-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .tree-search-ico {
+    position: absolute;
+    left: 8px;
+    pointer-events: none;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+  }
+  .tree-search-ico svg {
+    width: 12px;
+    height: 12px;
+    display: block;
+  }
+  .tree-search-input {
+    width: 185px;
+    height: 26px;
+    padding: 2px 24px 2px 26px;
+    border-radius: 6px;
+    border: 1px solid var(--dim-brd);
+    background: var(--input-bg);
+    color: var(--txt);
+    font-family: var(--font);
+    font-size: 8.6pt;
+    font-weight: 600;
+    outline: none;
+  }
+  .tree-search-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.20);
+  }
+  .tree-search-input::placeholder {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .tree-search-clear {
+    position: absolute;
+    right: 5px;
+    appearance: none;
+    -webkit-appearance: none;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.24);
+    color: var(--txt);
+    cursor: pointer;
+  }
+  .tree-search-clear.visible {
+    display: inline-flex;
+  }
+  .tree-search-clear:hover {
+    background: rgba(239, 68, 68, 0.30);
+    color: #ef4444;
   }
   .tree-act-btn {
     appearance: none;
@@ -1885,7 +2005,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   table.stbl thead th {
     position: sticky;
     top: 0;
-    z-index: 4;
+    z-index: 8;
     background: var(--hdr-bg);
     color: var(--txt);
     font-weight: 700;
@@ -1901,7 +2021,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   }
   table.stbl thead th:first-child {
     left: 0;
-    z-index: 6;
+    z-index: 10;
     border-right: 1.5px solid var(--dim-brd);
   }
   table.stbl thead th:last-child,
@@ -1992,6 +2112,30 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   }
   table.stbl tbody tr.tree-parent.is-open td:first-child {
     box-shadow: inset 3px 0 0 0 var(--accent);
+  }
+  /* Selected & expanded parent stays highlighted and pinned below thead while scrolling */
+  table.stbl tbody tr.tree-parent.is-selected td {
+    background: var(--sel-row-bg) !important;
+    border-bottom: 1.5px solid var(--sel-brd);
+    font-weight: 700;
+  }
+  table.stbl tbody tr.tree-parent.is-selected td:first-child {
+    background: var(--sel-dim-bg) !important;
+    box-shadow: inset 3.5px 0 0 0 var(--accent);
+  }
+  table.stbl:not(.measuring-flow) tbody tr.tree-parent.is-selected.is-open td {
+    position: sticky;
+    top: var(--thead-h);
+    z-index: 4;
+  }
+  table.stbl:not(.measuring-flow) tbody tr.tree-parent.is-selected.is-open td:first-child {
+    position: sticky;
+    left: 0;
+    top: var(--thead-h);
+    z-index: 6;
+  }
+  table.stbl.measuring-flow tbody tr.tree-parent.is-selected td {
+    position: static !important;
   }
   table.stbl tbody tr.tree-child td {
     background: var(--child-bg);
@@ -2100,10 +2244,10 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     opacity: 1;
     color: var(--accent);
   }
-  table.stbl tbody tr:not(.tree-child):hover td {
+  table.stbl tbody tr:not(.tree-child):not(.is-selected):hover td {
     background: var(--row-hover);
   }
-  table.stbl tbody tr:not(.tree-child):hover td:first-child {
+  table.stbl tbody tr:not(.tree-child):not(.is-selected):hover td:first-child {
     background: var(--dim-hover);
   }
   table.stbl tbody tr.row-dragging td {
@@ -2118,7 +2262,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   table.stbl tfoot td {
     position: sticky;
     bottom: 0;
-    z-index: 5;
+    z-index: 7;
     background: var(--tot-bg);
     font-weight: 700;
     padding: 8px 12px;
@@ -2128,7 +2272,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   }
   table.stbl tfoot td:first-child {
     left: 0;
-    z-index: 6;
+    z-index: 9;
     font-weight: 700;
     border-right: 1.5px solid var(--dim-brd);
   }
@@ -2178,13 +2322,26 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     <div class="tree-tb-left">
       <span class="tree-hier-pill" id="treeHierPill"></span>
       <span class="tree-meta-txt" id="treeMetaTxt"></span>
+      <span class="tree-sel-chip" id="treeSelChip">
+        <span class="tree-sel-name" id="treeSelName" title="Click to jump to selected customer"></span>
+        <button type="button" class="tree-sel-clear" id="btnClearSel" title="Unpin selected customer">
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </span>
     </div>
     <div class="tree-tb-right">
-      <button type="button" class="tree-act-btn" id="btnExpandAll" title="Expand all parent rows">
+      <span class="tree-search-wrap">
+        <span class="tree-search-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+        <input type="text" class="tree-search-input" id="treeSearchInput" placeholder="Search Customer..." autocomplete="off" />
+        <button type="button" class="tree-search-clear" id="btnClearSearch" title="Clear search">
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </span>
+      <button type="button" class="tree-act-btn" id="btnExpandAll" title="Expand all visible rows">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/><path d="m7 5 5 5 5-5"/></svg>
         Expand All
       </button>
-      <button type="button" class="tree-act-btn" id="btnCollapseAll" title="Collapse all parent rows">
+      <button type="button" class="tree-act-btn" id="btnCollapseAll" title="Collapse all rows">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m17 14-5-5-5 5"/><path d="m17 19-5-5-5 5"/></svg>
         Collapse All
       </button>
@@ -2209,13 +2366,18 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     );
   }
 
-  const shellEl = document.getElementById("tblShell");
   const toolbarEl = document.getElementById("treeToolbar");
   const hierPillEl = document.getElementById("treeHierPill");
   const metaTxtEl = document.getElementById("treeMetaTxt");
+  const selChipEl = document.getElementById("treeSelChip");
+  const selNameEl = document.getElementById("treeSelName");
+  const btnClearSel = document.getElementById("btnClearSel");
+  const searchInput = document.getElementById("treeSearchInput");
+  const btnClearSearch = document.getElementById("btnClearSearch");
   const btnExpandAll = document.getElementById("btnExpandAll");
   const btnCollapseAll = document.getElementById("btnCollapseAll");
   const wrapEl = document.getElementById("tblWrap");
+  const tblEl = document.getElementById("stbl");
   const headEl = document.getElementById("tblHead");
   const bodyEl = document.getElementById("tblBody");
   const footEl = document.getElementById("tblFoot");
@@ -2225,7 +2387,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   let origRows = [];
   let treeNodes = [];
   let isTreeMode = false;
-  let treeParentLbl = "Sales Person";
+  let treeParentLbl = "Customer Name";
   let treeChildLbl = "";
   let totalRow = null;
   let maxHeight = 430;
@@ -2233,8 +2395,10 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   let tableId = "";
   let prevTableId = null;
   let sortState = { colIdx: -1, dir: 0 }; // dir: 0=default, -1=desc, 1=asc
-  let customOrder = null; // array of row key strings when manually reordered
+  let customOrder = null;
   let expandedKeys = new Set();
+  let selectedKey = null;
+  let searchQuery = "";
   let lastSentJson = "";
   let dragCtx = null;
 
@@ -2250,13 +2414,17 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     return row && row[0] && row[0].t !== undefined && row[0].t !== null ? String(row[0].t) : "";
   }
 
-  function storageKey(tid) {
+  function orderStorageKey(tid) {
     return "sar_pivot_order_" + String(tid || "");
+  }
+
+  function treeStateStorageKey(tid) {
+    return "sar_tree_state_" + String(tid || "");
   }
 
   function loadStoredOrder(tid) {
     try {
-      const raw = window.localStorage.getItem(storageKey(tid));
+      const raw = window.localStorage.getItem(orderStorageKey(tid));
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
@@ -2268,9 +2436,38 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   function saveStoredOrder(tid, orderArr) {
     try {
       if (Array.isArray(orderArr) && orderArr.length > 0) {
-        window.localStorage.setItem(storageKey(tid), JSON.stringify(orderArr));
+        window.localStorage.setItem(orderStorageKey(tid), JSON.stringify(orderArr));
       } else {
-        window.localStorage.removeItem(storageKey(tid));
+        window.localStorage.removeItem(orderStorageKey(tid));
+      }
+    } catch (e) {}
+  }
+
+  function loadStoredTreeState(tid) {
+    try {
+      const raw = window.localStorage.getItem(treeStateStorageKey(tid));
+      if (!raw) return { expanded: [], selected: null };
+      const parsed = JSON.parse(raw);
+      return {
+        expanded: Array.isArray(parsed.expanded) ? parsed.expanded.map(String) : [],
+        selected: parsed.selected ? String(parsed.selected) : null
+      };
+    } catch (e) {
+      return { expanded: [], selected: null };
+    }
+  }
+
+  function saveStoredTreeState() {
+    if (!isTreeMode || !tableId) return;
+    try {
+      const arr = Array.from(expandedKeys);
+      if (arr.length === 0 && !selectedKey) {
+        window.localStorage.removeItem(treeStateStorageKey(tableId));
+      } else {
+        window.localStorage.setItem(
+          treeStateStorageKey(tableId),
+          JSON.stringify({ expanded: arr, selected: selectedKey })
+        );
       }
     } catch (e) {}
   }
@@ -2305,11 +2502,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       root.style.setProperty("--dim-hover", "#e2e8f0");
       root.style.setProperty("--dim-brd", "rgba(15, 23, 42, 0.20)");
       root.style.setProperty("--row-hover", "rgba(15, 23, 42, 0.04)");
+      root.style.setProperty("--sel-row-bg", "#ecfdf5");
+      root.style.setProperty("--sel-dim-bg", "#d1fae5");
+      root.style.setProperty("--sel-brd", "rgba(22, 163, 74, 0.45)");
       root.style.setProperty("--child-bg", "#f8fafc");
       root.style.setProperty("--child-dim-bg", "#f4f7fb");
       root.style.setProperty("--child-hover", "rgba(22, 163, 74, 0.07)");
       root.style.setProperty("--tree-line", "rgba(22, 163, 74, 0.45)");
       root.style.setProperty("--toolbar-bg", "#f8fafc");
+      root.style.setProperty("--input-bg", "#ffffff");
       root.style.setProperty("--badge-bg", "rgba(15, 23, 42, 0.08)");
       root.style.setProperty("--badge-txt", "rgba(15, 23, 42, 0.72)");
       root.style.setProperty("--muted", "rgba(15, 23, 42, 0.50)");
@@ -2327,11 +2528,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       root.style.setProperty("--dim-hover", "#263247");
       root.style.setProperty("--dim-brd", "rgba(148, 163, 184, 0.34)");
       root.style.setProperty("--row-hover", "rgba(148, 163, 184, 0.09)");
+      root.style.setProperty("--sel-row-bg", "#162922");
+      root.style.setProperty("--sel-dim-bg", "#153226");
+      root.style.setProperty("--sel-brd", "rgba(34, 197, 94, 0.55)");
       root.style.setProperty("--child-bg", "rgba(15, 23, 42, 0.45)");
       root.style.setProperty("--child-dim-bg", "#151c29");
       root.style.setProperty("--child-hover", "rgba(34, 197, 94, 0.09)");
       root.style.setProperty("--tree-line", "rgba(34, 197, 94, 0.52)");
       root.style.setProperty("--toolbar-bg", "#131924");
+      root.style.setProperty("--input-bg", "rgba(15, 23, 42, 0.72)");
       root.style.setProperty("--badge-bg", "rgba(148, 163, 184, 0.17)");
       root.style.setProperty("--badge-txt", "rgba(248, 250, 252, 0.80)");
       root.style.setProperty("--muted", "rgba(250, 250, 250, 0.50)");
@@ -2344,15 +2549,90 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     }
   }
 
+  function syncTheadHeight() {
+    if (!headEl) return 37;
+    const h = Math.round(headEl.getBoundingClientRect().height || 0);
+    if (h > 10) {
+      document.documentElement.style.setProperty("--thead-h", h + "px");
+      return h;
+    }
+    return 37;
+  }
+
   function updateHeight() {
     if (!wrapEl) return;
+    syncTheadHeight();
     const tbH = (isTreeMode && toolbarEl) ? Math.ceil(toolbarEl.getBoundingClientRect().height || 0) : 0;
     const wrapMax = Math.max(120, maxHeight - tbH);
     wrapEl.style.maxHeight = wrapMax + "px";
-    const tbl = document.getElementById("stbl");
-    const naturalTblH = tbl ? Math.ceil(tbl.getBoundingClientRect().height) + 2 : 120;
+    const naturalTblH = tblEl ? Math.ceil(tblEl.getBoundingClientRect().height) + 2 : 120;
     const h = Math.min(maxHeight + 4, Math.max(72, tbH + naturalTblH + 4));
     sendToStreamlit("streamlit:setFrameHeight", { height: h });
+  }
+
+  function findParentTrByKey(k) {
+    if (!k) return null;
+    const trs = bodyEl.querySelectorAll("tr[data-row-key]");
+    for (let i = 0; i < trs.length; i++) {
+      if (trs[i].getAttribute("data-row-key") === k) return trs[i];
+    }
+    return null;
+  }
+
+  // Capture exact flow offset of the selected customer before rebuilding DOM so it NEVER jumps away
+  function captureAnchor(anchorKey) {
+    if (!isTreeMode || !anchorKey || !wrapEl) return null;
+    const tr = findParentTrByKey(anchorKey);
+    if (!tr) return { key: anchorKey, found: false, scrollTop: wrapEl.scrollTop };
+    tblEl.classList.add("measuring-flow");
+    const trTop = tr.getBoundingClientRect().top;
+    const wrapRect = wrapEl.getBoundingClientRect();
+    tblEl.classList.remove("measuring-flow");
+    return {
+      key: anchorKey,
+      found: true,
+      flowOffset: trTop - wrapRect.top,
+      wrapH: wrapRect.height,
+      scrollTop: wrapEl.scrollTop
+    };
+  }
+
+  function restoreAnchor(anchor, scrollIntoViewIfHidden) {
+    if (!isTreeMode || !anchor || !anchor.key || !wrapEl) return;
+    const tr = findParentTrByKey(anchor.key);
+    if (!tr) return;
+    const theadH = syncTheadHeight();
+    tblEl.classList.add("measuring-flow");
+    const newTop = tr.getBoundingClientRect().top;
+    const wrapRect = wrapEl.getBoundingClientRect();
+    tblEl.classList.remove("measuring-flow");
+    const newOffset = newTop - wrapRect.top;
+
+    if (anchor.found) {
+      if (anchor.flowOffset >= theadH - 2 && anchor.flowOffset <= anchor.wrapH - 20) {
+        // Lock to the EXACT same visual pixel spot in the table viewport
+        const delta = newOffset - anchor.flowOffset;
+        if (Math.abs(delta) > 0.5) {
+          wrapEl.scrollTop = Math.max(0, wrapEl.scrollTop + delta);
+        }
+      } else if (scrollIntoViewIfHidden) {
+        wrapEl.scrollTop = Math.max(0, wrapEl.scrollTop + (newOffset - theadH));
+      }
+    } else if (scrollIntoViewIfHidden) {
+      wrapEl.scrollTop = Math.max(0, wrapEl.scrollTop + (newOffset - theadH));
+    }
+  }
+
+  function scrollSelectedToTop() {
+    if (!isTreeMode || !selectedKey || !wrapEl) return;
+    const tr = findParentTrByKey(selectedKey);
+    if (!tr) return;
+    const theadH = syncTheadHeight();
+    tblEl.classList.add("measuring-flow");
+    const trTop = tr.getBoundingClientRect().top;
+    const wrapTop = wrapEl.getBoundingClientRect().top;
+    tblEl.classList.remove("measuring-flow");
+    wrapEl.scrollTop = Math.max(0, wrapEl.scrollTop + (trTop - wrapTop - theadH));
   }
 
   function compareCells(ca, cb, isNum, dir) {
@@ -2404,8 +2684,14 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
   function getDisplayedTreeNodes() {
     let nodes = treeNodes.slice();
-    const hasSort = sortState.colIdx >= 0 && sortState.dir !== 0 && sortState.colIdx < columns.length;
+    const q = (searchQuery || "").trim().toLowerCase();
+    if (q) {
+      nodes = nodes.filter(function(n) {
+        return String(n.key || "").toLowerCase().indexOf(q) >= 0;
+      });
+    }
 
+    const hasSort = sortState.colIdx >= 0 && sortState.dir !== 0 && sortState.colIdx < columns.length;
     if (hasSort) {
       const ci = sortState.colIdx;
       const dir = sortState.dir;
@@ -2415,7 +2701,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
         const cmp = compareCells(a.node.cells[ci], b.node.cells[ci], isNum, dir);
         return cmp !== 0 ? cmp : (a.idx - b.idx);
       });
-      nodes = indexed.map(function(item) {
+      return indexed.map(function(item) {
         const n = item.node;
         const ch = Array.isArray(n.children) ? n.children : [];
         const chIdx = ch.map(function(c, i) { return { c: c, i: i }; });
@@ -2429,7 +2715,6 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
           children: chIdx.map(function(x) { return x.c; })
         };
       });
-      return nodes;
     }
 
     if (Array.isArray(customOrder) && customOrder.length > 0) {
@@ -2475,18 +2760,34 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     if (!toolbarEl) return;
     toolbarEl.classList.toggle("visible", isTreeMode);
     if (!isTreeMode) return;
+    const visNodes = getDisplayedTreeNodes();
     const totalParents = treeNodes.length;
-    let totalChildren = 0;
-    for (let i = 0; i < treeNodes.length; i++) {
-      totalChildren += Array.isArray(treeNodes[i].children) ? treeNodes[i].children.length : 0;
-    }
+    const shownParents = visNodes.length;
     hierPillEl.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M3 6h6"/><path d="M6 6v12h4"/><path d="M6 12h4"/><rect x="10" y="9" width="11" height="6" rx="1.5"/><rect x="10" y="16" width="11" height="5" rx="1.5"/></svg>' +
       '<span>' + escapeHtml(treeParentLbl) + " &#8250; " + escapeHtml(treeChildLbl) + "</span>";
-    metaTxtEl.textContent =
-      totalParents + " " + treeParentLbl + (totalParents === 1 ? "" : "s") +
-      " · " + totalChildren + " " + treeChildLbl + " rows · Click row to expand";
+
+    if ((searchQuery || "").trim()) {
+      metaTxtEl.textContent = shownParents + " / " + totalParents + " matching";
+    } else {
+      metaTxtEl.textContent = totalParents + " " + treeParentLbl + (totalParents === 1 ? "" : "s");
+    }
+
+    if (searchInput) {
+      searchInput.placeholder = "Search " + treeParentLbl + "...";
+    }
+    if (btnClearSearch) {
+      btnClearSearch.classList.toggle("visible", Boolean((searchQuery || "").length > 0));
+    }
+    if (selChipEl && selNameEl) {
+      if (selectedKey) {
+        selNameEl.textContent = "Pinned: " + selectedKey;
+        selChipEl.classList.add("visible");
+      } else {
+        selChipEl.classList.remove("visible");
+      }
+    }
   }
 
   function renderHeader() {
@@ -2522,7 +2823,8 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
         const node = nodes[r];
         const ch = Array.isArray(node.children) ? node.children : [];
         const isOpen = expandedKeys.has(node.key);
-        const trCls = "tree-parent" + (isOpen ? " is-open" : "");
+        const isSel = (selectedKey === node.key);
+        const trCls = "tree-parent" + (isOpen ? " is-open" : "") + (isSel ? " is-selected" : "");
         parts.push('<tr class="' + trCls + '" data-row-idx="' + r + '" data-row-key="' + escapeHtml(node.key) + '">');
         for (let c = 0; c < columns.length; c++) {
           if (c === 0) {
@@ -2530,7 +2832,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
             const btnCls = "tree-toggle-btn" + (isOpen ? " open" : "");
             const cntHtml = '<span class="tree-cnt-badge" title="' + ch.length + ' ' + escapeHtml(treeChildLbl) + ' items">' + ch.length + "</span>";
             parts.push(
-              '<td class="al-left" data-drag-cell="1" title="Click to expand/collapse · Drag to reorder">' +
+              '<td class="al-left" data-drag-cell="1" title="Click to select &amp; expand/collapse · Drag to reorder">' +
               '<span class="dim-wrap">' + GRIP_SVG +
               '<button type="button" class="' + btnCls + '" data-toggle-key="' + escapeHtml(node.key) + '" aria-expanded="' + (isOpen ? "true" : "false") + '">' + CHEVRON_SVG + "</button>" +
               '<span class="dim-txt">' + escapeHtml(txt) + "</span>" + cntHtml + "</span></td>"
@@ -2597,31 +2899,97 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     footEl.innerHTML = parts.join("");
   }
 
-  function renderAll() {
+  function renderAll(anchor, scrollIfHidden) {
     renderToolbar();
     renderHeader();
     renderBody();
     renderFooter();
     updateHeight();
+    if (anchor) {
+      restoreAnchor(anchor, Boolean(scrollIfHidden));
+    }
   }
 
   function toggleParentKey(k) {
     if (!isTreeMode || !k) return;
-    if (expandedKeys.has(k)) expandedKeys.delete(k);
-    else expandedKeys.add(k);
+    const anchor = captureAnchor(k);
+    if (expandedKeys.has(k)) {
+      expandedKeys.delete(k);
+      if (selectedKey === k) {
+        const rem = Array.from(expandedKeys);
+        selectedKey = rem.length > 0 ? rem[rem.length - 1] : null;
+      }
+    } else {
+      expandedKeys.add(k);
+      selectedKey = k;
+    }
+    saveStoredTreeState();
+    renderToolbar();
     renderBody();
     updateHeight();
+    restoreAnchor(anchor, false);
+  }
+
+  if (selNameEl) {
+    selNameEl.addEventListener("click", function() {
+      scrollSelectedToTop();
+    });
+  }
+
+  if (btnClearSel) {
+    btnClearSel.addEventListener("click", function(e) {
+      e.preventDefault();
+      if (!selectedKey) return;
+      const oldSel = selectedKey;
+      const anchor = captureAnchor(oldSel);
+      expandedKeys.delete(oldSel);
+      selectedKey = null;
+      saveStoredTreeState();
+      renderToolbar();
+      renderBody();
+      updateHeight();
+      restoreAnchor(anchor, false);
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener("input", function() {
+      const anchor = captureAnchor(selectedKey);
+      searchQuery = searchInput.value || "";
+      renderToolbar();
+      renderBody();
+      updateHeight();
+      restoreAnchor(anchor, !searchQuery.trim());
+    });
+  }
+
+  if (btnClearSearch) {
+    btnClearSearch.addEventListener("click", function(e) {
+      e.preventDefault();
+      searchQuery = "";
+      if (searchInput) searchInput.value = "";
+      const anchor = captureAnchor(selectedKey);
+      renderToolbar();
+      renderBody();
+      updateHeight();
+      restoreAnchor(anchor, true);
+    });
   }
 
   if (btnExpandAll) {
     btnExpandAll.addEventListener("click", function(e) {
       e.preventDefault();
       if (!isTreeMode) return;
-      for (let i = 0; i < treeNodes.length; i++) {
-        expandedKeys.add(treeNodes[i].key);
+      const anchor = captureAnchor(selectedKey);
+      const vis = getDisplayedTreeNodes();
+      for (let i = 0; i < vis.length; i++) {
+        expandedKeys.add(vis[i].key);
       }
+      saveStoredTreeState();
+      renderToolbar();
       renderBody();
       updateHeight();
+      restoreAnchor(anchor, false);
     });
   }
 
@@ -2629,9 +2997,14 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     btnCollapseAll.addEventListener("click", function(e) {
       e.preventDefault();
       if (!isTreeMode) return;
+      const anchor = captureAnchor(selectedKey);
       expandedKeys.clear();
+      selectedKey = null;
+      saveStoredTreeState();
+      renderToolbar();
       renderBody();
       updateHeight();
+      restoreAnchor(anchor, false);
     });
   }
 
@@ -2640,11 +3013,14 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     if (resetBtn) {
       e.preventDefault();
       e.stopPropagation();
+      const anchor = captureAnchor(selectedKey);
       customOrder = null;
       sortState = { colIdx: -1, dir: 0 };
       saveStoredOrder(tableId, null);
       renderHeader();
       renderBody();
+      updateHeight();
+      restoreAnchor(anchor, false);
       emitOrderToStreamlit([]);
       return;
     }
@@ -2654,6 +3030,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     const ci = Number(th.getAttribute("data-col"));
     if (!Number.isInteger(ci) || ci < 0 || ci >= columns.length) return;
     const isNum = Boolean(columns[ci] && columns[ci].numeric);
+    const anchor = captureAnchor(selectedKey);
 
     if (sortState.colIdx !== ci) {
       sortState = { colIdx: ci, dir: isNum ? -1 : 1 };
@@ -2670,6 +3047,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     renderHeader();
     renderBody();
     updateHeight();
+    restoreAnchor(anchor, false);
     const curKeys = isTreeMode
       ? getDisplayedTreeNodes().map(function(n) { return n.key; })
       : getDisplayedFlatRows().map(rowKey);
@@ -2695,8 +3073,32 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       return;
     }
 
+    // Clicking on a child row keeps its parent selected & pinned
+    const childTr = e.target && e.target.closest ? e.target.closest("tr.tree-child[data-parent-key]") : null;
+    if (childTr && isTreeMode) {
+      const pKey = childTr.getAttribute("data-parent-key");
+      if (pKey && selectedKey !== pKey) {
+        const anchor = captureAnchor(pKey);
+        selectedKey = pKey;
+        saveStoredTreeState();
+        renderToolbar();
+        renderBody();
+        restoreAnchor(anchor, false);
+      }
+      return;
+    }
+
+    // Clicking any metric cell on a parent row selects & toggles it cleanly
+    const parentTrAny = e.target && e.target.closest ? e.target.closest("tr.tree-parent[data-row-key]") : null;
     const dimTd = e.target && e.target.closest ? e.target.closest('td[data-drag-cell="1"]') : null;
-    if (!dimTd) return;
+    if (!dimTd) {
+      if (parentTrAny && isTreeMode) {
+        const pKey = parentTrAny.getAttribute("data-row-key");
+        if (pKey) toggleParentKey(pKey);
+      }
+      return;
+    }
+
     const tr = dimTd.closest("tr[data-row-idx]");
     if (!tr) return;
 
@@ -2773,7 +3175,6 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
         bestTr = trs[trs.length - 1];
         bestPlaceAfter = true;
       } else {
-        // Pointer is over an expanded child row: snap to nearest parent row
         let bestDist = Infinity;
         for (let i = 0; i < trs.length; i++) {
           const r = trs[i].getBoundingClientRect();
@@ -2845,8 +3246,14 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   window.addEventListener("pointerup", finishRowDrag);
   window.addEventListener("pointercancel", finishRowDrag);
 
+  function isEditableEl(el) {
+    if (!el) return false;
+    const tag = (el.tagName || "").toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
+  }
+
   function blockIfProtected(e) {
-    if (isProtected) {
+    if (isProtected && !isEditableEl(e.target)) {
       e.preventDefault();
       return false;
     }
@@ -2863,9 +3270,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     if (data.theme) applyTheme(data.theme);
 
     const args = data.args || {};
+    const nextTableId = String(args.table_id || "");
+    const isFreshMount = (nextTableId !== prevTableId);
+
+    // Capture exact visual position of the currently selected customer BEFORE updating data
+    const prevAnchor = (!isFreshMount && isTreeMode) ? captureAnchor(selectedKey) : null;
+
     columns = Array.isArray(args.columns) ? args.columns : [];
     isTreeMode = Boolean(args.tree_mode);
-    treeParentLbl = String(args.parent_label || "Sales Person");
+    treeParentLbl = String(args.parent_label || "Customer Name");
     treeChildLbl = String(args.child_label || "");
     origRows = Array.isArray(args.rows) ? args.rows : [];
     treeNodes = Array.isArray(args.tree_nodes) ? args.tree_nodes : [];
@@ -2874,31 +3287,48 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     isProtected = Boolean(args.protected);
     document.body.classList.toggle("protected", isProtected);
 
-    if (isTreeMode) {
-      const validKeys = new Set(treeNodes.map(function(n) { return n.key; }));
-      const kept = new Set();
-      expandedKeys.forEach(function(k) {
-        if (validKeys.has(k)) kept.add(k);
-      });
-      if (treeNodes.length === 1) {
-        kept.add(treeNodes[0].key);
-      }
-      expandedKeys = kept;
-    }
-
-    const nextTableId = String(args.table_id || "");
-    if (nextTableId !== prevTableId) {
+    if (isFreshMount) {
       prevTableId = nextTableId;
       tableId = nextTableId;
       sortState = { colIdx: -1, dir: 0 };
       const pyOrder = Array.isArray(args.saved_order) && args.saved_order.length > 0 ? args.saved_order : null;
       customOrder = pyOrder || loadStoredOrder(tableId);
       lastSentJson = JSON.stringify({ table_id: tableId, order: customOrder || [] });
+
+      if (isTreeMode) {
+        const stored = loadStoredTreeState(tableId);
+        expandedKeys = new Set(stored.expanded);
+        selectedKey = stored.selected;
+      }
+    }
+
+    if (isTreeMode) {
+      const validKeys = new Set(treeNodes.map(function(n) { return n.key; }));
+      const kept = new Set();
+      expandedKeys.forEach(function(k) {
+        if (validKeys.has(k)) kept.add(k);
+      });
+      if (selectedKey && !validKeys.has(selectedKey)) {
+        selectedKey = null;
+      }
+      if (selectedKey && !kept.has(selectedKey)) {
+        kept.add(selectedKey);
+      }
+      if (treeNodes.length === 1) {
+        kept.add(treeNodes[0].key);
+        selectedKey = treeNodes[0].key;
+      }
+      expandedKeys = kept;
+      saveStoredTreeState();
     }
 
     if (!dragCtx) {
-      renderAll();
-      requestAnimationFrame(updateHeight);
+      const anchorToUse = prevAnchor || (selectedKey ? { key: selectedKey, found: false, scrollTop: 0 } : null);
+      renderAll(anchorToUse, isFreshMount);
+      requestAnimationFrame(function() {
+        updateHeight();
+        if (anchorToUse) restoreAnchor(anchorToUse, isFreshMount);
+      });
     }
   });
 
@@ -2911,7 +3341,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v7")
+_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v8")
 
 
 def _ensure_sortable_table_files():
@@ -2933,7 +3363,7 @@ def _ensure_sortable_table_files():
 @st.cache_resource
 def _get_sortable_table_component():
     _ensure_sortable_table_files()
-    return components.declare_component("sar_sortable_table_v7", path=_SORTABLE_TBL_COMP_DIR)
+    return components.declare_component("sar_sortable_table_v8", path=_SORTABLE_TBL_COMP_DIR)
 
 
 def apply_custom_row_order(df, order_list):
@@ -3033,9 +3463,9 @@ def render_tree_summary_table(
     max_height=540,
     protected=False,
     key="tree_tbl",
-    table_id="tree_sales_person",
+    table_id="tree_customer_name",
 ):
-    """Render an expandable/collapsible 2-level Tree Pivot Table (fixed parent -> dynamic child dimension) with GRAND TOTAL pinned."""
+    """Render an expandable/collapsible 2-level Tree Pivot Table (fixed parent -> dynamic child dimension) with sticky/anchor-locked selected row and pinned GRAND TOTAL."""
     comp = _get_sortable_table_component()
     pl_set = set(pl_cols or [])
     cols = list(parent_df.columns)
@@ -4100,7 +4530,7 @@ def export_excel(summary_df, sheet_name="Summary"):
 
 
 
-def build_tree_summary_fast(store, idx, parent_col="Sales Person", child_col="Year"):
+def build_tree_summary_fast(store, idx, parent_col="Customer Name", child_col="Year"):
     """Fast vectorized 2-level tree aggregation: fixed parent_col -> dynamic child_col breakdown."""
     parent_df = build_summary_fast(store, idx, parent_col)
     metric_cols = ["Pcs", "Cts", "Cost", "Sold Amount", "PL", "Avg_Age", "Avg $/Ct", "P/L %"]
@@ -5311,7 +5741,7 @@ BREAKDOWN_METRIC_CFG = {
 
 DIM_OPTIONS = [
     "Year", "Month", "Handler", "Shape", "Shape Type", "Size Group",
-    "Color", "Clarity", "Customer Country", "Broker", "Customer Name",
+    "Color", "Clarity", "Customer Country", "Sales Person", "Broker",
     "Sales Type", "Source",
     "Line of Business", "Credit Terms", "Stone Origin", "Stock Group",
     "Fluo", "Cut Group", "Tinge", "Milky", "Table Inc", "Side Inc",
@@ -5778,7 +6208,7 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
                     st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
 
             st.pills(
-                "Select Breakdown Dimension (Inside Sales Person)",
+                "Select Breakdown Dimension (Inside Customer Name)",
                 DIM_OPTIONS,
                 selection_mode="single",
                 key="tab2_dim_pills",
@@ -5787,7 +6217,7 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
             dim = st.session_state["tab2_dim_active"]
         else:
             dim = st.radio(
-                "Select Breakdown Dimension (Inside Sales Person)",
+                "Select Breakdown Dimension (Inside Customer Name)",
                 DIM_OPTIONS,
                 horizontal=True,
                 key="tab2_dim_radio",
@@ -5800,7 +6230,7 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
     elif _saved_cols is not None and _src_col_needed not in _saved_cols and dim != "Broker":
         st.info(f"Current saved DB ma `{_src_col_needed}` column nathi. Admin (`?admin=1`) -> **Upload & GitHub DB** ma Excel/CSV **Replace entire DB** sathe ek vaar re-upload karso etle `{dim}` nu live data aavi jase.")
 
-    parent_col = "Sales Person"
+    parent_col = "Customer Name"
     parent_df, children_map = build_tree_summary_fast(store, idx_f, parent_col=parent_col, child_col=dim)
     active_parent_order = render_tree_summary_table(
         parent_df,
@@ -5812,16 +6242,16 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
         max_height=540,
         protected=(not is_admin_url),
         key="tab2_pivot_tree_tbl",
-        table_id="tree_sales_person",
+        table_id="tree_customer_name",
     )
     if is_admin_url:
         c_exp1, c_exp2 = st.columns([1.2, 2.8])
         with c_exp1:
-            prep_xlsx = st.button(f"Prepare Sales Person › {dim} Excel", icon=":material/table_view:", key="btn_prep_xlsx")
+            prep_xlsx = st.button(f"Prepare Customer Name › {dim} Excel", icon=":material/table_view:", key="btn_prep_xlsx")
         if prep_xlsx:
             with c_exp2:
                 st.download_button(
-                    f"Download Sales Person › {dim} Tree (.xlsx)",
+                    f"Download Customer Name › {dim} Tree (.xlsx)",
                     icon=":material/download:",
                     data=export_tree_excel(
                         parent_df,
@@ -5829,9 +6259,9 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
                         parent_col=parent_col,
                         child_col=dim,
                         parent_order=active_parent_order,
-                        sheet_name=f"SP_{dim}"[:31],
+                        sheet_name=f"Cust_{dim}"[:31],
                     ),
-                    file_name=f"Sales_Tree_Sales_Person_{dim.replace(' ', '_')}.xlsx",
+                    file_name=f"Sales_Tree_Customer_Name_{dim.replace(' ', '_')}.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     key="btn_dl_xlsx",
                 )
