@@ -314,7 +314,7 @@ st.markdown("""
         border: 1px solid rgba(128, 128, 128, 0.28);
         border-radius: 11px;
         overflow: hidden;
-        min-height: 102px;
+        min-height: 108px;
         min-width: 0;
         display: flex;
         flex-direction: column;
@@ -323,32 +323,32 @@ st.markdown("""
     .kpi-header {
         background-color: rgba(128, 128, 128, 0.12);
         border-bottom: 1px solid rgba(128, 128, 128, 0.22);
-        padding: 7px 5px;
-        font-size: clamp(8pt, 0.72vw, 9.6pt);
-        font-weight: 600;
+        padding: 8px 6px;
+        font-size: clamp(8.8pt, 0.78cqw, 10.6pt) !important;
+        font-weight: 700;
         color: var(--text-color);
-        opacity: 0.92;
+        opacity: 0.94;
         white-space: nowrap;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 5px;
+        gap: 6px;
         text-align: center;
     }
     .kpi-hdr-ico {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 20px;
-        height: 20px;
-        border-radius: 5px;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
         background: rgba(148, 163, 184, 0.12);
         border: 1px solid rgba(148, 163, 184, 0.22);
         flex-shrink: 0;
     }
     .kpi-hdr-ico svg {
-        width: 13px;
-        height: 13px;
+        width: 14px;
+        height: 14px;
         display: block;
     }
     .sec-hdr {
@@ -467,7 +467,7 @@ st.markdown("""
         text-align: center;
     }
     .kpi-value {
-        font-size: clamp(8.4pt, 0.84vw, 11.2pt) !important;
+        font-size: clamp(9.6pt, 1.02cqw, 14pt) !important;
         font-weight: 700;
         color: var(--text-color);
         white-space: nowrap;
@@ -476,13 +476,13 @@ st.markdown("""
     }
     .kpi-delta-pos {
         color: #16a34a;
-        font-size: clamp(7.2pt, 0.65vw, 8.6pt) !important;
+        font-size: clamp(7.2pt, 0.58cqw, 8.4pt) !important;
         font-weight: 700;
         white-space: nowrap;
     }
     .kpi-delta-neg {
         color: #dc2626;
-        font-size: clamp(7.2pt, 0.65vw, 8.6pt) !important;
+        font-size: clamp(7.2pt, 0.58cqw, 8.4pt) !important;
         font-weight: 700;
         white-space: nowrap;
     }
@@ -493,7 +493,7 @@ st.markdown("""
         color: #dc2626 !important;
     }
     .kpi-sub {
-        font-size: clamp(7pt, 0.60vw, 8pt) !important;
+        font-size: clamp(7.2pt, 0.58cqw, 8.2pt) !important;
         font-weight: 600;
         color: var(--text-color);
         opacity: 0.66;
@@ -513,6 +513,10 @@ st.markdown("""
         color: #dc2626 !important;
         opacity: 1 !important;
         font-weight: 700 !important;
+    }
+    @container (max-width: 1120px) {
+        .kpi-value { font-size: clamp(11pt, 1.7cqw, 13.5pt) !important; }
+        .kpi-header { font-size: clamp(9.4pt, 1.25cqw, 10.6pt) !important; }
     }
     iframe[srcdoc][height="0"] {
         display: none !important;
