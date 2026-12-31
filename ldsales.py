@@ -1121,19 +1121,20 @@ def render_chart_card(fig, title_text, icon="", top_controls_fn=None):
 
 
 def _reset_top_filters():
-    for _k in ("top_sl_year", "top_sl_shape", "top_sl_color", "top_sl_clarity", "top_sl_sp"):
+    for _k in ("top_sl_year", "top_sl_shape", "top_sl_color", "top_sl_clarity", "top_sl_country", "top_sl_sp"):
         st.session_state[_k] = []
     st.session_state["top_sl_min_cts"] = None
     st.session_state["top_sl_max_cts"] = None
 
 
-def render_top_filter_bar(year_opts, shape_opts, color_opts, clarity_opts, sp_opts, min_cts, max_cts):
-    """Render compact single-row native multiselect dropdowns (Year, Shape, Color, Clarity, Sales Person) + Min/Max Cts & Reset."""
+def render_top_filter_bar(year_opts, shape_opts, color_opts, clarity_opts, country_opts, sp_opts, min_cts, max_cts):
+    """Render compact single-row native multiselect dropdowns (Year, Shape, Color, Clarity, Country, Sales Person) + Min/Max Cts & Reset."""
     for _k, _valid in (
         ("top_sl_year", set(year_opts)),
         ("top_sl_shape", set(shape_opts)),
         ("top_sl_color", set(color_opts)),
         ("top_sl_clarity", set(clarity_opts)),
+        ("top_sl_country", set(country_opts)),
         ("top_sl_sp", set(sp_opts)),
     ):
         if _k in st.session_state and isinstance(st.session_state[_k], list):
@@ -1142,11 +1143,11 @@ def render_top_filter_bar(year_opts, shape_opts, color_opts, clarity_opts, sp_op
                 st.session_state[_k] = _cleaned
 
     with st.container(border=True):
-        ratios = [1.0, 1.35, 1.15, 1.15, 1.95, 0.85, 0.85, 0.42]
+        ratios = [0.90, 1.20, 1.00, 1.00, 1.35, 1.60, 0.78, 0.78, 0.42]
         try:
-            c_yr, c_sh, c_co, c_cl, c_sp, c_mn, c_mx, c_rst = st.columns(ratios, vertical_alignment="bottom")
+            c_yr, c_sh, c_co, c_cl, c_ct, c_sp, c_mn, c_mx, c_rst = st.columns(ratios, vertical_alignment="bottom")
         except TypeError:
-            c_yr, c_sh, c_co, c_cl, c_sp, c_mn, c_mx, c_rst = st.columns(ratios)
+            c_yr, c_sh, c_co, c_cl, c_ct, c_sp, c_mn, c_mx, c_rst = st.columns(ratios)
 
         with c_yr:
             sel_year = st.multiselect("Year", year_opts, placeholder="All Years", key="top_sl_year")
@@ -1156,6 +1157,8 @@ def render_top_filter_bar(year_opts, shape_opts, color_opts, clarity_opts, sp_op
             sel_color = st.multiselect("Color", color_opts, placeholder="All Colors", key="top_sl_color")
         with c_cl:
             sel_clarity = st.multiselect("Clarity", clarity_opts, placeholder="All Clarity", key="top_sl_clarity")
+        with c_ct:
+            sel_country = st.multiselect("Country", country_opts, placeholder="All Countries", key="top_sl_country")
         with c_sp:
             sel_sp = st.multiselect("Sales Person", sp_opts, placeholder="All Sales Persons", key="top_sl_sp")
         with c_mn:
@@ -1182,7 +1185,7 @@ def render_top_filter_bar(year_opts, shape_opts, color_opts, clarity_opts, sp_op
             st.button(
                 "",
                 icon=":material/refresh:",
-                help="Reset Year, Shape, Color, Clarity, Sales Person & Weight (Cts)",
+                help="Reset Year, Shape, Color, Clarity, Country, Sales Person & Weight (Cts)",
                 on_click=_reset_top_filters,
                 use_container_width=True,
                 key="top_sl_reset",
@@ -1193,6 +1196,7 @@ def render_top_filter_bar(year_opts, shape_opts, color_opts, clarity_opts, sp_op
         "shape": sel_shape,
         "color": sel_color,
         "clarity": sel_clarity,
+        "country": sel_country,
         "sales_person": sel_sp,
         "min_size": min_size,
         "max_size": max_size,
@@ -6396,7 +6400,7 @@ year_1, year_2 = None, None
 month_order_key = "Oct–Sep"
 sync_yaxis = True
 date_range = []
-sel_handler, sel_shape_type, sel_country = [], [], []
+sel_handler, sel_shape_type = [], []
 idx_f = None
 idx_attr = None
 n_rows_f = 0
@@ -6429,7 +6433,6 @@ if has_data:
 
     sel_handler = st.sidebar.multiselect("Handler", opts["Handler"], key="sb_handler")
     sel_shape_type = st.sidebar.multiselect("Shape Type", opts["Shape Type"], key="sb_shape_type")
-    sel_country = st.sidebar.multiselect("Customer Country", opts["Customer Country"], key="sb_country")
 
     if is_admin_url:
         st.sidebar.markdown("---")
@@ -6457,6 +6460,7 @@ with tab1:
         shape_opts = [v for v in opts[shape_slicer_col] if v not in ("Unknown", "-")] or opts[shape_slicer_col]
         color_opts = [v for v in opts["Color"] if v not in ("Unknown", "-")] or opts["Color"]
         clarity_opts = [v for v in opts["Clarity"] if v not in ("Unknown", "-")] or opts["Clarity"]
+        country_opts = [v for v in opts["Customer Country"] if v not in ("Unknown", "-")] or opts["Customer Country"]
         sp_opts = [v for v in opts["Sales Person"] if v not in ("Unknown", "-")] or opts["Sales Person"]
 
         sl_val = render_top_filter_bar(
@@ -6464,6 +6468,7 @@ with tab1:
             shape_opts=shape_opts,
             color_opts=color_opts,
             clarity_opts=clarity_opts,
+            country_opts=country_opts,
             sp_opts=sp_opts,
             min_cts=opts["min_cts"],
             max_cts=opts["max_cts"],
@@ -6473,6 +6478,7 @@ with tab1:
         sel_shape = [v for v in sl_val.get("shape", []) if v in set(shape_opts)]
         sel_color = [v for v in sl_val.get("color", []) if v in set(color_opts)]
         sel_clarity = [v for v in sl_val.get("clarity", []) if v in set(clarity_opts)]
+        sel_country = [v for v in sl_val.get("country", []) if v in set(country_opts)]
         sel_sp = [v for v in sl_val.get("sales_person", []) if v in set(sp_opts)]
         min_size = _safe_float(sl_val.get("min_size"))
         max_size = _safe_float(sl_val.get("max_size"))
@@ -6485,6 +6491,8 @@ with tab1:
             active_top_slicers.append(f"Color: {', '.join(sel_color)}")
         if sel_clarity:
             active_top_slicers.append(f"Clarity: {', '.join(sel_clarity)}")
+        if sel_country:
+            active_top_slicers.append(f"Country: {', '.join(sel_country)}")
         if sel_sp:
             active_top_slicers.append(f"Sales Person: {', '.join(sel_sp)}")
         if min_size is not None or max_size is not None:
