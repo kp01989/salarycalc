@@ -750,18 +750,17 @@ def generate_pdf_slip(sd, emp_name, month_str, year_val, profile=None, paid_holi
     days_pres = round((ph + pm / 60.0) / 10.0, 2)
     days_abs = max(0.0, round(work_days - days_pres - _safe_float(sd.get('pl_used')), 2))
 
-    # Basic = Fixed CTC * 60%; Remaining distributed: HRA 50%, DA 20%, CA 15%, MA 10%, EA 5%
     ctc_val = _safe_float(sd.get('ctc')) or _safe_float(p.get('base_salary'))
     actual_sal = _safe_float(sd.get('actual_salary'))
-    basic = round(min(ctc_val * 0.60, actual_sal), 2)
-    rem = max(0.0, round(actual_sal - basic, 2))
-    hra, da, ca, ma = round(rem * 0.50, 2), round(rem * 0.20, 2), round(rem * 0.15, 2), round(rem * 0.10, 2)
-    ea = round(rem - (hra + da + ca + ma), 2)
     ot_sal = _safe_float(sd.get('ot_sal'))
-    gross = actual_sal + ot_sal
-
     pf_f, esi_c, lwp_f = _safe_float(sd.get('pf')), _safe_float(sd.get('esic')), _safe_float(sd.get('lwp_val'))
     tot_ded = sd['pt'] + sd['tds'] + sd['advance'] + sd['food'] + pf_f + esi_c + lwp_f
+    extra_pl = max(0.0, round(_safe_float(sd.get('in_hand_salary')) - ((actual_sal + ot_sal) - tot_ded), 2))
+    basic = round(min(ctc_val * 0.60, actual_sal), 2)
+    rem = max(0.0, round(actual_sal + extra_pl - basic, 2))
+    hra, da, ca, ma = round(rem * 0.50, 2), round(rem * 0.20, 2), round(rem * 0.15, 2), round(rem * 0.10, 2)
+    ea = round(rem - (hra + da + ca + ma), 2)
+    gross = actual_sal + extra_pl + ot_sal
     net_sal = gross - tot_ded
 
     sr_no = f"{year_val}{month_str}-{emp_code if emp_code != '-' else get_emp_key(emp_name)[:6].upper()}"
