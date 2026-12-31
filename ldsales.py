@@ -611,6 +611,46 @@ st.markdown("""
             margin-left: 0 !important;
         }
     }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-top_sl_year),
+    div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .st-key-top_sl_year) {
+        background-color: var(--secondary-background-color) !important;
+        border: 1px solid rgba(148, 163, 184, 0.28) !important;
+        border-radius: 12px !important;
+        padding: 10px 14px 12px 14px !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+        margin-bottom: 6px !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-top_sl_year) div[data-testid="stVerticalBlock"] {
+        background: transparent !important;
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        margin-bottom: 0 !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-top_sl_year) label[data-testid="stWidgetLabel"] p {
+        font-weight: 700 !important;
+        font-size: 9.5pt !important;
+        white-space: nowrap !important;
+    }
+    .st-key-top_sl_min_cts button[data-testid="stNumberInputStepDown"],
+    .st-key-top_sl_min_cts button[data-testid="stNumberInputStepUp"],
+    .st-key-top_sl_max_cts button[data-testid="stNumberInputStepDown"],
+    .st-key-top_sl_max_cts button[data-testid="stNumberInputStepUp"] {
+        display: none !important;
+    }
+    .st-key-top_sl_reset button {
+        height: 38px !important;
+        min-height: 38px !important;
+        padding: 0 8px !important;
+        border-radius: 8px !important;
+        border: 1px solid rgba(148, 163, 184, 0.34) !important;
+    }
+    .st-key-top_sl_reset button:hover {
+        border-color: #ef4444 !important;
+        background-color: rgba(239, 68, 68, 0.14) !important;
+        color: #ef4444 !important;
+    }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_pills),
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-tab2_dim_radio) {
         background-color: var(--secondary-background-color) !important;
@@ -1080,852 +1120,83 @@ def render_chart_card(fig, title_text, icon="", top_controls_fn=None):
         st.plotly_chart(fig, use_container_width=True, theme="streamlit")
 
 
-_DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Didact+Gothic&family=Questrial&display=swap" />
-<style>
-  :root {
-    --bg: #0e1117;
-    --sec-bg: #161b22;
-    --txt: #fafafa;
-    --muted: rgba(250, 250, 250, 0.58);
-    --border: rgba(148, 163, 184, 0.28);
-    --pill-bg: rgba(148, 163, 184, 0.11);
-    --pill-brd: rgba(148, 163, 184, 0.34);
-    --input-bg: rgba(15, 23, 42, 0.55);
-    --font: "Century Gothic", "CenturyGothic", "AppleGothic", "Didact Gothic", "Questrial", sans-serif;
-  }
-  * {
-    box-sizing: border-box;
-  }
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: transparent;
-    color: var(--txt);
-    font-family: var(--font);
-    overflow: hidden;
-    -webkit-user-select: none;
-    user-select: none;
-  }
-  .slicer-card {
-    background: var(--sec-bg);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 14px 13px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 11px;
-  }
-  .row-1 {
-    display: grid;
-    grid-template-columns: minmax(150px, 1.15fr) minmax(240px, 2.55fr) minmax(170px, 1.3fr) 38px;
-    gap: 12px;
-    align-items: start;
-  }
-  .row-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    align-items: start;
-  }
-  .row-3 {
-    display: block;
-    width: 100%;
-  }
-  @media (max-width: 900px) {
-    .row-1 {
-      grid-template-columns: 1fr 1fr;
-    }
-    .row-2 {
-      grid-template-columns: 1fr;
-    }
-  }
-  @media (max-width: 560px) {
-    .row-1 {
-      grid-template-columns: 1fr;
-    }
-  }
-  .slicer-box {
-    min-width: 0;
-  }
-  .slicer-hdr {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
-    margin-bottom: 6px;
-    min-height: 20px;
-  }
-  .slicer-hdr.sp-hdr {
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .sp-hdr-left {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 7px;
-  }
-  .sp-search-wrap {
-    position: relative;
-    display: none;
-    align-items: center;
-  }
-  .sp-search-wrap.visible {
-    display: inline-flex;
-  }
-  .sp-search-ico {
-    position: absolute;
-    left: 7px;
-    pointer-events: none;
-    color: var(--muted);
-    display: inline-flex;
-    align-items: center;
-  }
-  .sp-search-ico svg {
-    width: 12px;
-    height: 12px;
-    display: block;
-  }
-  .sp-search-input {
-    width: 180px;
-    height: 24px;
-    padding: 2px 22px 2px 24px;
-    border-radius: 6px;
-    border: 1px solid var(--pill-brd);
-    background: var(--input-bg);
-    color: var(--txt);
-    font-family: var(--font);
-    font-size: 8.6pt;
-    font-weight: 600;
-    outline: none;
-    -webkit-user-select: text;
-    user-select: text;
-  }
-  .sp-search-input:focus {
-    border-color: #16a34a;
-    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.22);
-  }
-  .sp-search-input::placeholder {
-    color: var(--muted);
-    font-weight: 500;
-  }
-  .sp-search-clear {
-    position: absolute;
-    right: 4px;
-    appearance: none;
-    -webkit-appearance: none;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    width: 15px;
-    height: 15px;
-    padding: 0;
-    border: none;
-    border-radius: 999px;
-    background: rgba(148, 163, 184, 0.24);
-    color: var(--txt);
-    font-size: 8pt;
-    line-height: 1;
-    cursor: pointer;
-  }
-  .sp-search-clear.visible {
-    display: inline-flex;
-  }
-  .sp-search-clear:hover {
-    background: rgba(239, 68, 68, 0.30);
-    color: #ef4444;
-  }
-  .slicer-lbl {
-    font-size: 10pt;
-    font-weight: 700;
-    color: var(--txt);
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 5px;
-    letter-spacing: 0.01em;
-  }
-  .sl-ico {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .sl-ico svg {
-    width: 15px;
-    height: 15px;
-    display: block;
-  }
-  .ds-hint {
-    font-size: 8.5pt;
-    font-weight: 500;
-    color: var(--muted);
-  }
-  .ds-count {
-    display: inline-block;
-    background: rgba(22, 163, 74, 0.20);
-    color: #22c55e;
-    border: 1px solid rgba(34, 197, 94, 0.42);
-    border-radius: 999px;
-    padding: 0 6px;
-    font-size: 8.5pt;
-    font-weight: 700;
-    line-height: 1.35;
-  }
-  .ds-clear-chip {
-    appearance: none;
-    -webkit-appearance: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    background: rgba(220, 38, 38, 0.14);
-    color: #ef4444;
-    border: 1px solid rgba(239, 68, 68, 0.36);
-    border-radius: 999px;
-    padding: 1px 8px;
-    font-size: 8.5pt;
-    font-weight: 700;
-    cursor: pointer;
-    line-height: 1.35;
-    white-space: nowrap;
-  }
-  .ds-clear-chip:hover {
-    background: rgba(220, 38, 38, 0.25);
-  }
-  .ds-pill-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    touch-action: none;
-  }
-  .ds-pill-grid.sp-grid {
-    max-height: 102px;
-    overflow-y: auto;
-    padding-right: 2px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
-  }
-  .ds-pill-grid.sp-grid::-webkit-scrollbar {
-    width: 5px;
-  }
-  .ds-pill-grid.sp-grid::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.35);
-    border-radius: 999px;
-  }
-  .sp-empty-msg {
-    font-size: 8.8pt;
-    color: var(--muted);
-    padding: 4px 2px;
-  }
-  .ds-pill {
-    appearance: none;
-    -webkit-appearance: none;
-    padding: 4px 10px;
-    min-height: 28px;
-    border-radius: 7px;
-    border: 1px solid var(--pill-brd);
-    background: var(--pill-bg);
-    color: var(--txt);
-    font-family: var(--font);
-    font-size: 10pt;
-    font-weight: 600;
-    line-height: 1.15;
-    cursor: pointer;
-    user-select: none;
-    -webkit-user-select: none;
-    touch-action: none;
-    transition: background-color 0.06s ease, border-color 0.06s ease, color 0.06s ease;
-  }
-  .ds-pill:hover {
-    border-color: #16a34a;
-    background: rgba(22, 163, 74, 0.16);
-  }
-  .ds-pill.active {
-    background: #16a34a !important;
-    border-color: #22c55e !important;
-    color: #ffffff !important;
-    font-weight: 700;
-    box-shadow: 0 1px 5px rgba(22, 163, 74, 0.32);
-  }
-  .size-inputs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .size-input {
-    width: 100%;
-    height: 30px;
-    padding: 4px 8px;
-    border-radius: 7px;
-    border: 1px solid var(--pill-brd);
-    background: var(--input-bg);
-    color: var(--txt);
-    font-family: var(--font);
-    font-size: 10pt;
-    font-weight: 600;
-    outline: none;
-    -webkit-user-select: text;
-    user-select: text;
-  }
-  .size-input:focus {
-    border-color: #16a34a;
-    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.22);
-  }
-  .size-input::placeholder {
-    color: var(--muted);
-    font-weight: 500;
-  }
-  .reset-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .reset-btn {
-    appearance: none;
-    -webkit-appearance: none;
-    height: 30px;
-    width: 100%;
-    border-radius: 7px;
-    border: 1px solid var(--pill-brd);
-    background: var(--pill-bg);
-    color: var(--txt);
-    font-size: 11pt;
-    font-weight: 700;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background-color 0.1s ease, border-color 0.1s ease;
-  }
-  .reset-btn:hover {
-    border-color: #ef4444;
-    background: rgba(239, 68, 68, 0.16);
-    color: #ef4444;
-  }
-</style>
-</head>
-<body>
-<div class="slicer-card" id="slicerCard">
-  <div class="row-1">
-    <div class="slicer-box" id="box-year"></div>
-    <div class="slicer-box" id="box-shape"></div>
-    <div class="slicer-box">
-      <div class="slicer-hdr">
-        <div class="slicer-lbl"><span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg></span>Size (Cts) <span class="ds-hint" id="sizeHint"></span></div>
-      </div>
-      <div class="size-inputs">
-        <input type="number" step="0.01" min="0" class="size-input" id="minSize" placeholder="Min" />
-        <input type="number" step="0.01" min="0" class="size-input" id="maxSize" placeholder="Max" />
-      </div>
-    </div>
-    <div class="reset-wrap">
-      <div class="slicer-hdr"><div class="slicer-lbl">&nbsp;</div></div>
-      <button type="button" class="reset-btn" id="resetBtn" title="Reset Year, Shape, Size, Color, Clarity &amp; Sales Person slicers"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
-    </div>
-  </div>
-  <div class="row-2">
-    <div class="slicer-box" id="box-color"></div>
-    <div class="slicer-box" id="box-clarity"></div>
-  </div>
-  <div class="row-3">
-    <div class="slicer-box" id="box-sales_person">
-      <div class="slicer-hdr sp-hdr">
-        <div class="sp-hdr-left">
-          <div class="slicer-lbl">
-            <span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
-            Sales Person
-            <span id="spCountSlot"></span>
-            <span class="ds-hint">(Click / Drag)</span>
-          </div>
-          <span id="spClearSlot"></span>
-        </div>
-        <span class="sp-search-wrap" id="spSearchWrap">
-          <span class="sp-search-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-          <input type="text" class="sp-search-input" id="spSearchInput" placeholder="Search Sales Person..." autocomplete="off" />
-          <button type="button" class="sp-search-clear" id="spSearchClear" title="Clear search">&#10005;</button>
-        </span>
-      </div>
-      <div class="ds-pill-grid sp-grid" id="spPillGrid" data-slicer="sales_person"></div>
-    </div>
-  </div>
-</div>
-
-<script>
-(function() {
-  function sendToStreamlit(type, data) {
-    window.parent.postMessage(
-      Object.assign({ isStreamlitMessage: true, type: type }, data || {}),
-      "*"
-    );
-  }
-
-  const cardEl = document.getElementById("slicerCard");
-  const minInput = document.getElementById("minSize");
-  const maxInput = document.getElementById("maxSize");
-  const sizeHint = document.getElementById("sizeHint");
-  const resetBtn = document.getElementById("resetBtn");
-  const spCountSlot = document.getElementById("spCountSlot");
-  const spClearSlot = document.getElementById("spClearSlot");
-  const spSearchWrap = document.getElementById("spSearchWrap");
-  const spSearchInput = document.getElementById("spSearchInput");
-  const spSearchClear = document.getElementById("spSearchClear");
-  const spPillGrid = document.getElementById("spPillGrid");
-
-  const SL_SVGS = {
-    year: '<span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span>',
-    shape: '<span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg></span>',
-    color: '<span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#f472b6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="0.9" fill="#f472b6"/><circle cx="17.5" cy="10.5" r="0.9" fill="#f472b6"/><circle cx="8.5" cy="7.5" r="0.9" fill="#f472b6"/><circle cx="6.5" cy="12.5" r="0.9" fill="#f472b6"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span>',
-    clarity: '<span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></svg></span>'
-  };
-  const SLICER_META = [
-    { key: "year", boxId: "box-year", label: "Year", optKey: "year_opts" },
-    { key: "shape", boxId: "box-shape", label: "Shape", optKey: "shape_opts" },
-    { key: "color", boxId: "box-color", label: "Color", optKey: "color_opts" },
-    { key: "clarity", boxId: "box-clarity", label: "Clarity", optKey: "clarity_opts" }
-  ];
-
-  let optionsMap = { year: [], shape: [], color: [], clarity: [], sales_person: [] };
-  let state = { year: [], shape: [], color: [], clarity: [], sales_person: [], min_size: null, max_size: null };
-  let spSearchQuery = "";
-  let lastSentJson = "";
-  let drag = null;
-  let sizeTimer = null;
-
-  let lastGoodHeight = 205;
-  function updateHeight() {
-    if (!cardEl) return;
-    const rectH = Math.ceil(cardEl.getBoundingClientRect().height || 0);
-    const scrollH = Math.ceil(cardEl.scrollHeight || 0);
-    const offsetH = Math.ceil(cardEl.offsetHeight || 0);
-    const h = Math.max(rectH, scrollH, offsetH);
-    if (h > 20) {
-      lastGoodHeight = h + 6;
-    }
-    sendToStreamlit("streamlit:setFrameHeight", { height: lastGoodHeight });
-  }
-
-  function applyTheme(theme) {
-    if (!theme) return;
-    const root = document.documentElement;
-    const isLight = theme.base === "light";
-    if (theme.backgroundColor) root.style.setProperty("--bg", theme.backgroundColor);
-    if (theme.secondaryBackgroundColor) root.style.setProperty("--sec-bg", theme.secondaryBackgroundColor);
-    if (theme.textColor) root.style.setProperty("--txt", theme.textColor);
-    root.style.setProperty("--font", '"Century Gothic", "CenturyGothic", "AppleGothic", "Didact Gothic", "Questrial", sans-serif');
-    if (isLight) {
-      root.style.setProperty("--muted", "rgba(15, 23, 42, 0.56)");
-      root.style.setProperty("--border", "rgba(15, 23, 42, 0.16)");
-      root.style.setProperty("--pill-bg", "rgba(15, 23, 42, 0.05)");
-      root.style.setProperty("--pill-brd", "rgba(15, 23, 42, 0.22)");
-      root.style.setProperty("--input-bg", "#ffffff");
-    } else {
-      root.style.setProperty("--muted", "rgba(248, 250, 252, 0.56)");
-      root.style.setProperty("--border", "rgba(148, 163, 184, 0.28)");
-      root.style.setProperty("--pill-bg", "rgba(148, 163, 184, 0.11)");
-      root.style.setProperty("--pill-brd", "rgba(148, 163, 184, 0.34)");
-      root.style.setProperty("--input-bg", "rgba(15, 23, 42, 0.55)");
-    }
-  }
-
-  function escapeHtml(s) {
-    return String(s)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  function parseNum(str) {
-    if (str === null || str === undefined) return null;
-    const t = String(str).trim();
-    if (t === "") return null;
-    const n = Number(t);
-    return Number.isFinite(n) && n >= 0 ? n : null;
-  }
-
-  const CLEAR_X_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-
-  function renderOneSlicer(meta) {
-    const box = document.getElementById(meta.boxId);
-    if (!box) return;
-    const opts = optionsMap[meta.key] || [];
-    const selSet = new Set(state[meta.key] || []);
-    const cntHtml = selSet.size > 0 ? '<span class="ds-count">' + selSet.size + "</span>" : "";
-    const clrHtml = selSet.size > 0
-      ? '<button type="button" class="ds-clear-chip" data-clear="' + meta.key + '">Clear ' + CLEAR_X_SVG + '</button>'
-      : "";
-
-    let html =
-      '<div class="slicer-hdr">' +
-      '<div class="slicer-lbl">' + (SL_SVGS[meta.key] || "") + meta.label + cntHtml + '<span class="ds-hint">(Click / Drag)</span></div>' +
-      clrHtml +
-      "</div>" +
-      '<div class="ds-pill-grid" data-slicer="' + meta.key + '">';
-
-    for (let i = 0; i < opts.length; i++) {
-      const val = String(opts[i]);
-      const cls = selSet.has(val) ? "ds-pill active" : "ds-pill";
-      html += '<button type="button" class="' + cls + '" data-idx="' + i + '" data-val="' + escapeHtml(val) + '" draggable="false">' + escapeHtml(val) + "</button>";
-    }
-    html += "</div>";
-    box.innerHTML = html;
-  }
-
-  function renderSalesPersonSlicer() {
-    const opts = optionsMap.sales_person || [];
-    const selSet = new Set(state.sales_person || []);
-
-    if (spCountSlot) {
-      spCountSlot.innerHTML = selSet.size > 0 ? '<span class="ds-count">' + selSet.size + "</span>" : "";
-    }
-    if (spClearSlot) {
-      spClearSlot.innerHTML = selSet.size > 0
-        ? '<button type="button" class="ds-clear-chip" data-clear="sales_person">Clear ' + CLEAR_X_SVG + "</button>"
-        : "";
-    }
-    if (spSearchWrap) {
-      spSearchWrap.classList.toggle("visible", opts.length > 8);
-    }
-    if (spSearchClear) {
-      spSearchClear.classList.toggle("visible", Boolean((spSearchQuery || "").length > 0));
-    }
-
-    const q = (spSearchQuery || "").trim().toLowerCase();
-    const parts = [];
-    for (let i = 0; i < opts.length; i++) {
-      const val = String(opts[i]);
-      if (q && val.toLowerCase().indexOf(q) < 0) continue;
-      const cls = selSet.has(val) ? "ds-pill active" : "ds-pill";
-      parts.push('<button type="button" class="' + cls + '" data-idx="' + i + '" data-val="' + escapeHtml(val) + '" draggable="false">' + escapeHtml(val) + "</button>");
-    }
-    if (parts.length === 0) {
-      spPillGrid.innerHTML = '<span class="sp-empty-msg">No matching Sales Person</span>';
-    } else {
-      spPillGrid.innerHTML = parts.join("");
-    }
-  }
-
-  function renderByKey(key) {
-    if (key === "sales_person") {
-      renderSalesPersonSlicer();
-      return;
-    }
-    const meta = SLICER_META.find(function(m) { return m.key === key; });
-    if (meta) renderOneSlicer(meta);
-  }
-
-  function renderAll() {
-    for (let i = 0; i < SLICER_META.length; i++) {
-      renderOneSlicer(SLICER_META[i]);
-    }
-    renderSalesPersonSlicer();
-    if (document.activeElement !== minInput) {
-      minInput.value = state.min_size !== null && state.min_size !== undefined ? String(state.min_size) : "";
-    }
-    if (document.activeElement !== maxInput) {
-      maxInput.value = state.max_size !== null && state.max_size !== undefined ? String(state.max_size) : "";
-    }
-    updateHeight();
-  }
-
-  function commitState() {
-    const payload = {
-      year: state.year.slice(),
-      shape: state.shape.slice(),
-      color: state.color.slice(),
-      clarity: state.clarity.slice(),
-      sales_person: state.sales_person.slice(),
-      min_size: state.min_size,
-      max_size: state.max_size
-    };
-    const serialized = JSON.stringify(payload);
-    if (serialized === lastSentJson) return;
-    lastSentJson = serialized;
-    sendToStreamlit("streamlit:setComponentValue", {
-      value: payload,
-      dataType: "json"
-    });
-  }
-
-  function findPillAtPoint(grid, pills, clientX, clientY) {
-    const el = document.elementFromPoint(clientX, clientY);
-    const direct = el && el.closest ? el.closest(".ds-pill") : null;
-    if (direct && direct.closest(".ds-pill-grid") === grid) return direct;
-
-    const gRect = grid.getBoundingClientRect();
-    if (clientX < gRect.left - 8 || clientX > gRect.right + 8 || clientY < gRect.top - 8 || clientY > gRect.bottom + 8) {
-      return null;
-    }
-    let bestPill = null;
-    let bestDist = Infinity;
-    for (let i = 0; i < pills.length; i++) {
-      const r = pills[i].getBoundingClientRect();
-      const dx = clientX < r.left ? r.left - clientX : (clientX > r.right ? clientX - r.right : 0);
-      const dy = clientY < r.top ? r.top - clientY : (clientY > r.bottom ? clientY - r.bottom : 0);
-      const dist = dx * dx + dy * dy * 4;
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestPill = pills[i];
-      }
-    }
-    return bestDist <= 400 ? bestPill : null;
-  }
-
-  document.addEventListener("pointerdown", function(e) {
-    if (e.button !== undefined && e.button !== 0) return;
-
-    const clearBtn = e.target && e.target.closest ? e.target.closest(".ds-clear-chip") : null;
-    if (clearBtn) {
-      e.preventDefault();
-      const key = clearBtn.getAttribute("data-clear");
-      if (key && state[key]) {
-        state[key] = [];
-        renderByKey(key);
-        updateHeight();
-        commitState();
-      }
-      return;
-    }
-
-    const pill = e.target && e.target.closest ? e.target.closest(".ds-pill") : null;
-    if (!pill) return;
-    const grid = pill.closest(".ds-pill-grid");
-    if (!grid) return;
-    const key = grid.getAttribute("data-slicer");
-    if (!key) return;
-
-    e.preventDefault();
-    const pills = Array.from(grid.querySelectorAll(".ds-pill"));
-    const startIdx = pills.indexOf(pill);
-    if (startIdx < 0) return;
-
-    const initialStates = pills.map(function(b) { return b.classList.contains("active"); });
-    const targetActive = !initialStates[startIdx];
-
-    drag = {
-      key: key,
-      grid: grid,
-      pills: pills,
-      startIdx: startIdx,
-      initialStates: initialStates,
-      targetActive: targetActive
-    };
-    pill.classList.toggle("active", targetActive);
-  });
-
-  document.addEventListener("pointermove", function(e) {
-    if (!drag) return;
-    const pill = findPillAtPoint(drag.grid, drag.pills, e.clientX, e.clientY);
-    if (!pill) return;
-    const currIdx = drag.pills.indexOf(pill);
-    if (currIdx < 0) return;
-
-    const lo = Math.min(drag.startIdx, currIdx);
-    const hi = Math.max(drag.startIdx, currIdx);
-    for (let i = 0; i < drag.pills.length; i++) {
-      const active = (i >= lo && i <= hi) ? drag.targetActive : drag.initialStates[i];
-      drag.pills[i].classList.toggle("active", active);
-    }
-  });
-
-  function finishDrag() {
-    if (!drag) return;
-    const activeDrag = drag;
-    drag = null;
-
-    const nextSet = new Set(state[activeDrag.key] || []);
-    for (let i = 0; i < activeDrag.pills.length; i++) {
-      const val = activeDrag.pills[i].getAttribute("data-val");
-      if (activeDrag.pills[i].classList.contains("active")) {
-        nextSet.add(val);
-      } else {
-        nextSet.delete(val);
-      }
-    }
-    const opts = optionsMap[activeDrag.key] || [];
-    state[activeDrag.key] = opts.map(String).filter(function(v) { return nextSet.has(v); });
-    renderByKey(activeDrag.key);
-    updateHeight();
-    commitState();
-  }
-
-  window.addEventListener("pointerup", finishDrag);
-  window.addEventListener("pointercancel", finishDrag);
-
-  if (spSearchInput) {
-    spSearchInput.addEventListener("input", function() {
-      spSearchQuery = spSearchInput.value || "";
-      renderSalesPersonSlicer();
-      updateHeight();
-    });
-  }
-  if (spSearchClear) {
-    spSearchClear.addEventListener("click", function(e) {
-      e.preventDefault();
-      spSearchQuery = "";
-      if (spSearchInput) spSearchInput.value = "";
-      renderSalesPersonSlicer();
-      updateHeight();
-    });
-  }
-
-  function syncSizeInputs(immediate) {
-    state.min_size = parseNum(minInput.value);
-    state.max_size = parseNum(maxInput.value);
-    if (sizeTimer) {
-      clearTimeout(sizeTimer);
-      sizeTimer = null;
-    }
-    if (immediate) {
-      commitState();
-    } else {
-      sizeTimer = setTimeout(function() {
-        sizeTimer = null;
-        commitState();
-      }, 650);
-    }
-  }
-
-  minInput.addEventListener("input", function() { syncSizeInputs(false); });
-  maxInput.addEventListener("input", function() { syncSizeInputs(false); });
-  minInput.addEventListener("change", function() { syncSizeInputs(true); });
-  maxInput.addEventListener("change", function() { syncSizeInputs(true); });
-  minInput.addEventListener("keydown", function(e) {
-    if (e.key === "Enter") { syncSizeInputs(true); minInput.blur(); }
-  });
-  maxInput.addEventListener("keydown", function(e) {
-    if (e.key === "Enter") { syncSizeInputs(true); maxInput.blur(); }
-  });
-
-  resetBtn.addEventListener("click", function() {
-    if (sizeTimer) {
-      clearTimeout(sizeTimer);
-      sizeTimer = null;
-    }
-    spSearchQuery = "";
-    if (spSearchInput) spSearchInput.value = "";
-    state = { year: [], shape: [], color: [], clarity: [], sales_person: [], min_size: null, max_size: null };
-    minInput.value = "";
-    maxInput.value = "";
-    renderAll();
-    commitState();
-  });
-
-  window.addEventListener("message", function(event) {
-    const data = event.data;
-    if (!data || data.type !== "streamlit:render") return;
-    if (data.theme) applyTheme(data.theme);
-
-    const args = data.args || {};
-    optionsMap = {
-      year: Array.isArray(args.year_opts) ? args.year_opts : [],
-      shape: Array.isArray(args.shape_opts) ? args.shape_opts : [],
-      color: Array.isArray(args.color_opts) ? args.color_opts : [],
-      clarity: Array.isArray(args.clarity_opts) ? args.clarity_opts : [],
-      sales_person: Array.isArray(args.sp_opts) ? args.sp_opts : []
-    };
-
-    if (typeof args.min_cts === "number" && typeof args.max_cts === "number") {
-      sizeHint.textContent = "(" + args.min_cts.toFixed(2) + " – " + args.max_cts.toFixed(2) + ")";
-    }
-
-    if (drag) return;
-
-    if (args.selected && typeof args.selected === "object") {
-      state = {
-        year: Array.isArray(args.selected.year) ? args.selected.year.slice() : [],
-        shape: Array.isArray(args.selected.shape) ? args.selected.shape.slice() : [],
-        color: Array.isArray(args.selected.color) ? args.selected.color.slice() : [],
-        clarity: Array.isArray(args.selected.clarity) ? args.selected.clarity.slice() : [],
-        sales_person: Array.isArray(args.selected.sales_person) ? args.selected.sales_person.slice() : [],
-        min_size: args.selected.min_size !== undefined ? args.selected.min_size : null,
-        max_size: args.selected.max_size !== undefined ? args.selected.max_size : null
-      };
-      lastSentJson = JSON.stringify(state);
-    }
-
-    renderAll();
-  });
-
-  if (typeof ResizeObserver !== "undefined" && cardEl) {
-    const ro = new ResizeObserver(function() { updateHeight(); });
-    ro.observe(cardEl);
-  }
-  window.addEventListener("resize", updateHeight);
-
-  sendToStreamlit("streamlit:componentReady", { apiVersion: 1 });
-  updateHeight();
-  requestAnimationFrame(updateHeight);
-  setTimeout(updateHeight, 120);
-  setTimeout(updateHeight, 350);
-})();
-</script>
-</body>
-</html>
-"""
-
-_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v9")
+def _reset_top_filters():
+    for _k in ("top_sl_year", "top_sl_shape", "top_sl_color", "top_sl_clarity", "top_sl_sp"):
+        st.session_state[_k] = []
+    st.session_state["top_sl_min_cts"] = None
+    st.session_state["top_sl_max_cts"] = None
 
 
-def _ensure_drag_slicer_files():
-    os.makedirs(_SLICER_COMP_DIR, exist_ok=True)
-    html_path = os.path.join(_SLICER_COMP_DIR, "index.html")
-    need_write = True
-    if os.path.exists(html_path):
+def render_top_filter_bar(year_opts, shape_opts, color_opts, clarity_opts, sp_opts, min_cts, max_cts):
+    """Render compact single-row native multiselect dropdowns (Year, Shape, Color, Clarity, Sales Person) + Min/Max Cts & Reset."""
+    for _k, _valid in (
+        ("top_sl_year", set(year_opts)),
+        ("top_sl_shape", set(shape_opts)),
+        ("top_sl_color", set(color_opts)),
+        ("top_sl_clarity", set(clarity_opts)),
+        ("top_sl_sp", set(sp_opts)),
+    ):
+        if _k in st.session_state and isinstance(st.session_state[_k], list):
+            _cleaned = [v for v in st.session_state[_k] if v in _valid]
+            if len(_cleaned) != len(st.session_state[_k]):
+                st.session_state[_k] = _cleaned
+
+    with st.container(border=True):
+        ratios = [1.0, 1.35, 1.15, 1.15, 1.95, 0.85, 0.85, 0.42]
         try:
-            with open(html_path, "r", encoding="utf-8") as _f:
-                if _f.read() == _DRAG_SLICER_COMPONENT_HTML:
-                    need_write = False
-        except Exception:
-            need_write = True
-    if need_write:
-        with open(html_path, "w", encoding="utf-8") as _f:
-            _f.write(_DRAG_SLICER_COMPONENT_HTML)
+            c_yr, c_sh, c_co, c_cl, c_sp, c_mn, c_mx, c_rst = st.columns(ratios, vertical_alignment="bottom")
+        except TypeError:
+            c_yr, c_sh, c_co, c_cl, c_sp, c_mn, c_mx, c_rst = st.columns(ratios)
 
+        with c_yr:
+            sel_year = st.multiselect("Year", year_opts, placeholder="All Years", key="top_sl_year")
+        with c_sh:
+            sel_shape = st.multiselect("Shape", shape_opts, placeholder="All Shapes", key="top_sl_shape")
+        with c_co:
+            sel_color = st.multiselect("Color", color_opts, placeholder="All Colors", key="top_sl_color")
+        with c_cl:
+            sel_clarity = st.multiselect("Clarity", clarity_opts, placeholder="All Clarity", key="top_sl_clarity")
+        with c_sp:
+            sel_sp = st.multiselect("Sales Person", sp_opts, placeholder="All Sales Persons", key="top_sl_sp")
+        with c_mn:
+            min_size = st.number_input(
+                "Min Cts",
+                min_value=0.0,
+                value=None,
+                step=0.01,
+                format="%.2f",
+                placeholder=f"{float(min_cts):.2f}",
+                key="top_sl_min_cts",
+            )
+        with c_mx:
+            max_size = st.number_input(
+                "Max Cts",
+                min_value=0.0,
+                value=None,
+                step=0.01,
+                format="%.2f",
+                placeholder=f"{float(max_cts):.2f}",
+                key="top_sl_max_cts",
+            )
+        with c_rst:
+            st.button(
+                "",
+                icon=":material/refresh:",
+                help="Reset Year, Shape, Color, Clarity, Sales Person & Weight (Cts)",
+                on_click=_reset_top_filters,
+                use_container_width=True,
+                key="top_sl_reset",
+            )
 
-@st.cache_resource
-def _get_drag_slicer_component():
-    _ensure_drag_slicer_files()
-    return components.declare_component("sar_drag_slicer_v9", path=_SLICER_COMP_DIR)
-
-
-def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, sp_opts, min_cts, max_cts):
-    """Render native bidirectional Click & Drag-to-Select slicers for Year, Shape, Size (Min-Max), Color, Clarity & Sales Person."""
-    comp = _get_drag_slicer_component()
-    default_state = {
-        "year": [],
-        "shape": [],
-        "color": [],
-        "clarity": [],
-        "sales_person": [],
-        "min_size": None,
-        "max_size": None,
+    return {
+        "year": sel_year,
+        "shape": sel_shape,
+        "color": sel_color,
+        "clarity": sel_clarity,
+        "sales_person": sel_sp,
+        "min_size": min_size,
+        "max_size": max_size,
     }
-    prev_state = st.session_state.get("top_drag_slicers")
-    if not isinstance(prev_state, dict):
-        prev_state = default_state
-    else:
-        prev_state = {**default_state, **prev_state}
-
-    res = comp(
-        year_opts=year_opts,
-        shape_opts=shape_opts,
-        color_opts=color_opts,
-        clarity_opts=clarity_opts,
-        sp_opts=sp_opts,
-        min_cts=float(min_cts),
-        max_cts=float(max_cts),
-        selected=prev_state,
-        default=default_state,
-        key="top_drag_slicers",
-    )
-    return res if isinstance(res, dict) else default_state
 
 
 _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
@@ -7125,7 +6396,7 @@ year_1, year_2 = None, None
 month_order_key = "Oct–Sep"
 sync_yaxis = True
 date_range = []
-sel_handler, sel_shape_type, sel_country, sel_sp = [], [], [], []
+sel_handler, sel_shape_type, sel_country = [], [], []
 idx_f = None
 idx_attr = None
 n_rows_f = 0
@@ -7159,7 +6430,6 @@ if has_data:
     sel_handler = st.sidebar.multiselect("Handler", opts["Handler"], key="sb_handler")
     sel_shape_type = st.sidebar.multiselect("Shape Type", opts["Shape Type"], key="sb_shape_type")
     sel_country = st.sidebar.multiselect("Customer Country", opts["Customer Country"], key="sb_country")
-    sel_sp = st.sidebar.multiselect("Sales Person", opts["Sales Person"], key="sb_sp")
 
     if is_admin_url:
         st.sidebar.markdown("---")
@@ -7189,7 +6459,7 @@ with tab1:
         clarity_opts = [v for v in opts["Clarity"] if v not in ("Unknown", "-")] or opts["Clarity"]
         sp_opts = [v for v in opts["Sales Person"] if v not in ("Unknown", "-")] or opts["Sales Person"]
 
-        sl_val = render_top_drag_slicers(
+        sl_val = render_top_filter_bar(
             year_opts=year_opts,
             shape_opts=shape_opts,
             color_opts=color_opts,
@@ -7203,7 +6473,7 @@ with tab1:
         sel_shape = [v for v in sl_val.get("shape", []) if v in set(shape_opts)]
         sel_color = [v for v in sl_val.get("color", []) if v in set(color_opts)]
         sel_clarity = [v for v in sl_val.get("clarity", []) if v in set(clarity_opts)]
-        sel_sp_top = [v for v in sl_val.get("sales_person", []) if v in set(sp_opts)]
+        sel_sp = [v for v in sl_val.get("sales_person", []) if v in set(sp_opts)]
         min_size = _safe_float(sl_val.get("min_size"))
         max_size = _safe_float(sl_val.get("max_size"))
 
@@ -7211,16 +6481,16 @@ with tab1:
             active_top_slicers.append(f"Year: {', '.join(sel_year)}")
         if sel_shape:
             active_top_slicers.append(f"Shape: {', '.join(sel_shape)}")
-        if min_size is not None or max_size is not None:
-            lo_s = f"{min_size:.2f}" if min_size is not None else "Min"
-            hi_s = f"{max_size:.2f}" if max_size is not None else "Max"
-            active_top_slicers.append(f"Size: {lo_s}–{hi_s} Cts")
         if sel_color:
             active_top_slicers.append(f"Color: {', '.join(sel_color)}")
         if sel_clarity:
             active_top_slicers.append(f"Clarity: {', '.join(sel_clarity)}")
-        if sel_sp_top:
-            active_top_slicers.append(f"Sales Person: {', '.join(sel_sp_top)}")
+        if sel_sp:
+            active_top_slicers.append(f"Sales Person: {', '.join(sel_sp)}")
+        if min_size is not None or max_size is not None:
+            lo_s = f"{min_size:.2f}" if min_size is not None else "Min"
+            hi_s = f"{max_size:.2f}" if max_size is not None else "Max"
+            active_top_slicers.append(f"Size: {lo_s}–{hi_s} Cts")
 
         idx_attr, idx_f, n_rows_f, size_err = compute_filter_indices(
             store,
@@ -7232,7 +6502,6 @@ with tab1:
                 ("Clarity", sel_clarity),
                 ("Customer Country", sel_country),
                 ("Sales Person", sel_sp),
-                ("Sales Person", sel_sp_top),
             ],
             sel_year=sel_year,
             date_range=date_range,
@@ -7248,7 +6517,6 @@ with tab1:
             tuple(sel_clarity),
             tuple(sel_country),
             tuple(sel_sp),
-            tuple(sel_sp_top),
             tuple(sel_year),
             tuple(str(d) for d in date_range) if isinstance(date_range, (list, tuple)) else str(date_range),
             min_size,
