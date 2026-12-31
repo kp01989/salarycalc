@@ -256,25 +256,36 @@ st.markdown("""
         color: #16a34a !important;
         font-weight: 700 !important;
     }
+    .kpi-grid-wrap {
+        width: 100%;
+        container-type: inline-size;
+    }
     .kpi-grid {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 12px;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 8px;
         width: 100%;
         margin: 8px 0 6px 0;
     }
-    @media (max-width: 1100px) {
+    @container (max-width: 1120px) {
+        .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @container (max-width: 580px) {
         .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    @media (max-width: 540px) {
-        .kpi-grid { grid-template-columns: 1fr; }
+    @media (max-width: 1180px) {
+        .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+        .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .kpi-card {
         background-color: var(--secondary-background-color);
         border: 1px solid rgba(128, 128, 128, 0.28);
-        border-radius: 12px;
+        border-radius: 11px;
         overflow: hidden;
-        min-height: 112px;
+        min-height: 102px;
+        min-width: 0;
         display: flex;
         flex-direction: column;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
@@ -282,8 +293,8 @@ st.markdown("""
     .kpi-header {
         background-color: rgba(128, 128, 128, 0.12);
         border-bottom: 1px solid rgba(128, 128, 128, 0.22);
-        padding: 8px 8px;
-        font-size: 10pt;
+        padding: 7px 5px;
+        font-size: clamp(8pt, 0.72vw, 9.6pt);
         font-weight: 600;
         color: var(--text-color);
         opacity: 0.92;
@@ -291,23 +302,23 @@ st.markdown("""
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 7px;
+        gap: 5px;
         text-align: center;
     }
     .kpi-hdr-ico {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 22px;
-        height: 22px;
-        border-radius: 6px;
+        width: 20px;
+        height: 20px;
+        border-radius: 5px;
         background: rgba(148, 163, 184, 0.12);
         border: 1px solid rgba(148, 163, 184, 0.22);
         flex-shrink: 0;
     }
     .kpi-hdr-ico svg {
-        width: 14px;
-        height: 14px;
+        width: 13px;
+        height: 13px;
         display: block;
     }
     .sec-hdr {
@@ -413,18 +424,20 @@ st.markdown("""
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 10px 8px;
-        gap: 6px;
+        padding: 9px 5px;
+        gap: 4px;
     }
     .kpi-value-wrap {
         display: flex;
+        flex-wrap: wrap;
         align-items: baseline;
         justify-content: center;
-        gap: 5px;
-        white-space: nowrap;
+        column-gap: 4px;
+        row-gap: 2px;
+        text-align: center;
     }
     .kpi-value {
-        font-size: clamp(10pt, 1.08vw, 13pt) !important;
+        font-size: clamp(8.4pt, 0.84vw, 11.2pt) !important;
         font-weight: 700;
         color: var(--text-color);
         white-space: nowrap;
@@ -433,13 +446,13 @@ st.markdown("""
     }
     .kpi-delta-pos {
         color: #16a34a;
-        font-size: clamp(9pt, 0.88vw, 10pt) !important;
+        font-size: clamp(7.2pt, 0.65vw, 8.6pt) !important;
         font-weight: 700;
         white-space: nowrap;
     }
     .kpi-delta-neg {
         color: #dc2626;
-        font-size: clamp(9pt, 0.88vw, 10pt) !important;
+        font-size: clamp(7.2pt, 0.65vw, 8.6pt) !important;
         font-weight: 700;
         white-space: nowrap;
     }
@@ -450,11 +463,14 @@ st.markdown("""
         color: #dc2626 !important;
     }
     .kpi-sub {
-        font-size: 8.5pt !important;
+        font-size: clamp(7pt, 0.60vw, 8pt) !important;
         font-weight: 600;
         color: var(--text-color);
         opacity: 0.66;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
         text-align: center;
         line-height: 1.2;
     }
@@ -971,7 +987,7 @@ def render_section_heading(title_text, icon="", align="center", sidebar=False, b
 
 def render_kpi_row(cards):
     """Render all KPI cards in one aligned CSS Grid with crisp SVG icons, optional delta, subtext, and hover tooltip."""
-    parts = ['<div class="kpi-grid">']
+    parts = ['<div class="kpi-grid-wrap"><div class="kpi-grid">']
     for card in cards:
         title = html.escape(str(card["title"]))
         icon_key = card.get("icon", "")
@@ -1000,7 +1016,7 @@ def render_kpi_row(cards):
             f'{delta_html}'
             f'</div>{sub_html}</div></div>'
         )
-    parts.append("</div>")
+    parts.append("</div></div>")
     st.markdown("".join(parts), unsafe_allow_html=True)
 
 
