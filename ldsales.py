@@ -258,23 +258,23 @@ st.markdown("""
     }
     .kpi-grid {
         display: grid;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 12px;
         width: 100%;
         margin: 8px 0 6px 0;
     }
-    @media (max-width: 1150px) {
-        .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    }
-    @media (max-width: 640px) {
+    @media (max-width: 1100px) {
         .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 540px) {
+        .kpi-grid { grid-template-columns: 1fr; }
     }
     .kpi-card {
         background-color: var(--secondary-background-color);
         border: 1px solid rgba(128, 128, 128, 0.28);
         border-radius: 12px;
         overflow: hidden;
-        min-height: 118px;
+        min-height: 112px;
         display: flex;
         flex-direction: column;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
@@ -442,6 +442,21 @@ st.markdown("""
         font-size: clamp(9pt, 0.88vw, 10pt) !important;
         font-weight: 700;
         white-space: nowrap;
+    }
+    .kpi-val-pos {
+        color: #16a34a !important;
+    }
+    .kpi-val-neg {
+        color: #dc2626 !important;
+    }
+    .kpi-sub {
+        font-size: 8.5pt !important;
+        font-weight: 600;
+        color: var(--text-color);
+        opacity: 0.66;
+        white-space: nowrap;
+        text-align: center;
+        line-height: 1.2;
     }
     iframe[srcdoc][height="0"] {
         display: none !important;
@@ -907,6 +922,18 @@ UI_ICON_SPECS = {
         "#a78bfa",
         '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
     ),
+    "daily_sale": (
+        "#2dd4bf",
+        '<rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="M12 13.2v5.1"/><path d="M13.6 14.3c-.3-.5-.9-.8-1.6-.8-.9 0-1.5.4-1.5 1s.6.9 1.6 1.1c1 .2 1.6.5 1.6 1.2 0 .6-.7 1.1-1.7 1.1-.8 0-1.5-.3-1.7-.9"/>',
+    ),
+    "mom_up": (
+        "#22c55e",
+        '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+    ),
+    "mom_down": (
+        "#ef4444",
+        '<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+    ),
 }
 
 
@@ -943,7 +970,7 @@ def render_section_heading(title_text, icon="", align="center", sidebar=False, b
 
 
 def render_kpi_row(cards):
-    """Render all KPI cards in one aligned CSS Grid with crisp SVG icons and bracketed delta."""
+    """Render all KPI cards in one aligned CSS Grid with crisp SVG icons, optional delta, subtext, and hover tooltip."""
     parts = ['<div class="kpi-grid">']
     for card in cards:
         title = html.escape(str(card["title"]))
@@ -951,20 +978,27 @@ def render_kpi_row(cards):
         ico_svg = get_svg_icon(icon_key, size=14) if icon_key else ""
         ico_html = f'<span class="kpi-hdr-ico">{ico_svg}</span>' if ico_svg else ""
         value = html.escape(str(card["value"]))
+        val_cls = "kpi-value"
+        if card.get("value_cls"):
+            val_cls += f' {card["value_cls"]}'
         delta = card.get("delta")
         is_pos = card.get("is_positive", True)
         delta_html = ""
         if delta is not None:
             cls = "kpi-delta-pos" if is_pos else "kpi-delta-neg"
             delta_html = f'<span class="{cls}">({html.escape(str(delta))})</span>'
+        sub = card.get("sub")
+        sub_html = f'<div class="kpi-sub">{html.escape(str(sub))}</div>' if sub else ""
+        tooltip = card.get("tooltip")
+        tip_attr = f' title="{html.escape(str(tooltip), quote=True)}"' if tooltip else ""
         parts.append(
-            f'<div class="kpi-card">'
+            f'<div class="kpi-card"{tip_attr}>'
             f'<div class="kpi-header">{ico_html}<span>{title}</span></div>'
             f'<div class="kpi-body">'
             f'<div class="kpi-value-wrap">'
-            f'<span class="kpi-value">{value}</span>'
+            f'<span class="{val_cls}">{value}</span>'
             f'{delta_html}'
-            f'</div></div></div>'
+            f'</div>{sub_html}</div></div>'
         )
     parts.append("</div>")
     st.markdown("".join(parts), unsafe_allow_html=True)
@@ -3178,6 +3212,152 @@ def _sl(arr, idx):
     return arr if idx is None else arr[idx]
 
 
+def _fmt_compact_usd(val):
+    sign = "-" if val < 0 else ""
+    av = abs(float(val))
+    if av >= 1_000_000:
+        return f"{sign}${av / 1_000_000:.2f}M"
+    if av >= 1_000:
+        return f"{sign}${av / 1_000:.1f}K"
+    return f"{sign}${av:,.0f}"
+
+
+def _month_invoice_totals(store, idx):
+    """Return {(calendar_year, month): invoice_amount_sum} for active months in idx."""
+    cy = _sl(store["yr_arr"], idx)
+    mo = _sl(store["m_arr"], idx)
+    valid = (cy > 0) & (mo >= 1) & (mo <= 12)
+    if not valid.any():
+        return {}
+    cy_v = cy[valid].astype(np.int32)
+    mo_v = mo[valid].astype(np.int32)
+    net_v = _sl(store["net"], idx)[valid]
+    min_y = int(cy_v.min())
+    max_y = int(cy_v.max())
+    n_slots = (max_y - min_y + 1) * 12
+    comp = (cy_v - min_y) * 12 + (mo_v - 1)
+    sums = np.bincount(comp, weights=net_v, minlength=n_slots)
+    cnts = np.bincount(comp, minlength=n_slots)
+    out = {}
+    for k in np.flatnonzero(cnts > 0):
+        yk = min_y + int(k // 12)
+        mk = int(k % 12) + 1
+        out[(yk, mk)] = float(sums[k])
+    return out
+
+
+def compute_mom_and_daily_kpis(store, idx_f, idx_attr, tot_net, date_range, sel_year):
+    """Compute (mom_card_dict, daily_card_dict) for the Executive Dashboard KPI row."""
+    # --- 1) Previous Month +/- % (Invoice Amount$) ---
+    m_f = _month_invoice_totals(store, idx_f)
+    mom_card = {
+        "icon": "mom_up",
+        "title": "MoM Invoice %",
+        "value": "N/A",
+        "sub": "No prev month",
+        "tooltip": "Month-over-month % change in Invoice Amount$ requires at least 2 months of data.",
+    }
+    if m_f:
+        sorted_ym = sorted(m_f.keys())
+        curr_ym = sorted_ym[-1]
+        curr_amt = m_f[curr_ym]
+        prev_ym = None
+        prev_amt = None
+        if len(sorted_ym) >= 2:
+            prev_ym = sorted_ym[-2]
+            prev_amt = m_f[prev_ym]
+        else:
+            prev_cal = (curr_ym[0] - 1, 12) if curr_ym[1] == 1 else (curr_ym[0], curr_ym[1] - 1)
+            m_attr = _month_invoice_totals(store, idx_attr)
+            if prev_cal in m_attr:
+                prev_ym = prev_cal
+                prev_amt = m_attr[prev_cal]
+
+        curr_lbl = f"{MONTH_NAMES[curr_ym[1]]}'{str(curr_ym[0])[-2:]}"
+        if prev_ym is not None:
+            prev_lbl = f"{MONTH_NAMES[prev_ym[1]]}'{str(prev_ym[0])[-2:]}"
+            diff_amt = curr_amt - prev_amt
+            if prev_amt != 0:
+                mom_pct = (diff_amt / abs(prev_amt)) * 100.0
+                is_pos = mom_pct >= 0
+                diff_sign = "+" if diff_amt >= 0 else ""
+                mom_card = {
+                    "icon": "mom_up" if is_pos else "mom_down",
+                    "title": "MoM Invoice %",
+                    "value": f"{mom_pct:+.2f}%",
+                    "value_cls": "kpi-val-pos" if is_pos else "kpi-val-neg",
+                    "delta": f"{diff_sign}{_fmt_compact_usd(diff_amt)}",
+                    "is_positive": is_pos,
+                    "sub": f"{curr_lbl} vs {prev_lbl}",
+                    "tooltip": (
+                        f"{curr_lbl}: ${curr_amt:,.2f}  |  {prev_lbl}: ${prev_amt:,.2f}  |  "
+                        f"Change: {diff_sign}${diff_amt:,.2f} ({mom_pct:+.2f}%)"
+                    ),
+                }
+            else:
+                mom_card = {
+                    "icon": "mom_up",
+                    "title": "MoM Invoice %",
+                    "value": "N/A",
+                    "sub": f"{curr_lbl} vs {prev_lbl} ($0)",
+                    "tooltip": f"{curr_lbl}: ${curr_amt:,.2f}  |  {prev_lbl}: $0.00",
+                }
+        else:
+            mom_card["sub"] = f"{curr_lbl} only"
+            mom_card["tooltip"] = f"{curr_lbl}: ${curr_amt:,.2f}  |  Previous month data unavailable."
+
+    # --- 2) Per Day Sale (Invoice Amount$ / Calendar Days) ---
+    d_arr = _sl(store["date_int"], idx_f)
+    valid_d = d_arr[d_arr > -2147483648]
+    opts = store["opts"]
+    active_days = int(len(np.unique(valid_d))) if len(valid_d) > 0 else 0
+    if len(valid_d) > 0:
+        data_span_days = max(int(valid_d.max()) - int(valid_d.min()) + 1, 1)
+        dr_is_custom = (
+            len(date_range) == 2
+            and opts.get("min_d") is not None
+            and (date_range[0] != opts["min_d"] or date_range[1] != opts["max_d"])
+        )
+        if dr_is_custom:
+            dr_span_days = max((date_range[1] - date_range[0]).days + 1, 1)
+            if sel_year and dr_span_days > data_span_days + 31:
+                cal_days = data_span_days
+            else:
+                cal_days = dr_span_days
+        else:
+            cal_days = data_span_days
+    else:
+        cal_days = 0
+
+    if cal_days > 0:
+        per_day_cal = tot_net / cal_days
+        per_day_act = (tot_net / active_days) if active_days > 0 else 0.0
+        sub_txt = (
+            f"{cal_days:,} Day" if cal_days == 1
+            else (f"{cal_days:,} Days" if active_days == cal_days else f"{cal_days:,} Days · {active_days:,} Active")
+        )
+        daily_card = {
+            "icon": "daily_sale",
+            "title": "Per Day Sale",
+            "value": f"${per_day_cal:,.2f}",
+            "sub": sub_txt,
+            "tooltip": (
+                f"Sold Amount: ${tot_net:,.2f}  |  Calendar Days: {cal_days:,} (${per_day_cal:,.2f}/day)  |  "
+                f"Active Sale Days: {active_days:,} (${per_day_act:,.2f}/day)"
+            ),
+        }
+    else:
+        daily_card = {
+            "icon": "daily_sale",
+            "title": "Per Day Sale",
+            "value": "$0.00",
+            "sub": "No valid dates",
+            "tooltip": "No valid invoice dates available for Per Day Sale calculation.",
+        }
+
+    return mom_card, daily_card
+
+
 def build_summary_fast(store, idx, group_col):
     """Instant C-speed aggregation via np.bincount with zero-copy unfiltered fast path."""
     if group_col not in store.get("uniques", {}) or group_col not in store.get("codes", {}):
@@ -4833,6 +5013,7 @@ with tab1:
             age_c = float(_sl(store["age_cnt"], idx_f).sum())
             avg_age = abs(round(float(_sl(store["age_sum"], idx_f).sum()) / age_c)) if age_c > 0 else 0
 
+            mom_card, daily_card = compute_mom_and_daily_kpis(store, idx_f, idx_attr, tot_net, date_range, sel_year)
             pl_icon = "trend_up" if tot_pl >= 0 else "trend_down"
             render_kpi_row([
                 {"icon": "gem", "title": "Stones (Pcs)", "value": f"{tot_pcs:,.0f}"},
@@ -4841,6 +5022,8 @@ with tab1:
                 {"icon": "dollar", "title": "Sold Amount", "value": f"${tot_net:,.2f}"},
                 {"icon": pl_icon, "title": "P/L Amount", "value": f"${tot_pl:,.2f}", "delta": f"{pl_pct:+.2f}%", "is_positive": pl_pct >= 0},
                 {"icon": "clock", "title": "Avg Age", "value": f"≈ {avg_age:,} Days"},
+                mom_card,
+                daily_card,
             ])
 
             st.markdown("---")
