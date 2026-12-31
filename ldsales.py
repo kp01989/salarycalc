@@ -1132,6 +1132,10 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     gap: 12px;
     align-items: start;
   }
+  .row-3 {
+    display: block;
+    width: 100%;
+  }
   @media (max-width: 900px) {
     .row-1 {
       grid-template-columns: 1fr 1fr;
@@ -1155,6 +1159,87 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     gap: 8px;
     margin-bottom: 6px;
     min-height: 20px;
+  }
+  .slicer-hdr.sp-hdr {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sp-hdr-left {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .sp-search-wrap {
+    position: relative;
+    display: none;
+    align-items: center;
+  }
+  .sp-search-wrap.visible {
+    display: inline-flex;
+  }
+  .sp-search-ico {
+    position: absolute;
+    left: 7px;
+    pointer-events: none;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+  }
+  .sp-search-ico svg {
+    width: 12px;
+    height: 12px;
+    display: block;
+  }
+  .sp-search-input {
+    width: 180px;
+    height: 24px;
+    padding: 2px 22px 2px 24px;
+    border-radius: 6px;
+    border: 1px solid var(--pill-brd);
+    background: var(--input-bg);
+    color: var(--txt);
+    font-family: var(--font);
+    font-size: 8.6pt;
+    font-weight: 600;
+    outline: none;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .sp-search-input:focus {
+    border-color: #16a34a;
+    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.22);
+  }
+  .sp-search-input::placeholder {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .sp-search-clear {
+    position: absolute;
+    right: 4px;
+    appearance: none;
+    -webkit-appearance: none;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.24);
+    color: var(--txt);
+    font-size: 8pt;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .sp-search-clear.visible {
+    display: inline-flex;
+  }
+  .sp-search-clear:hover {
+    background: rgba(239, 68, 68, 0.30);
+    color: #ef4444;
   }
   .slicer-lbl {
     font-size: 10pt;
@@ -1218,6 +1303,25 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     flex-wrap: wrap;
     gap: 5px;
     touch-action: none;
+  }
+  .ds-pill-grid.sp-grid {
+    max-height: 102px;
+    overflow-y: auto;
+    padding-right: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
+  .ds-pill-grid.sp-grid::-webkit-scrollbar {
+    width: 5px;
+  }
+  .ds-pill-grid.sp-grid::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 999px;
+  }
+  .sp-empty-msg {
+    font-size: 8.8pt;
+    color: var(--muted);
+    padding: 4px 2px;
   }
   .ds-pill {
     appearance: none;
@@ -1322,12 +1426,33 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     </div>
     <div class="reset-wrap">
       <div class="slicer-hdr"><div class="slicer-lbl">&nbsp;</div></div>
-      <button type="button" class="reset-btn" id="resetBtn" title="Reset Year, Shape, Size, Color & Clarity slicers"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+      <button type="button" class="reset-btn" id="resetBtn" title="Reset Year, Shape, Size, Color, Clarity &amp; Sales Person slicers"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
     </div>
   </div>
   <div class="row-2">
     <div class="slicer-box" id="box-color"></div>
     <div class="slicer-box" id="box-clarity"></div>
+  </div>
+  <div class="row-3">
+    <div class="slicer-box" id="box-sales_person">
+      <div class="slicer-hdr sp-hdr">
+        <div class="sp-hdr-left">
+          <div class="slicer-lbl">
+            <span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            Sales Person
+            <span id="spCountSlot"></span>
+            <span class="ds-hint">(Click / Drag)</span>
+          </div>
+          <span id="spClearSlot"></span>
+        </div>
+        <span class="sp-search-wrap" id="spSearchWrap">
+          <span class="sp-search-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+          <input type="text" class="sp-search-input" id="spSearchInput" placeholder="Search Sales Person..." autocomplete="off" />
+          <button type="button" class="sp-search-clear" id="spSearchClear" title="Clear search">&#10005;</button>
+        </span>
+      </div>
+      <div class="ds-pill-grid sp-grid" id="spPillGrid" data-slicer="sales_person"></div>
+    </div>
   </div>
 </div>
 
@@ -1345,6 +1470,12 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
   const maxInput = document.getElementById("maxSize");
   const sizeHint = document.getElementById("sizeHint");
   const resetBtn = document.getElementById("resetBtn");
+  const spCountSlot = document.getElementById("spCountSlot");
+  const spClearSlot = document.getElementById("spClearSlot");
+  const spSearchWrap = document.getElementById("spSearchWrap");
+  const spSearchInput = document.getElementById("spSearchInput");
+  const spSearchClear = document.getElementById("spSearchClear");
+  const spPillGrid = document.getElementById("spPillGrid");
 
   const SL_SVGS = {
     year: '<span class="sl-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg></span>',
@@ -1359,13 +1490,14 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     { key: "clarity", boxId: "box-clarity", label: "Clarity", optKey: "clarity_opts" }
   ];
 
-  let optionsMap = { year: [], shape: [], color: [], clarity: [] };
-  let state = { year: [], shape: [], color: [], clarity: [], min_size: null, max_size: null };
+  let optionsMap = { year: [], shape: [], color: [], clarity: [], sales_person: [] };
+  let state = { year: [], shape: [], color: [], clarity: [], sales_person: [], min_size: null, max_size: null };
+  let spSearchQuery = "";
   let lastSentJson = "";
   let drag = null;
   let sizeTimer = null;
 
-  let lastGoodHeight = 148;
+  let lastGoodHeight = 205;
   function updateHeight() {
     if (!cardEl) return;
     const rectH = Math.ceil(cardEl.getBoundingClientRect().height || 0);
@@ -1417,15 +1549,16 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     return Number.isFinite(n) && n >= 0 ? n : null;
   }
 
+  const CLEAR_X_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
   function renderOneSlicer(meta) {
     const box = document.getElementById(meta.boxId);
     if (!box) return;
     const opts = optionsMap[meta.key] || [];
     const selSet = new Set(state[meta.key] || []);
     const cntHtml = selSet.size > 0 ? '<span class="ds-count">' + selSet.size + "</span>" : "";
-    const xSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
     const clrHtml = selSet.size > 0
-      ? '<button type="button" class="ds-clear-chip" data-clear="' + meta.key + '">Clear ' + xSvg + '</button>'
+      ? '<button type="button" class="ds-clear-chip" data-clear="' + meta.key + '">Clear ' + CLEAR_X_SVG + '</button>'
       : "";
 
     let html =
@@ -1444,10 +1577,54 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     box.innerHTML = html;
   }
 
+  function renderSalesPersonSlicer() {
+    const opts = optionsMap.sales_person || [];
+    const selSet = new Set(state.sales_person || []);
+
+    if (spCountSlot) {
+      spCountSlot.innerHTML = selSet.size > 0 ? '<span class="ds-count">' + selSet.size + "</span>" : "";
+    }
+    if (spClearSlot) {
+      spClearSlot.innerHTML = selSet.size > 0
+        ? '<button type="button" class="ds-clear-chip" data-clear="sales_person">Clear ' + CLEAR_X_SVG + "</button>"
+        : "";
+    }
+    if (spSearchWrap) {
+      spSearchWrap.classList.toggle("visible", opts.length > 8);
+    }
+    if (spSearchClear) {
+      spSearchClear.classList.toggle("visible", Boolean((spSearchQuery || "").length > 0));
+    }
+
+    const q = (spSearchQuery || "").trim().toLowerCase();
+    const parts = [];
+    for (let i = 0; i < opts.length; i++) {
+      const val = String(opts[i]);
+      if (q && val.toLowerCase().indexOf(q) < 0) continue;
+      const cls = selSet.has(val) ? "ds-pill active" : "ds-pill";
+      parts.push('<button type="button" class="' + cls + '" data-idx="' + i + '" data-val="' + escapeHtml(val) + '" draggable="false">' + escapeHtml(val) + "</button>");
+    }
+    if (parts.length === 0) {
+      spPillGrid.innerHTML = '<span class="sp-empty-msg">No matching Sales Person</span>';
+    } else {
+      spPillGrid.innerHTML = parts.join("");
+    }
+  }
+
+  function renderByKey(key) {
+    if (key === "sales_person") {
+      renderSalesPersonSlicer();
+      return;
+    }
+    const meta = SLICER_META.find(function(m) { return m.key === key; });
+    if (meta) renderOneSlicer(meta);
+  }
+
   function renderAll() {
     for (let i = 0; i < SLICER_META.length; i++) {
       renderOneSlicer(SLICER_META[i]);
     }
+    renderSalesPersonSlicer();
     if (document.activeElement !== minInput) {
       minInput.value = state.min_size !== null && state.min_size !== undefined ? String(state.min_size) : "";
     }
@@ -1463,6 +1640,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
       shape: state.shape.slice(),
       color: state.color.slice(),
       clarity: state.clarity.slice(),
+      sales_person: state.sales_person.slice(),
       min_size: state.min_size,
       max_size: state.max_size
     };
@@ -1508,8 +1686,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
       const key = clearBtn.getAttribute("data-clear");
       if (key && state[key]) {
         state[key] = [];
-        const meta = SLICER_META.find(function(m) { return m.key === key; });
-        if (meta) renderOneSlicer(meta);
+        renderByKey(key);
         updateHeight();
         commitState();
       }
@@ -1562,21 +1739,41 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
     const activeDrag = drag;
     drag = null;
 
-    const nextVals = [];
+    const nextSet = new Set(state[activeDrag.key] || []);
     for (let i = 0; i < activeDrag.pills.length; i++) {
+      const val = activeDrag.pills[i].getAttribute("data-val");
       if (activeDrag.pills[i].classList.contains("active")) {
-        nextVals.push(activeDrag.pills[i].getAttribute("data-val"));
+        nextSet.add(val);
+      } else {
+        nextSet.delete(val);
       }
     }
-    state[activeDrag.key] = nextVals;
-    const meta = SLICER_META.find(function(m) { return m.key === activeDrag.key; });
-    if (meta) renderOneSlicer(meta);
+    const opts = optionsMap[activeDrag.key] || [];
+    state[activeDrag.key] = opts.map(String).filter(function(v) { return nextSet.has(v); });
+    renderByKey(activeDrag.key);
     updateHeight();
     commitState();
   }
 
   window.addEventListener("pointerup", finishDrag);
   window.addEventListener("pointercancel", finishDrag);
+
+  if (spSearchInput) {
+    spSearchInput.addEventListener("input", function() {
+      spSearchQuery = spSearchInput.value || "";
+      renderSalesPersonSlicer();
+      updateHeight();
+    });
+  }
+  if (spSearchClear) {
+    spSearchClear.addEventListener("click", function(e) {
+      e.preventDefault();
+      spSearchQuery = "";
+      if (spSearchInput) spSearchInput.value = "";
+      renderSalesPersonSlicer();
+      updateHeight();
+    });
+  }
 
   function syncSizeInputs(immediate) {
     state.min_size = parseNum(minInput.value);
@@ -1611,7 +1808,9 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
       clearTimeout(sizeTimer);
       sizeTimer = null;
     }
-    state = { year: [], shape: [], color: [], clarity: [], min_size: null, max_size: null };
+    spSearchQuery = "";
+    if (spSearchInput) spSearchInput.value = "";
+    state = { year: [], shape: [], color: [], clarity: [], sales_person: [], min_size: null, max_size: null };
     minInput.value = "";
     maxInput.value = "";
     renderAll();
@@ -1628,7 +1827,8 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
       year: Array.isArray(args.year_opts) ? args.year_opts : [],
       shape: Array.isArray(args.shape_opts) ? args.shape_opts : [],
       color: Array.isArray(args.color_opts) ? args.color_opts : [],
-      clarity: Array.isArray(args.clarity_opts) ? args.clarity_opts : []
+      clarity: Array.isArray(args.clarity_opts) ? args.clarity_opts : [],
+      sales_person: Array.isArray(args.sp_opts) ? args.sp_opts : []
     };
 
     if (typeof args.min_cts === "number" && typeof args.max_cts === "number") {
@@ -1643,6 +1843,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
         shape: Array.isArray(args.selected.shape) ? args.selected.shape.slice() : [],
         color: Array.isArray(args.selected.color) ? args.selected.color.slice() : [],
         clarity: Array.isArray(args.selected.clarity) ? args.selected.clarity.slice() : [],
+        sales_person: Array.isArray(args.selected.sales_person) ? args.selected.sales_person.slice() : [],
         min_size: args.selected.min_size !== undefined ? args.selected.min_size : null,
         max_size: args.selected.max_size !== undefined ? args.selected.max_size : null
       };
@@ -1669,7 +1870,7 @@ _DRAG_SLICER_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v8")
+_SLICER_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_drag_slicer_v9")
 
 
 def _ensure_drag_slicer_files():
@@ -1691,29 +1892,33 @@ def _ensure_drag_slicer_files():
 @st.cache_resource
 def _get_drag_slicer_component():
     _ensure_drag_slicer_files()
-    return components.declare_component("sar_drag_slicer_v8", path=_SLICER_COMP_DIR)
+    return components.declare_component("sar_drag_slicer_v9", path=_SLICER_COMP_DIR)
 
 
-def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, min_cts, max_cts):
-    """Render native bidirectional Click & Drag-to-Select slicers for Year, Shape, Size (Min-Max), Color, Clarity."""
+def render_top_drag_slicers(year_opts, shape_opts, color_opts, clarity_opts, sp_opts, min_cts, max_cts):
+    """Render native bidirectional Click & Drag-to-Select slicers for Year, Shape, Size (Min-Max), Color, Clarity & Sales Person."""
     comp = _get_drag_slicer_component()
     default_state = {
         "year": [],
         "shape": [],
         "color": [],
         "clarity": [],
+        "sales_person": [],
         "min_size": None,
         "max_size": None,
     }
     prev_state = st.session_state.get("top_drag_slicers")
     if not isinstance(prev_state, dict):
         prev_state = default_state
+    else:
+        prev_state = {**default_state, **prev_state}
 
     res = comp(
         year_opts=year_opts,
         shape_opts=shape_opts,
         color_opts=color_opts,
         clarity_opts=clarity_opts,
+        sp_opts=sp_opts,
         min_cts=float(min_cts),
         max_cts=float(max_cts),
         selected=prev_state,
@@ -1886,6 +2091,30 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   .tree-sel-clear:hover {
     background: rgba(239, 68, 68, 0.38);
     color: #ffffff;
+  }
+  .tree-reset-child-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    display: none;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    background: rgba(245, 158, 11, 0.16);
+    color: #f59e0b;
+    font-family: var(--font);
+    font-size: 8.2pt;
+    font-weight: 700;
+    line-height: 1.35;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tree-reset-child-btn.visible {
+    display: inline-flex;
+  }
+  .tree-reset-child-btn:hover {
+    background: rgba(245, 158, 11, 0.30);
   }
   .tree-tb-right {
     display: inline-flex;
@@ -2152,11 +2381,16 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   }
   table.stbl tbody tr.tree-child td:first-child {
     background: var(--child-dim-bg);
-    padding-left: 34px;
+    padding-left: 26px;
     font-weight: 600;
-    cursor: default;
-    touch-action: auto;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
     box-shadow: inset 3px 0 0 0 var(--tree-line);
+  }
+  table.stbl tbody tr.tree-child td:first-child:active {
+    cursor: grabbing;
   }
   table.stbl tbody tr.tree-child:hover td {
     background: var(--child-hover);
@@ -2235,7 +2469,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     color: var(--accent);
     opacity: 0.72;
     font-size: 9pt;
-    margin-right: 4px;
+    margin-right: 1px;
     flex-shrink: 0;
   }
   .drag-grip {
@@ -2336,6 +2570,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
         <span class="tree-sel-name" id="treeSelName" title="Click to jump to selected customer"></span>
         <button type="button" class="tree-sel-clear" id="btnClearSel" title="Unpin selected customer">&#10005;</button>
       </span>
+      <button type="button" class="tree-reset-child-btn" id="btnResetChildOrder" title="Reset manual child row sort order to default"></button>
     </div>
     <div class="tree-tb-right">
       <span class="tree-search-wrap">
@@ -2382,6 +2617,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   const selChipEl = document.getElementById("treeSelChip");
   const selNameEl = document.getElementById("treeSelName");
   const btnClearSel = document.getElementById("btnClearSel");
+  const btnResetChildOrder = document.getElementById("btnResetChildOrder");
   const searchInput = document.getElementById("treeSearchInput");
   const btnClearSearch = document.getElementById("btnClearSearch");
   const btnExpandAll = document.getElementById("btnExpandAll");
@@ -2413,13 +2649,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   let isTreeMode = false;
   let treeParentLbl = "Customer Name";
   let treeChildLbl = "";
+  let prevChildLbl = null;
   let totalRow = null;
   let maxHeight = 430;
   let isProtected = false;
   let tableId = "";
   let prevTableId = null;
   let sortState = { colIdx: -1, dir: 0 };
-  let customOrder = null;
+  let customOrder = null;      // Manual order for parent rows (or flat rows)
+  let childCustomOrder = null; // Manual order for child rows of current treeChildLbl
   let expandedKeys = new Set();
   let selectedKey = null;
   let searchQuery = "";
@@ -2447,6 +2685,10 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     return "sar_pivot_order_" + String(tid || "");
   }
 
+  function childOrderStorageKey(tid, cLbl) {
+    return "sar_child_order_" + String(tid || "") + "_" + String(cLbl || "");
+  }
+
   function treeStateStorageKey(tid) {
     return "sar_tree_state_" + String(tid || "");
   }
@@ -2468,6 +2710,29 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
         window.localStorage.setItem(orderStorageKey(tid), JSON.stringify(orderArr));
       } else {
         window.localStorage.removeItem(orderStorageKey(tid));
+      }
+    } catch (e) {}
+  }
+
+  function loadStoredChildOrder(tid, cLbl) {
+    if (!cLbl) return null;
+    try {
+      const raw = window.localStorage.getItem(childOrderStorageKey(tid, cLbl));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed.map(String) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveStoredChildOrder(tid, cLbl, orderArr) {
+    if (!cLbl) return;
+    try {
+      if (Array.isArray(orderArr) && orderArr.length > 0) {
+        window.localStorage.setItem(childOrderStorageKey(tid, cLbl), JSON.stringify(orderArr));
+      } else {
+        window.localStorage.removeItem(childOrderStorageKey(tid, cLbl));
       }
     } catch (e) {}
   }
@@ -2501,11 +2766,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     } catch (e) {}
   }
 
-  function emitOrderToStreamlit(orderArr) {
+  function emitOrderToStreamlit(parentOrderArr, childOrderArr) {
     const payload = {
       table_id: tableId,
-      order: Array.isArray(orderArr) ? orderArr.slice() : []
+      order: Array.isArray(parentOrderArr) ? parentOrderArr.slice() : []
     };
+    if (isTreeMode) {
+      payload.child_dim = treeChildLbl;
+      payload.child_order = Array.isArray(childOrderArr) ? childOrderArr.slice() : [];
+    }
     const s = JSON.stringify(payload);
     if (s === lastSentJson) return;
     lastSentJson = s;
@@ -2696,6 +2965,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
     visibleParentOrder = pIdxs;
 
+    // Precompute O(1) child manual order rank map for current dimension
+    let childRankMap = null;
+    if (!hasSort && Array.isArray(childCustomOrder) && childCustomOrder.length > 0) {
+      childRankMap = new Map();
+      for (let i = 0; i < childCustomOrder.length; i++) {
+        if (!childRankMap.has(childCustomOrder[i])) childRankMap.set(childCustomOrder[i], i);
+      }
+    }
+
     // Build flat display items (only expanded parents contribute child items)
     const items = [];
     let foundSelIdx = -1;
@@ -2732,11 +3010,24 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
             return cmp !== 0 ? cmp * dir : (a - b);
           });
           for (let j = 0; j < chLen; j++) {
-            items.push({ t: 1, k: cIdxs[j], pKey: key, last: j === chLen - 1 });
+            items.push({ t: 1, k: cIdxs[j], ci: j, pKey: key, chLen: chLen, last: j === chLen - 1 });
+          }
+        } else if (childRankMap && chLen > 1) {
+          const cIdxs = new Array(chLen);
+          for (let j = 0; j < chLen; j++) cIdxs[j] = chStart + j;
+          cIdxs.sort(function(a, b) {
+            const la = td.c_lbl[td.c_id[a]];
+            const lb = td.c_lbl[td.c_id[b]];
+            const ra = childRankMap.has(la) ? childRankMap.get(la) : 1000000 + a;
+            const rb = childRankMap.has(lb) ? childRankMap.get(lb) : 1000000 + b;
+            return ra - rb;
+          });
+          for (let j = 0; j < chLen; j++) {
+            items.push({ t: 1, k: cIdxs[j], ci: j, pKey: key, chLen: chLen, last: j === chLen - 1 });
           }
         } else {
           for (let k = chStart; k < chEnd; k++) {
-            items.push({ t: 1, k: k, pKey: key, last: k === chEnd - 1 });
+            items.push({ t: 1, k: k, ci: k - chStart, pKey: key, chLen: chLen, last: k === chEnd - 1 });
           }
         }
       }
@@ -2794,7 +3085,6 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       return;
     }
     tblEl.classList.add("tree-fixed");
-    // Balanced column widths: Col 0 flexibly fills remaining width (min 280px), numeric cols fixed for zero scroll jitter
     const numWidths = ["84px", "96px", "134px", "134px", "124px", "88px", "108px", "88px"];
     let html = '<col style="width:auto;min-width:280px;" />';
     for (let i = 1; i < columns.length; i++) {
@@ -2829,6 +3119,13 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
         selChipEl.classList.add("visible");
       } else {
         selChipEl.classList.remove("visible");
+      }
+    }
+    if (btnResetChildOrder) {
+      const hasChildManual = Array.isArray(childCustomOrder) && childCustomOrder.length > 0 && sortState.dir === 0;
+      btnResetChildOrder.classList.toggle("visible", hasChildManual);
+      if (hasChildManual) {
+        btnResetChildOrder.innerHTML = "&#8634; Reset " + escapeHtml(treeChildLbl) + " Order";
       }
     }
   }
@@ -2890,7 +3187,9 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   function buildChildRowHtml(it) {
     const td = treeData;
     const k = it.k;
-    const lbl = escapeHtml(td.c_lbl[td.c_id[k]]);
+    const rawLbl = td.c_lbl[td.c_id[k]];
+    const lbl = escapeHtml(rawLbl);
+    const safeParent = escapeHtml(it.pKey);
     const pcs = td.c_pcs[k];
     const cts = td.c_cts[k];
     const cost = td.c_cost[k];
@@ -2904,8 +3203,9 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     const branchChar = it.last ? "&#9492;" : "&#9500;";
 
     return (
-      '<tr class="tree-child" data-parent-key="' + escapeHtml(it.pKey) + '">' +
-      '<td class="al-left" title="' + lbl + '"><span class="dim-wrap"><span class="child-branch">' + branchChar + '</span><span class="dim-txt">' + lbl + "</span></span></td>" +
+      '<tr class="tree-child" data-parent-key="' + safeParent + '" data-child-idx="' + it.ci + '" data-child-key="' + lbl + '">' +
+      '<td class="al-left" data-child-drag="1" title="' + lbl + ' (Drag up or down to sort ' + escapeHtml(treeChildLbl) + ' manually)">' +
+      '<span class="dim-wrap"><span class="child-branch">' + branchChar + '</span><span class="drag-grip" aria-hidden="true">&#8942;&#8942;</span><span class="dim-txt">' + lbl + "</span></span></td>" +
       '<td class="al-right">' + fmtInt(pcs) + "</td>" +
       '<td class="al-right">' + fmtDec(cts) + "</td>" +
       '<td class="al-right">' + fmtUsd(cost) + "</td>" +
@@ -2932,7 +3232,6 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     const startIdx = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
     const endIdx = Math.min(total, Math.ceil((scrollTop + viewH) / ROW_H) + OVERSCAN);
 
-    // Keep selected & open parent pinned below thead even if scrolled above startIdx
     const needStickyClone = (
       selFlatIdx >= 0 &&
       selFlatIdx < startIdx &&
@@ -3154,6 +3453,22 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     });
   }
 
+  if (btnResetChildOrder) {
+    btnResetChildOrder.addEventListener("click", function(e) {
+      e.preventDefault();
+      if (!isTreeMode) return;
+      const anchor = captureVirtualAnchor(selectedKey);
+      childCustomOrder = null;
+      saveStoredChildOrder(tableId, treeChildLbl, null);
+      rebuildTreeModel();
+      renderToolbar();
+      updateHeight();
+      restoreVirtualAnchor(anchor, false);
+      renderVirtualWindow(true);
+      emitOrderToStreamlit(customOrder || [], []);
+    });
+  }
+
   if (searchInput) {
     searchInput.addEventListener("input", function() {
       const anchor = captureVirtualAnchor(selectedKey);
@@ -3226,13 +3541,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       renderHeader();
       if (isTreeMode) {
         rebuildTreeModel();
+        renderToolbar();
         updateHeight();
         restoreVirtualAnchor(anchor, false);
         renderVirtualWindow(true);
+        emitOrderToStreamlit([], childCustomOrder || []);
       } else {
         renderFlatBody();
+        emitOrderToStreamlit([], []);
       }
-      emitOrderToStreamlit([]);
       return;
     }
 
@@ -3258,19 +3575,20 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     renderHeader();
     if (isTreeMode) {
       rebuildTreeModel();
+      renderToolbar();
       updateHeight();
       restoreVirtualAnchor(anchor, false);
       renderVirtualWindow(true);
       const curKeys = visibleParentOrder.map(function(pi) { return treeData.p_lbl[pi]; });
-      emitOrderToStreamlit(sortState.dir === 0 && !customOrder ? [] : curKeys);
+      emitOrderToStreamlit(sortState.dir === 0 && !customOrder ? [] : curKeys, childCustomOrder || []);
     } else {
       renderFlatBody();
       const curKeys = getDisplayedFlatRows().map(rowKey);
-      emitOrderToStreamlit(sortState.dir === 0 && !customOrder ? [] : curKeys);
+      emitOrderToStreamlit(sortState.dir === 0 && !customOrder ? [] : curKeys, []);
     }
   });
 
-  // --- Pointer-Based Smooth Manual Row Drag & Drop + Tree Click Toggle ---
+  // --- Pointer-Based Smooth Manual Row Drag & Drop (Parents + Children) & Tree Click Toggle ---
   function clearDropHighlights() {
     const trs = bodyEl.querySelectorAll("tr");
     for (let i = 0; i < trs.length; i++) {
@@ -3289,9 +3607,36 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       return;
     }
 
+    // Check child row interaction (manual drag on col 0, or click anywhere on child to select parent)
     const childTr = e.target && e.target.closest ? e.target.closest("tr.tree-child[data-parent-key]") : null;
     if (childTr && isTreeMode) {
-      const pKey = childTr.getAttribute("data-parent-key");
+      const pKey = childTr.getAttribute("data-parent-key") || "";
+      const cDragTd = e.target && e.target.closest ? e.target.closest('td[data-child-drag="1"]') : null;
+      if (cDragTd) {
+        const fromIdx = Number(childTr.getAttribute("data-child-idx"));
+        const cKey = childTr.getAttribute("data-child-key") || "";
+        // Count siblings of this parent
+        let sibCount = 0;
+        for (let i = 0; i < flatItems.length; i++) {
+          if (flatItems[i].t === 1 && flatItems[i].pKey === pKey) sibCount++;
+        }
+        if (sibCount >= 2 && Number.isInteger(fromIdx) && fromIdx >= 0) {
+          e.preventDefault();
+          dragCtx = {
+            mode: "child",
+            parentKey: pKey,
+            fromIdx: fromIdx,
+            fromTr: childTr,
+            label: cKey,
+            startX: e.clientX,
+            startY: e.clientY,
+            active: false,
+            targetIdx: fromIdx,
+            placeAfter: false
+          };
+          return;
+        }
+      }
       if (pKey && selectedKey !== pKey) {
         selectedKey = pKey;
         saveStoredTreeState();
@@ -3330,6 +3675,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
     e.preventDefault();
     dragCtx = {
+      mode: "parent",
       fromIdx: fromIdx,
       fromTr: tr,
       label: rowKeyVal,
@@ -3363,7 +3709,22 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       else if (e.clientY > wr.bottom - 42) wrapEl.scrollTop += 16;
     }
 
-    const trs = Array.from(bodyEl.querySelectorAll("tr[data-row-idx]"));
+    let trs;
+    let idxAttr;
+    if (dragCtx.mode === "child") {
+      const allCh = bodyEl.querySelectorAll("tr.tree-child[data-child-idx]");
+      trs = [];
+      for (let i = 0; i < allCh.length; i++) {
+        if (allCh[i].getAttribute("data-parent-key") === dragCtx.parentKey) {
+          trs.push(allCh[i]);
+        }
+      }
+      idxAttr = "data-child-idx";
+    } else {
+      trs = Array.from(bodyEl.querySelectorAll("tr[data-row-idx]"));
+      idxAttr = "data-row-idx";
+    }
+
     let bestTr = null;
     let bestPlaceAfter = false;
 
@@ -3394,7 +3755,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     }
 
     if (bestTr) {
-      const tIdx = Number(bestTr.getAttribute("data-row-idx"));
+      const tIdx = Number(bestTr.getAttribute(idxAttr));
       dragCtx.targetIdx = tIdx;
       dragCtx.placeAfter = bestPlaceAfter;
       if (tIdx !== dragCtx.fromIdx) {
@@ -3412,6 +3773,74 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     ghostEl.style.display = "none";
     clearDropHighlights();
 
+    // --- CHILD ROW DRAG FINISH ---
+    if (ctx.mode === "child") {
+      if (!ctx.active) {
+        if (ctx.parentKey && selectedKey !== ctx.parentKey) {
+          selectedKey = ctx.parentKey;
+          saveStoredTreeState();
+          rebuildTreeModel();
+          renderToolbar();
+          renderVirtualWindow(true);
+        }
+        return;
+      }
+
+      const sibKeys = [];
+      for (let i = 0; i < flatItems.length; i++) {
+        if (flatItems[i].t === 1 && flatItems[i].pKey === ctx.parentKey) {
+          sibKeys.push(treeData.c_lbl[treeData.c_id[flatItems[i].k]]);
+        }
+      }
+      if (ctx.fromIdx < 0 || ctx.fromIdx >= sibKeys.length) return;
+      if (ctx.targetIdx < 0 || ctx.targetIdx >= sibKeys.length) return;
+
+      let insertIdx = ctx.placeAfter ? ctx.targetIdx + 1 : ctx.targetIdx;
+      if (insertIdx > ctx.fromIdx) insertIdx -= 1;
+      if (insertIdx === ctx.fromIdx) return;
+
+      const movedKey = sibKeys[ctx.fromIdx];
+      const targetKey = sibKeys[ctx.targetIdx];
+
+      // Merge into global dimension childCustomOrder while preserving unseen keys from other customers
+      const merged = [];
+      const seen = new Set();
+      if (Array.isArray(childCustomOrder)) {
+        for (let i = 0; i < childCustomOrder.length; i++) {
+          const k = String(childCustomOrder[i]);
+          if (!seen.has(k)) { seen.add(k); merged.push(k); }
+        }
+      }
+      for (let i = 0; i < sibKeys.length; i++) {
+        const k = String(sibKeys[i]);
+        if (!seen.has(k)) { seen.add(k); merged.push(k); }
+      }
+
+      const mPos = merged.indexOf(movedKey);
+      if (mPos >= 0) merged.splice(mPos, 1);
+      const tPos = merged.indexOf(targetKey);
+      if (tPos >= 0) {
+        merged.splice(ctx.placeAfter ? tPos + 1 : tPos, 0, movedKey);
+      } else {
+        merged.push(movedKey);
+      }
+
+      const anchor = captureVirtualAnchor(selectedKey || ctx.parentKey);
+      childCustomOrder = merged;
+      sortState = { colIdx: -1, dir: 0 };
+      saveStoredChildOrder(tableId, treeChildLbl, merged);
+
+      renderHeader();
+      rebuildTreeModel();
+      renderToolbar();
+      updateHeight();
+      restoreVirtualAnchor(anchor, false);
+      renderVirtualWindow(true);
+      emitOrderToStreamlit(customOrder || [], merged);
+      return;
+    }
+
+    // --- PARENT / FLAT ROW DRAG FINISH ---
     if (!ctx.active) {
       if (isTreeMode) toggleParentKey(ctx.label);
       return;
@@ -3438,12 +3867,14 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     renderHeader();
     if (isTreeMode) {
       rebuildTreeModel();
+      renderToolbar();
       updateHeight();
       renderVirtualWindow(true);
+      emitOrderToStreamlit(keys, childCustomOrder || []);
     } else {
       renderFlatBody();
+      emitOrderToStreamlit(keys, []);
     }
-    emitOrderToStreamlit(keys);
   }
 
   window.addEventListener("pointerup", finishRowDrag);
@@ -3482,13 +3913,15 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
     const args = data.args || {};
     const nextTableId = String(args.table_id || "");
+    const nextChildLbl = String(args.child_label || "");
     const isFreshMount = (nextTableId !== prevTableId);
+    const isChildDimChanged = (nextChildLbl !== prevChildLbl);
     const prevAnchor = (!isFreshMount && isTreeMode) ? captureVirtualAnchor(selectedKey) : null;
 
     columns = Array.isArray(args.columns) ? args.columns : [];
     isTreeMode = Boolean(args.tree_mode);
     treeParentLbl = String(args.parent_label || "Customer Name");
-    treeChildLbl = String(args.child_label || "");
+    treeChildLbl = nextChildLbl;
     origRows = Array.isArray(args.rows) ? args.rows : [];
     totalRow = Array.isArray(args.total_row) ? args.total_row : null;
     maxHeight = typeof args.max_height === "number" ? args.max_height : 430;
@@ -3513,13 +3946,26 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       sortState = { colIdx: -1, dir: 0 };
       const pyOrder = Array.isArray(args.saved_order) && args.saved_order.length > 0 ? args.saved_order : null;
       customOrder = pyOrder || loadStoredOrder(tableId);
-      lastSentJson = JSON.stringify({ table_id: tableId, order: customOrder || [] });
 
       if (isTreeMode) {
         const stored = loadStoredTreeState(tableId);
         expandedKeys = new Set(stored.expanded);
         selectedKey = stored.selected;
       }
+    }
+
+    if (isTreeMode && (isFreshMount || isChildDimChanged)) {
+      prevChildLbl = treeChildLbl;
+      const pyChildOrd = Array.isArray(args.saved_child_order) && args.saved_child_order.length > 0 ? args.saved_child_order : null;
+      childCustomOrder = pyChildOrd || loadStoredChildOrder(tableId, treeChildLbl);
+      lastSentJson = JSON.stringify({
+        table_id: tableId,
+        order: customOrder || [],
+        child_dim: treeChildLbl,
+        child_order: childCustomOrder || []
+      });
+    } else if (isFreshMount) {
+      lastSentJson = JSON.stringify({ table_id: tableId, order: customOrder || [] });
     }
 
     if (isTreeMode && treeData && Array.isArray(treeData.p_lbl)) {
@@ -3567,7 +4013,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v9")
+_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v10")
 
 
 def _ensure_sortable_table_files():
@@ -3589,7 +4035,7 @@ def _ensure_sortable_table_files():
 @st.cache_resource
 def _get_sortable_table_component():
     _ensure_sortable_table_files()
-    return components.declare_component("sar_sortable_table_v9", path=_SORTABLE_TBL_COMP_DIR)
+    return components.declare_component("sar_sortable_table_v10", path=_SORTABLE_TBL_COMP_DIR)
 
 
 def apply_custom_row_order(df, order_list):
@@ -3688,7 +4134,7 @@ def render_tree_summary_table_fast(
     key="tree_tbl",
     table_id="tree_customer_name",
 ):
-    """Render virtualized 2-level Tree Pivot Table using a single compact columnar JSON string (~50x faster!)."""
+    """Render virtualized 2-level Tree Pivot Table with manual drag-sort for BOTH parents and children."""
     comp = _get_sortable_table_component()
     col_meta = [
         {"name": f"{parent_col} › {child_col}", "align": "left", "numeric": False, "is_pl": False},
@@ -3703,7 +4149,10 @@ def render_tree_summary_table_fast(
     ]
 
     order_store = st.session_state.setdefault("_pivot_row_orders", {})
+    child_order_store = st.session_state.setdefault("_pivot_child_orders", {})
     saved_order = order_store.get(str(table_id), [])
+    child_store_key = f"{table_id}::{child_col}"
+    saved_child_order = child_order_store.get(child_store_key, [])
 
     res = comp(
         columns=col_meta,
@@ -3715,6 +4164,7 @@ def render_tree_summary_table_fast(
         protected=bool(protected),
         table_id=str(table_id),
         saved_order=saved_order,
+        saved_child_order=saved_child_order,
         default=None,
         key=key,
     )
@@ -3726,8 +4176,16 @@ def render_tree_summary_table_fast(
                 order_store[str(table_id)] = new_ord
             else:
                 order_store.pop(str(table_id), None)
+        res_cdim = str(res.get("child_dim", ""))
+        new_cord = res.get("child_order")
+        if res_cdim and isinstance(new_cord, list):
+            c_key = f"{table_id}::{res_cdim}"
+            if new_cord:
+                child_order_store[c_key] = new_cord
+            else:
+                child_order_store.pop(c_key, None)
 
-    return order_store.get(str(table_id), [])
+    return order_store.get(str(table_id), []), child_order_store.get(child_store_key, [])
 
 
 @st.cache_resource
@@ -5019,7 +5477,7 @@ def build_tree_summary_fast(store, idx, parent_col="Customer Name", child_col="Y
     return parent_df, children_map
 
 
-def export_tree_excel(parent_df, children_map, parent_col, child_col, parent_order=None, sheet_name="Tree Summary"):
+def export_tree_excel(parent_df, children_map, parent_col, child_col, parent_order=None, child_order=None, sheet_name="Tree Summary"):
     """Export 2-level Tree Pivot Table to Excel with native +/- collapsible outline rows and Century Gothic formatting."""
     ordered_parent_df = apply_custom_row_order(parent_df, parent_order) if parent_order else parent_df
     cols = [f"{parent_col} › {child_col}"] + [c for c in ordered_parent_df.columns if c != parent_col]
@@ -5107,6 +5565,8 @@ def export_tree_excel(parent_df, children_map, parent_col, child_col, parent_ord
             if not is_tot:
                 ch_df = children_map.get(p_name)
                 if ch_df is not None and not ch_df.empty:
+                    if child_order:
+                        ch_df = apply_custom_row_order(ch_df, child_order)
                     for _, c_row in ch_df.iterrows():
                         ws.set_row(r_idx, 19, None, {"level": 1})
                         ws.write(r_idx, 0, str(c_row[child_col]), _pick_fmt(cols[0], "child"))
@@ -6625,7 +7085,7 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url, filter_sig=None):
             j_cache.pop(next(iter(j_cache)))
         j_cache[dim] = tree_json_str
 
-    active_parent_order = render_tree_summary_table_fast(
+    active_parent_order, active_child_order = render_tree_summary_table_fast(
         tree_json_str,
         parent_col=parent_col,
         child_col=dim,
@@ -6650,6 +7110,7 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url, filter_sig=None):
                         parent_col=parent_col,
                         child_col=dim,
                         parent_order=active_parent_order,
+                        child_order=active_child_order,
                         sheet_name=f"Cust_{dim}"[:31],
                     ),
                     file_name=f"Sales_Tree_Customer_Name_{dim.replace(' ', '_')}.xlsx",
@@ -6726,12 +7187,14 @@ with tab1:
         shape_opts = [v for v in opts[shape_slicer_col] if v not in ("Unknown", "-")] or opts[shape_slicer_col]
         color_opts = [v for v in opts["Color"] if v not in ("Unknown", "-")] or opts["Color"]
         clarity_opts = [v for v in opts["Clarity"] if v not in ("Unknown", "-")] or opts["Clarity"]
+        sp_opts = [v for v in opts["Sales Person"] if v not in ("Unknown", "-")] or opts["Sales Person"]
 
         sl_val = render_top_drag_slicers(
             year_opts=year_opts,
             shape_opts=shape_opts,
             color_opts=color_opts,
             clarity_opts=clarity_opts,
+            sp_opts=sp_opts,
             min_cts=opts["min_cts"],
             max_cts=opts["max_cts"],
         )
@@ -6740,6 +7203,7 @@ with tab1:
         sel_shape = [v for v in sl_val.get("shape", []) if v in set(shape_opts)]
         sel_color = [v for v in sl_val.get("color", []) if v in set(color_opts)]
         sel_clarity = [v for v in sl_val.get("clarity", []) if v in set(clarity_opts)]
+        sel_sp_top = [v for v in sl_val.get("sales_person", []) if v in set(sp_opts)]
         min_size = _safe_float(sl_val.get("min_size"))
         max_size = _safe_float(sl_val.get("max_size"))
 
@@ -6755,6 +7219,8 @@ with tab1:
             active_top_slicers.append(f"Color: {', '.join(sel_color)}")
         if sel_clarity:
             active_top_slicers.append(f"Clarity: {', '.join(sel_clarity)}")
+        if sel_sp_top:
+            active_top_slicers.append(f"Sales Person: {', '.join(sel_sp_top)}")
 
         idx_attr, idx_f, n_rows_f, size_err = compute_filter_indices(
             store,
@@ -6766,6 +7232,7 @@ with tab1:
                 ("Clarity", sel_clarity),
                 ("Customer Country", sel_country),
                 ("Sales Person", sel_sp),
+                ("Sales Person", sel_sp_top),
             ],
             sel_year=sel_year,
             date_range=date_range,
@@ -6781,6 +7248,7 @@ with tab1:
             tuple(sel_clarity),
             tuple(sel_country),
             tuple(sel_sp),
+            tuple(sel_sp_top),
             tuple(sel_year),
             tuple(str(d) for d in date_range) if isinstance(date_range, (list, tuple)) else str(date_range),
             min_size,
