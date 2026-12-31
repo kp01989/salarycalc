@@ -1739,6 +1739,13 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     --dim-hover: #253045;
     --dim-brd: rgba(148, 163, 184, 0.34);
     --row-hover: rgba(148, 163, 184, 0.09);
+    --child-bg: rgba(15, 23, 42, 0.42);
+    --child-dim-bg: #161d2b;
+    --child-hover: rgba(34, 197, 94, 0.08);
+    --tree-line: rgba(34, 197, 94, 0.48);
+    --toolbar-bg: #131924;
+    --badge-bg: rgba(148, 163, 184, 0.16);
+    --badge-txt: rgba(248, 250, 252, 0.78);
     --txt: #fafafa;
     --muted: rgba(250, 250, 250, 0.50);
     --border: rgba(148, 163, 184, 0.24);
@@ -1773,11 +1780,93 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     -webkit-user-select: none !important;
     user-select: none !important;
   }
+  .tbl-shell {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--sec-bg);
+    overflow: hidden;
+  }
+  .tree-toolbar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 7px 12px;
+    background: var(--toolbar-bg);
+    border-bottom: 1px solid var(--border);
+    font-size: 9.2pt;
+  }
+  .tree-toolbar.visible {
+    display: flex;
+  }
+  .tree-tb-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tree-hier-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgba(22, 163, 74, 0.14);
+    border: 1px solid rgba(34, 197, 94, 0.38);
+    color: var(--txt);
+    font-size: 9pt;
+    font-weight: 700;
+  }
+  .tree-hier-pill svg {
+    width: 13px;
+    height: 13px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .tree-meta-txt {
+    font-size: 8.6pt;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .tree-tb-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tree-act-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--dim-brd);
+    background: var(--dim-bg);
+    color: var(--txt);
+    font-family: var(--font);
+    font-size: 8.5pt;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1.3;
+    white-space: nowrap;
+    transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+  }
+  .tree-act-btn:hover {
+    border-color: var(--accent);
+    background: rgba(22, 163, 74, 0.16);
+    color: var(--accent);
+  }
+  .tree-act-btn svg {
+    width: 12px;
+    height: 12px;
+    display: block;
+  }
   .tbl-wrap {
     width: 100%;
     overflow: auto;
-    border: 1px solid var(--border);
-    border-radius: 10px;
     background: var(--sec-bg);
     position: relative;
   }
@@ -1894,19 +1983,112 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   table.stbl tbody td:first-child:active {
     cursor: grabbing;
   }
+  table.stbl tbody tr.tree-parent td {
+    font-weight: 600;
+  }
+  table.stbl tbody tr.tree-parent td:first-child {
+    font-weight: 700;
+    cursor: pointer;
+  }
+  table.stbl tbody tr.tree-parent.is-open td:first-child {
+    box-shadow: inset 3px 0 0 0 var(--accent);
+  }
+  table.stbl tbody tr.tree-child td {
+    background: var(--child-bg);
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 9.5pt;
+    font-weight: 400;
+  }
+  table.stbl tbody tr.tree-child td:first-child {
+    background: var(--child-dim-bg);
+    padding-left: 34px;
+    font-weight: 600;
+    cursor: default;
+    touch-action: auto;
+    box-shadow: inset 3px 0 0 0 var(--tree-line);
+  }
+  table.stbl tbody tr.tree-child:hover td {
+    background: var(--child-hover);
+  }
+  table.stbl tbody tr.tree-child:hover td:first-child {
+    background: var(--dim-bg);
+  }
   .dim-wrap {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
     width: 100%;
+  }
+  .tree-toggle-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border-radius: 5px;
+    border: 1px solid rgba(148, 163, 184, 0.30);
+    background: rgba(148, 163, 184, 0.10);
+    color: var(--txt);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.1s ease, border-color 0.1s ease, transform 0.12s ease;
+  }
+  .tree-toggle-btn:hover {
+    border-color: var(--accent);
+    background: rgba(22, 163, 74, 0.20);
+    color: var(--accent);
+  }
+  .tree-toggle-btn.open {
+    border-color: rgba(34, 197, 94, 0.55);
+    background: rgba(22, 163, 74, 0.18);
+    color: var(--accent);
+  }
+  .tree-toggle-btn svg {
+    width: 12px;
+    height: 12px;
+    display: block;
+    transition: transform 0.12s ease;
+  }
+  .tree-toggle-btn.open svg {
+    transform: rotate(90deg);
+  }
+  .tree-cnt-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 3px;
+    padding: 0 6px;
+    min-width: 20px;
+    height: 17px;
+    border-radius: 999px;
+    background: var(--badge-bg);
+    color: var(--badge-txt);
+    font-size: 7.8pt;
+    font-weight: 700;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .child-branch {
+    display: inline-flex;
+    align-items: center;
+    color: var(--accent);
+    opacity: 0.72;
+    font-size: 9pt;
+    margin-right: 4px;
+    flex-shrink: 0;
   }
   .drag-grip {
     display: inline-flex;
     align-items: center;
     color: var(--muted);
-    opacity: 0.58;
+    opacity: 0.55;
     line-height: 1;
     flex-shrink: 0;
+    cursor: grab;
     transition: opacity 0.1s ease, color 0.1s ease;
   }
   .drag-grip svg {
@@ -1918,10 +2100,10 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     opacity: 1;
     color: var(--accent);
   }
-  table.stbl tbody tr:hover td {
+  table.stbl tbody tr:not(.tree-child):hover td {
     background: var(--row-hover);
   }
-  table.stbl tbody tr:hover td:first-child {
+  table.stbl tbody tr:not(.tree-child):hover td:first-child {
     background: var(--dim-hover);
   }
   table.stbl tbody tr.row-dragging td {
@@ -1991,12 +2173,30 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 </style>
 </head>
 <body>
-<div class="tbl-wrap" id="tblWrap">
-  <table class="stbl" id="stbl">
-    <thead id="tblHead"></thead>
-    <tbody id="tblBody"></tbody>
-    <tfoot id="tblFoot"></tfoot>
-  </table>
+<div class="tbl-shell" id="tblShell">
+  <div class="tree-toolbar" id="treeToolbar">
+    <div class="tree-tb-left">
+      <span class="tree-hier-pill" id="treeHierPill"></span>
+      <span class="tree-meta-txt" id="treeMetaTxt"></span>
+    </div>
+    <div class="tree-tb-right">
+      <button type="button" class="tree-act-btn" id="btnExpandAll" title="Expand all parent rows">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/><path d="m7 5 5 5 5-5"/></svg>
+        Expand All
+      </button>
+      <button type="button" class="tree-act-btn" id="btnCollapseAll" title="Collapse all parent rows">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m17 14-5-5-5 5"/><path d="m17 19-5-5-5 5"/></svg>
+        Collapse All
+      </button>
+    </div>
+  </div>
+  <div class="tbl-wrap" id="tblWrap">
+    <table class="stbl" id="stbl">
+      <thead id="tblHead"></thead>
+      <tbody id="tblBody"></tbody>
+      <tfoot id="tblFoot"></tfoot>
+    </table>
+  </div>
 </div>
 <div class="drag-ghost" id="dragGhost"></div>
 
@@ -2009,6 +2209,12 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     );
   }
 
+  const shellEl = document.getElementById("tblShell");
+  const toolbarEl = document.getElementById("treeToolbar");
+  const hierPillEl = document.getElementById("treeHierPill");
+  const metaTxtEl = document.getElementById("treeMetaTxt");
+  const btnExpandAll = document.getElementById("btnExpandAll");
+  const btnCollapseAll = document.getElementById("btnCollapseAll");
   const wrapEl = document.getElementById("tblWrap");
   const headEl = document.getElementById("tblHead");
   const bodyEl = document.getElementById("tblBody");
@@ -2017,6 +2223,10 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
   let columns = [];
   let origRows = [];
+  let treeNodes = [];
+  let isTreeMode = false;
+  let treeParentLbl = "Sales Person";
+  let treeChildLbl = "";
   let totalRow = null;
   let maxHeight = 430;
   let isProtected = false;
@@ -2024,6 +2234,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   let prevTableId = null;
   let sortState = { colIdx: -1, dir: 0 }; // dir: 0=default, -1=desc, 1=asc
   let customOrder = null; // array of row key strings when manually reordered
+  let expandedKeys = new Set();
   let lastSentJson = "";
   let dragCtx = null;
 
@@ -2094,6 +2305,13 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       root.style.setProperty("--dim-hover", "#e2e8f0");
       root.style.setProperty("--dim-brd", "rgba(15, 23, 42, 0.20)");
       root.style.setProperty("--row-hover", "rgba(15, 23, 42, 0.04)");
+      root.style.setProperty("--child-bg", "#f8fafc");
+      root.style.setProperty("--child-dim-bg", "#f4f7fb");
+      root.style.setProperty("--child-hover", "rgba(22, 163, 74, 0.07)");
+      root.style.setProperty("--tree-line", "rgba(22, 163, 74, 0.45)");
+      root.style.setProperty("--toolbar-bg", "#f8fafc");
+      root.style.setProperty("--badge-bg", "rgba(15, 23, 42, 0.08)");
+      root.style.setProperty("--badge-txt", "rgba(15, 23, 42, 0.72)");
       root.style.setProperty("--muted", "rgba(15, 23, 42, 0.50)");
       root.style.setProperty("--border", "rgba(15, 23, 42, 0.16)");
       root.style.setProperty("--cell-brd", "rgba(15, 23, 42, 0.08)");
@@ -2109,6 +2327,13 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       root.style.setProperty("--dim-hover", "#263247");
       root.style.setProperty("--dim-brd", "rgba(148, 163, 184, 0.34)");
       root.style.setProperty("--row-hover", "rgba(148, 163, 184, 0.09)");
+      root.style.setProperty("--child-bg", "rgba(15, 23, 42, 0.45)");
+      root.style.setProperty("--child-dim-bg", "#151c29");
+      root.style.setProperty("--child-hover", "rgba(34, 197, 94, 0.09)");
+      root.style.setProperty("--tree-line", "rgba(34, 197, 94, 0.52)");
+      root.style.setProperty("--toolbar-bg", "#131924");
+      root.style.setProperty("--badge-bg", "rgba(148, 163, 184, 0.17)");
+      root.style.setProperty("--badge-txt", "rgba(248, 250, 252, 0.80)");
       root.style.setProperty("--muted", "rgba(250, 250, 250, 0.50)");
       root.style.setProperty("--border", "rgba(148, 163, 184, 0.26)");
       root.style.setProperty("--cell-brd", "rgba(148, 163, 184, 0.13)");
@@ -2121,37 +2346,41 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
   function updateHeight() {
     if (!wrapEl) return;
-    wrapEl.style.maxHeight = maxHeight + "px";
+    const tbH = (isTreeMode && toolbarEl) ? Math.ceil(toolbarEl.getBoundingClientRect().height || 0) : 0;
+    const wrapMax = Math.max(120, maxHeight - tbH);
+    wrapEl.style.maxHeight = wrapMax + "px";
     const tbl = document.getElementById("stbl");
-    const naturalH = tbl ? Math.ceil(tbl.getBoundingClientRect().height) + 4 : 120;
-    const h = Math.min(maxHeight + 4, Math.max(64, naturalH));
+    const naturalTblH = tbl ? Math.ceil(tbl.getBoundingClientRect().height) + 2 : 120;
+    const h = Math.min(maxHeight + 4, Math.max(72, tbH + naturalTblH + 4));
     sendToStreamlit("streamlit:setFrameHeight", { height: h });
   }
 
-  function getDisplayedRows() {
+  function compareCells(ca, cb, isNum, dir) {
+    const va = ca ? ca.v : null;
+    const vb = cb ? cb.v : null;
+    let cmp = 0;
+    if (isNum) {
+      const na = (va === null || va === undefined || va === "") ? -Infinity : Number(va);
+      const nb = (vb === null || vb === undefined || vb === "") ? -Infinity : Number(vb);
+      if (na < nb) cmp = -1;
+      else if (na > nb) cmp = 1;
+    } else {
+      const sa = String(va !== null && va !== undefined ? va : "").toLowerCase();
+      const sb = String(vb !== null && vb !== undefined ? vb : "").toLowerCase();
+      cmp = sa.localeCompare(sb, undefined, { numeric: true, sensitivity: "base" });
+    }
+    return cmp * dir;
+  }
+
+  function getDisplayedFlatRows() {
     if (sortState.colIdx >= 0 && sortState.dir !== 0 && sortState.colIdx < columns.length) {
       const ci = sortState.colIdx;
       const dir = sortState.dir;
       const isNum = Boolean(columns[ci] && columns[ci].numeric);
       const indexed = origRows.map(function(row, idx) { return { row: row, idx: idx }; });
       indexed.sort(function(a, b) {
-        const ca = a.row[ci];
-        const cb = b.row[ci];
-        const va = ca ? ca.v : null;
-        const vb = cb ? cb.v : null;
-        let cmp = 0;
-        if (isNum) {
-          const na = (va === null || va === undefined || va === "") ? -Infinity : Number(va);
-          const nb = (vb === null || vb === undefined || vb === "") ? -Infinity : Number(vb);
-          if (na < nb) cmp = -1;
-          else if (na > nb) cmp = 1;
-        } else {
-          const sa = String(va !== null && va !== undefined ? va : "").toLowerCase();
-          const sb = String(vb !== null && vb !== undefined ? vb : "").toLowerCase();
-          cmp = sa.localeCompare(sb, undefined, { numeric: true, sensitivity: "base" });
-        }
-        if (cmp !== 0) return cmp * dir;
-        return a.idx - b.idx;
+        const cmp = compareCells(a.row[ci], b.row[ci], isNum, dir);
+        return cmp !== 0 ? cmp : (a.idx - b.idx);
       });
       return indexed.map(function(item) { return item.row; });
     }
@@ -2173,7 +2402,54 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     return origRows;
   }
 
-  function cellHtml(col, cell, colIdx, isBodyRow) {
+  function getDisplayedTreeNodes() {
+    let nodes = treeNodes.slice();
+    const hasSort = sortState.colIdx >= 0 && sortState.dir !== 0 && sortState.colIdx < columns.length;
+
+    if (hasSort) {
+      const ci = sortState.colIdx;
+      const dir = sortState.dir;
+      const isNum = Boolean(columns[ci] && columns[ci].numeric);
+      const indexed = nodes.map(function(node, idx) { return { node: node, idx: idx }; });
+      indexed.sort(function(a, b) {
+        const cmp = compareCells(a.node.cells[ci], b.node.cells[ci], isNum, dir);
+        return cmp !== 0 ? cmp : (a.idx - b.idx);
+      });
+      nodes = indexed.map(function(item) {
+        const n = item.node;
+        const ch = Array.isArray(n.children) ? n.children : [];
+        const chIdx = ch.map(function(c, i) { return { c: c, i: i }; });
+        chIdx.sort(function(a, b) {
+          const cmp = compareCells(a.c.cells[ci], b.c.cells[ci], isNum, dir);
+          return cmp !== 0 ? cmp : (a.i - b.i);
+        });
+        return {
+          key: n.key,
+          cells: n.cells,
+          children: chIdx.map(function(x) { return x.c; })
+        };
+      });
+      return nodes;
+    }
+
+    if (Array.isArray(customOrder) && customOrder.length > 0) {
+      const rankMap = new Map();
+      for (let i = 0; i < customOrder.length; i++) {
+        if (!rankMap.has(customOrder[i])) rankMap.set(customOrder[i], i);
+      }
+      const indexed = nodes.map(function(node, idx) { return { node: node, idx: idx }; });
+      indexed.sort(function(a, b) {
+        const ra = rankMap.has(a.node.key) ? rankMap.get(a.node.key) : 1000000 + a.idx;
+        const rb = rankMap.has(b.node.key) ? rankMap.get(b.node.key) : 1000000 + b.idx;
+        return ra - rb;
+      });
+      return indexed.map(function(item) { return item.node; });
+    }
+
+    return nodes;
+  }
+
+  function metricCellHtml(col, cell) {
     const al = col.align === "left" ? "al-left" : "al-right";
     let plCls = "";
     if (col.is_pl && cell && typeof cell.v === "number" && Number.isFinite(cell.v)) {
@@ -2181,18 +2457,36 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       else if (cell.v < 0) plCls = " v-neg";
     }
     const txt = cell && cell.t !== undefined && cell.t !== null ? cell.t : "";
-    if (isBodyRow && colIdx === 0) {
-      return (
-        '<td class="' + al + plCls + '" data-drag-cell="1" title="Drag up or down to adjust row position">' +
-        '<span class="dim-wrap"><span class="drag-grip" aria-hidden="true">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
-        '<circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/>' +
-        '<circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/>' +
-        '<circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg></span>' +
-        '<span class="dim-txt">' + escapeHtml(txt) + "</span></span></td>"
-      );
-    }
     return '<td class="' + al + plCls + '">' + escapeHtml(txt) + "</td>";
+  }
+
+  const GRIP_SVG =
+    '<span class="drag-grip" aria-hidden="true">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/>' +
+    '<circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/>' +
+    '<circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg></span>';
+
+  const CHEVRON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="m9 6 6 6-6 6"/></svg>';
+
+  function renderToolbar() {
+    if (!toolbarEl) return;
+    toolbarEl.classList.toggle("visible", isTreeMode);
+    if (!isTreeMode) return;
+    const totalParents = treeNodes.length;
+    let totalChildren = 0;
+    for (let i = 0; i < treeNodes.length; i++) {
+      totalChildren += Array.isArray(treeNodes[i].children) ? treeNodes[i].children.length : 0;
+    }
+    hierPillEl.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M3 6h6"/><path d="M6 6v12h4"/><path d="M6 12h4"/><rect x="10" y="9" width="11" height="6" rx="1.5"/><rect x="10" y="16" width="11" height="5" rx="1.5"/></svg>' +
+      '<span>' + escapeHtml(treeParentLbl) + " &#8250; " + escapeHtml(treeChildLbl) + "</span>";
+    metaTxtEl.textContent =
+      totalParents + " " + treeParentLbl + (totalParents === 1 ? "" : "s") +
+      " · " + totalChildren + " " + treeChildLbl + " rows · Click row to expand";
   }
 
   function renderHeader() {
@@ -2221,15 +2515,71 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
   }
 
   function renderBody() {
-    const rowsToShow = getDisplayedRows();
     const parts = [];
-    for (let r = 0; r < rowsToShow.length; r++) {
-      const row = rowsToShow[r];
-      parts.push('<tr data-row-idx="' + r + '" data-row-key="' + escapeHtml(rowKey(row)) + '">');
-      for (let c = 0; c < columns.length; c++) {
-        parts.push(cellHtml(columns[c], row[c], c, true));
+    if (isTreeMode) {
+      const nodes = getDisplayedTreeNodes();
+      for (let r = 0; r < nodes.length; r++) {
+        const node = nodes[r];
+        const ch = Array.isArray(node.children) ? node.children : [];
+        const isOpen = expandedKeys.has(node.key);
+        const trCls = "tree-parent" + (isOpen ? " is-open" : "");
+        parts.push('<tr class="' + trCls + '" data-row-idx="' + r + '" data-row-key="' + escapeHtml(node.key) + '">');
+        for (let c = 0; c < columns.length; c++) {
+          if (c === 0) {
+            const txt = node.cells[0] && node.cells[0].t !== undefined && node.cells[0].t !== null ? node.cells[0].t : "";
+            const btnCls = "tree-toggle-btn" + (isOpen ? " open" : "");
+            const cntHtml = '<span class="tree-cnt-badge" title="' + ch.length + ' ' + escapeHtml(treeChildLbl) + ' items">' + ch.length + "</span>";
+            parts.push(
+              '<td class="al-left" data-drag-cell="1" title="Click to expand/collapse · Drag to reorder">' +
+              '<span class="dim-wrap">' + GRIP_SVG +
+              '<button type="button" class="' + btnCls + '" data-toggle-key="' + escapeHtml(node.key) + '" aria-expanded="' + (isOpen ? "true" : "false") + '">' + CHEVRON_SVG + "</button>" +
+              '<span class="dim-txt">' + escapeHtml(txt) + "</span>" + cntHtml + "</span></td>"
+            );
+          } else {
+            parts.push(metricCellHtml(columns[c], node.cells[c]));
+          }
+        }
+        parts.push("</tr>");
+
+        if (isOpen && ch.length > 0) {
+          for (let ci = 0; ci < ch.length; ci++) {
+            const child = ch[ci];
+            const isLast = (ci === ch.length - 1);
+            const branchChar = isLast ? "&#9492;" : "&#9500;";
+            parts.push('<tr class="tree-child" data-parent-key="' + escapeHtml(node.key) + '">');
+            for (let c = 0; c < columns.length; c++) {
+              if (c === 0) {
+                const cTxt = child.cells[0] && child.cells[0].t !== undefined && child.cells[0].t !== null ? child.cells[0].t : "";
+                parts.push(
+                  '<td class="al-left">' +
+                  '<span class="dim-wrap"><span class="child-branch">' + branchChar + '</span><span class="dim-txt">' + escapeHtml(cTxt) + "</span></span></td>"
+                );
+              } else {
+                parts.push(metricCellHtml(columns[c], child.cells[c]));
+              }
+            }
+            parts.push("</tr>");
+          }
+        }
       }
-      parts.push("</tr>");
+    } else {
+      const rowsToShow = getDisplayedFlatRows();
+      for (let r = 0; r < rowsToShow.length; r++) {
+        const row = rowsToShow[r];
+        parts.push('<tr data-row-idx="' + r + '" data-row-key="' + escapeHtml(rowKey(row)) + '">');
+        for (let c = 0; c < columns.length; c++) {
+          if (c === 0) {
+            const txt = row[0] && row[0].t !== undefined && row[0].t !== null ? row[0].t : "";
+            parts.push(
+              '<td class="al-left" data-drag-cell="1" title="Drag up or down to adjust row position">' +
+              '<span class="dim-wrap">' + GRIP_SVG + '<span class="dim-txt">' + escapeHtml(txt) + "</span></span></td>"
+            );
+          } else {
+            parts.push(metricCellHtml(columns[c], row[c]));
+          }
+        }
+        parts.push("</tr>");
+      }
     }
     bodyEl.innerHTML = parts.join("");
   }
@@ -2241,17 +2591,48 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     }
     const parts = ["<tr>"];
     for (let c = 0; c < columns.length; c++) {
-      parts.push(cellHtml(columns[c], totalRow[c], c, false));
+      parts.push(metricCellHtml(columns[c], totalRow[c]));
     }
     parts.push("</tr>");
     footEl.innerHTML = parts.join("");
   }
 
   function renderAll() {
+    renderToolbar();
     renderHeader();
     renderBody();
     renderFooter();
     updateHeight();
+  }
+
+  function toggleParentKey(k) {
+    if (!isTreeMode || !k) return;
+    if (expandedKeys.has(k)) expandedKeys.delete(k);
+    else expandedKeys.add(k);
+    renderBody();
+    updateHeight();
+  }
+
+  if (btnExpandAll) {
+    btnExpandAll.addEventListener("click", function(e) {
+      e.preventDefault();
+      if (!isTreeMode) return;
+      for (let i = 0; i < treeNodes.length; i++) {
+        expandedKeys.add(treeNodes[i].key);
+      }
+      renderBody();
+      updateHeight();
+    });
+  }
+
+  if (btnCollapseAll) {
+    btnCollapseAll.addEventListener("click", function(e) {
+      e.preventDefault();
+      if (!isTreeMode) return;
+      expandedKeys.clear();
+      renderBody();
+      updateHeight();
+    });
   }
 
   headEl.addEventListener("click", function(e) {
@@ -2288,11 +2669,14 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
     renderHeader();
     renderBody();
-    const curKeys = getDisplayedRows().map(rowKey);
+    updateHeight();
+    const curKeys = isTreeMode
+      ? getDisplayedTreeNodes().map(function(n) { return n.key; })
+      : getDisplayedFlatRows().map(rowKey);
     emitOrderToStreamlit(sortState.dir === 0 && !customOrder ? [] : curKeys);
   });
 
-  // --- Pointer-Based Smooth Manual Row Drag & Drop (Works on Desktop, Touch & Protected Mode) ---
+  // --- Pointer-Based Smooth Manual Row Drag & Drop + Tree Click Toggle ---
   function clearDropHighlights() {
     const trs = bodyEl.querySelectorAll("tr");
     for (let i = 0; i < trs.length; i++) {
@@ -2302,21 +2686,38 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
   bodyEl.addEventListener("pointerdown", function(e) {
     if (e.button !== undefined && e.button !== 0) return;
+
+    const toggleBtn = e.target && e.target.closest ? e.target.closest(".tree-toggle-btn") : null;
+    if (toggleBtn && isTreeMode) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleParentKey(toggleBtn.getAttribute("data-toggle-key"));
+      return;
+    }
+
     const dimTd = e.target && e.target.closest ? e.target.closest('td[data-drag-cell="1"]') : null;
     if (!dimTd) return;
     const tr = dimTd.closest("tr[data-row-idx]");
     if (!tr) return;
-    const trs = Array.from(bodyEl.querySelectorAll("tr[data-row-idx]"));
-    if (trs.length < 2) return;
 
     const fromIdx = Number(tr.getAttribute("data-row-idx"));
     if (!Number.isInteger(fromIdx) || fromIdx < 0) return;
+    const rowKeyVal = tr.getAttribute("data-row-key") || "";
+    const trs = Array.from(bodyEl.querySelectorAll("tr[data-row-idx]"));
+
+    if (trs.length < 2) {
+      if (isTreeMode) {
+        e.preventDefault();
+        toggleParentKey(rowKeyVal);
+      }
+      return;
+    }
 
     e.preventDefault();
     dragCtx = {
       fromIdx: fromIdx,
       fromTr: tr,
-      label: tr.getAttribute("data-row-key") || "",
+      label: rowKeyVal,
       startX: e.clientX,
       startY: e.clientY,
       active: false,
@@ -2330,7 +2731,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
     if (!dragCtx.active) {
       const dist = Math.abs(e.clientY - dragCtx.startY) + Math.abs(e.clientX - dragCtx.startX);
-      if (dist < 4) return;
+      if (dist < 5) return;
       dragCtx.active = true;
       document.body.classList.add("is-dragging");
       dragCtx.fromTr.classList.add("row-dragging");
@@ -2341,7 +2742,6 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     ghostEl.style.left = e.clientX + "px";
     ghostEl.style.top = e.clientY + "px";
 
-    // Auto-scroll wrap container when dragging near top/bottom edge
     if (wrapEl) {
       const wr = wrapEl.getBoundingClientRect();
       if (e.clientY < wr.top + 42) {
@@ -2372,6 +2772,19 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
       } else if (e.clientY > lastR.bottom) {
         bestTr = trs[trs.length - 1];
         bestPlaceAfter = true;
+      } else {
+        // Pointer is over an expanded child row: snap to nearest parent row
+        let bestDist = Infinity;
+        for (let i = 0; i < trs.length; i++) {
+          const r = trs[i].getBoundingClientRect();
+          const mid = r.top + r.height / 2;
+          const d = Math.abs(e.clientY - mid);
+          if (d < bestDist) {
+            bestDist = d;
+            bestTr = trs[i];
+            bestPlaceAfter = e.clientY > mid;
+          }
+        }
       }
     }
 
@@ -2398,9 +2811,14 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     ghostEl.style.display = "none";
     clearDropHighlights();
 
-    if (!ctx.active) return;
+    if (!ctx.active) {
+      if (isTreeMode) {
+        toggleParentKey(ctx.label);
+      }
+      return;
+    }
 
-    const displayed = getDisplayedRows().slice();
+    const displayed = isTreeMode ? getDisplayedTreeNodes().slice() : getDisplayedFlatRows().slice();
     if (ctx.fromIdx < 0 || ctx.fromIdx >= displayed.length) return;
     if (ctx.targetIdx < 0 || ctx.targetIdx >= displayed.length) return;
 
@@ -2411,13 +2829,16 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
     const moved = displayed.splice(ctx.fromIdx, 1)[0];
     displayed.splice(insertIdx, 0, moved);
 
-    const nextOrder = displayed.map(rowKey);
+    const nextOrder = isTreeMode
+      ? displayed.map(function(n) { return n.key; })
+      : displayed.map(rowKey);
     customOrder = nextOrder;
     sortState = { colIdx: -1, dir: 0 };
     saveStoredOrder(tableId, nextOrder);
 
     renderHeader();
     renderBody();
+    updateHeight();
     emitOrderToStreamlit(nextOrder);
   }
 
@@ -2443,11 +2864,27 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 
     const args = data.args || {};
     columns = Array.isArray(args.columns) ? args.columns : [];
+    isTreeMode = Boolean(args.tree_mode);
+    treeParentLbl = String(args.parent_label || "Sales Person");
+    treeChildLbl = String(args.child_label || "");
     origRows = Array.isArray(args.rows) ? args.rows : [];
+    treeNodes = Array.isArray(args.tree_nodes) ? args.tree_nodes : [];
     totalRow = Array.isArray(args.total_row) ? args.total_row : null;
     maxHeight = typeof args.max_height === "number" ? args.max_height : 430;
     isProtected = Boolean(args.protected);
     document.body.classList.toggle("protected", isProtected);
+
+    if (isTreeMode) {
+      const validKeys = new Set(treeNodes.map(function(n) { return n.key; }));
+      const kept = new Set();
+      expandedKeys.forEach(function(k) {
+        if (validKeys.has(k)) kept.add(k);
+      });
+      if (treeNodes.length === 1) {
+        kept.add(treeNodes[0].key);
+      }
+      expandedKeys = kept;
+    }
 
     const nextTableId = String(args.table_id || "");
     if (nextTableId !== prevTableId) {
@@ -2474,7 +2911,7 @@ _SORTABLE_TABLE_COMPONENT_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
-_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v6")
+_SORTABLE_TBL_COMP_DIR = os.path.join(tempfile.gettempdir(), "sar_sortable_table_v7")
 
 
 def _ensure_sortable_table_files():
@@ -2496,7 +2933,7 @@ def _ensure_sortable_table_files():
 @st.cache_resource
 def _get_sortable_table_component():
     _ensure_sortable_table_files()
-    return components.declare_component("sar_sortable_table_v6", path=_SORTABLE_TBL_COMP_DIR)
+    return components.declare_component("sar_sortable_table_v7", path=_SORTABLE_TBL_COMP_DIR)
 
 
 def apply_custom_row_order(df, order_list):
@@ -2519,8 +2956,23 @@ def apply_custom_row_order(df, order_list):
     return pd.concat([body, tot], ignore_index=True)
 
 
+def _serialize_row_cells(row_vals, is_num_col, fmts):
+    ser = []
+    for ci, val in enumerate(row_vals):
+        if val is None or (isinstance(val, float) and np.isnan(val)):
+            ser.append({"t": "", "v": ""})
+        elif is_num_col[ci]:
+            fv = float(val)
+            fmt = fmts[ci]
+            ser.append({"t": fmt.format(fv) if fmt else str(fv), "v": fv})
+        else:
+            sv = str(val)
+            ser.append({"t": sv, "v": sv})
+    return ser
+
+
 def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, protected=False, key="tbl", table_id="tbl"):
-    """Render a Pivot-like sortable & manually row-draggable table with GRAND TOTAL pinned in <tfoot>."""
+    """Render a Pivot-like sortable & manually row-draggable flat table with GRAND TOTAL pinned in <tfoot>."""
     comp = _get_sortable_table_component()
     pl_set = set(pl_cols or [])
     cols = list(df.columns)
@@ -2537,17 +2989,7 @@ def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, pr
     if cols and not df.empty:
         col_lists = [df[c].tolist() for c in cols]
         for row_vals in zip(*col_lists):
-            ser = []
-            for ci, val in enumerate(row_vals):
-                if val is None or (isinstance(val, float) and np.isnan(val)):
-                    ser.append({"t": "", "v": ""})
-                elif is_num_col[ci]:
-                    fv = float(val)
-                    fmt = fmts[ci]
-                    ser.append({"t": fmt.format(fv) if fmt else str(fv), "v": fv})
-                else:
-                    sv = str(val)
-                    ser.append({"t": sv, "v": sv})
+            ser = _serialize_row_cells(row_vals, is_num_col, fmts)
             if str(row_vals[0]) == "GRAND TOTAL":
                 total_row = ser
             else:
@@ -2558,6 +3000,7 @@ def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, pr
 
     res = comp(
         columns=col_meta,
+        tree_mode=False,
         rows=body_rows,
         total_row=total_row,
         max_height=int(max_height),
@@ -2578,6 +3021,91 @@ def render_sortable_summary_table(df, fmt_dict, pl_cols=None, max_height=430, pr
 
     active_order = order_store.get(str(table_id), [])
     return apply_custom_row_order(df, active_order)
+
+
+def render_tree_summary_table(
+    parent_df,
+    children_map,
+    parent_col,
+    child_col,
+    fmt_dict,
+    pl_cols=None,
+    max_height=540,
+    protected=False,
+    key="tree_tbl",
+    table_id="tree_sales_person",
+):
+    """Render an expandable/collapsible 2-level Tree Pivot Table (fixed parent -> dynamic child dimension) with GRAND TOTAL pinned."""
+    comp = _get_sortable_table_component()
+    pl_set = set(pl_cols or [])
+    cols = list(parent_df.columns)
+    is_num_col = [bool(pd.api.types.is_numeric_dtype(parent_df[col])) for col in cols]
+    fmts = [fmt_dict.get(col) for col in cols]
+
+    col_meta = [
+        {
+            "name": f"{parent_col} › {child_col}" if ci == 0 else str(col),
+            "align": "left" if ci == 0 else "right",
+            "numeric": is_num_col[ci],
+            "is_pl": col in pl_set,
+        }
+        for ci, col in enumerate(cols)
+    ]
+
+    tree_nodes = []
+    total_row = None
+    if cols and not parent_df.empty:
+        metric_cols = cols[1:]
+        col_lists = [parent_df[c].tolist() for c in cols]
+        for row_vals in zip(*col_lists):
+            p_key = str(row_vals[0])
+            p_cells = _serialize_row_cells(row_vals, is_num_col, fmts)
+            if p_key == "GRAND TOTAL":
+                total_row = p_cells
+                continue
+            ch_df = children_map.get(p_key)
+            ch_nodes = []
+            if ch_df is not None and not ch_df.empty:
+                ch_cols = [child_col] + metric_cols
+                ch_lists = [ch_df[c].tolist() for c in ch_cols]
+                for c_vals in zip(*ch_lists):
+                    ch_nodes.append({
+                        "key": str(c_vals[0]),
+                        "cells": _serialize_row_cells(c_vals, is_num_col, fmts),
+                    })
+            tree_nodes.append({
+                "key": p_key,
+                "cells": p_cells,
+                "children": ch_nodes,
+            })
+
+    order_store = st.session_state.setdefault("_pivot_row_orders", {})
+    saved_order = order_store.get(str(table_id), [])
+
+    res = comp(
+        columns=col_meta,
+        tree_mode=True,
+        parent_label=str(parent_col),
+        child_label=str(child_col),
+        tree_nodes=tree_nodes,
+        total_row=total_row,
+        max_height=int(max_height),
+        protected=bool(protected),
+        table_id=str(table_id),
+        saved_order=saved_order,
+        default=None,
+        key=key,
+    )
+
+    if isinstance(res, dict) and str(res.get("table_id", "")) == str(table_id):
+        new_ord = res.get("order")
+        if isinstance(new_ord, list):
+            if new_ord:
+                order_store[str(table_id)] = new_ord
+            else:
+                order_store.pop(str(table_id), None)
+
+    return order_store.get(str(table_id), [])
 
 
 @st.cache_resource
@@ -3567,6 +4095,221 @@ def export_excel(summary_df, sheet_name="Summary"):
                     ws.write(last_row, col_idx, val, tot_int)
                 else:
                     ws.write(last_row, col_idx, val, tot_txt)
+    return buf.getvalue()
+
+
+
+
+def build_tree_summary_fast(store, idx, parent_col="Sales Person", child_col="Year"):
+    """Fast vectorized 2-level tree aggregation: fixed parent_col -> dynamic child_col breakdown."""
+    parent_df = build_summary_fast(store, idx, parent_col)
+    metric_cols = ["Pcs", "Cts", "Cost", "Sold Amount", "PL", "Avg_Age", "Avg $/Ct", "P/L %"]
+    if parent_df.empty:
+        return parent_df, {}
+
+    if (
+        parent_col not in store.get("uniques", {})
+        or child_col not in store.get("uniques", {})
+        or parent_col not in store.get("codes", {})
+        or child_col not in store.get("codes", {})
+    ):
+        children_map = {}
+        body = parent_df[parent_df[parent_col].astype(str) != "GRAND TOTAL"]
+        for _, row in body.iterrows():
+            rec = {child_col: "-"}
+            for mc in metric_cols:
+                rec[mc] = row[mc]
+            children_map[str(row[parent_col])] = pd.DataFrame([rec])
+        return parent_df, children_map
+
+    p_uniques = store["uniques"][parent_col]
+    c_uniques = store["uniques"][child_col]
+    n_p = len(p_uniques)
+    n_c = len(c_uniques)
+    if n_p == 0 or n_c == 0:
+        return parent_df, {}
+
+    p_sub = _sl(store["codes"][parent_col], idx)
+    c_sub = _sl(store["codes"][child_col], idx)
+    if len(p_sub) == 0:
+        return parent_df, {}
+
+    pcs_w = _sl(store["pcs"], idx)
+    cts_w = _sl(store["cts"], idx)
+    cost_w = _sl(store["cost"], idx)
+    net_w = _sl(store["net"], idx)
+    pl_w = _sl(store["pl"], idx)
+    age_s_w = _sl(store["age_sum"], idx)
+    age_c_w = _sl(store["age_cnt"], idx)
+
+    total_slots = n_p * n_c
+    if total_slots <= 500_000:
+        comp = p_sub.astype(np.int32) * n_c + c_sub.astype(np.int32)
+        pcs_arr = np.bincount(comp, weights=pcs_w, minlength=total_slots)
+        cts_arr = np.bincount(comp, weights=cts_w, minlength=total_slots)
+        cost_arr = np.bincount(comp, weights=cost_w, minlength=total_slots)
+        net_arr = np.bincount(comp, weights=net_w, minlength=total_slots)
+        pl_arr = np.bincount(comp, weights=pl_w, minlength=total_slots)
+        age_sum_arr = np.bincount(comp, weights=age_s_w, minlength=total_slots)
+        age_cnt_arr = np.bincount(comp, weights=age_c_w, minlength=total_slots)
+        active = np.flatnonzero((pcs_arr > 0) | (net_arr != 0) | (cost_arr != 0))
+        p_idx = active // n_c
+        c_idx = active % n_c
+        pcs_v = pcs_arr[active]
+        cts_v = cts_arr[active]
+        cost_v = cost_arr[active]
+        net_v = net_arr[active]
+        pl_v = pl_arr[active]
+        age_s_v = age_sum_arr[active]
+        age_c_v = age_cnt_arr[active]
+    else:
+        comp = p_sub.astype(np.int64) * n_c + c_sub.astype(np.int64)
+        uniq_k, inv = np.unique(comp, return_inverse=True)
+        n_u = len(uniq_k)
+        pcs_arr = np.bincount(inv, weights=pcs_w, minlength=n_u)
+        cts_arr = np.bincount(inv, weights=cts_w, minlength=n_u)
+        cost_arr = np.bincount(inv, weights=cost_w, minlength=n_u)
+        net_arr = np.bincount(inv, weights=net_w, minlength=n_u)
+        pl_arr = np.bincount(inv, weights=pl_w, minlength=n_u)
+        age_sum_arr = np.bincount(inv, weights=age_s_w, minlength=n_u)
+        age_cnt_arr = np.bincount(inv, weights=age_c_w, minlength=n_u)
+        active = np.flatnonzero((pcs_arr > 0) | (net_arr != 0) | (cost_arr != 0))
+        act_keys = uniq_k[active]
+        p_idx = (act_keys // n_c).astype(np.int32)
+        c_idx = (act_keys % n_c).astype(np.int32)
+        pcs_v = pcs_arr[active]
+        cts_v = cts_arr[active]
+        cost_v = cost_arr[active]
+        net_v = net_arr[active]
+        pl_v = pl_arr[active]
+        age_s_v = age_sum_arr[active]
+        age_c_v = age_cnt_arr[active]
+
+    if len(p_idx) == 0:
+        return parent_df, {}
+
+    avg_age_v = np.where(age_c_v > 0, np.abs(np.round(age_s_v / age_c_v)), 0.0)
+    avg_ct_v = np.where(cts_v > 0, net_v / cts_v, 0.0)
+    pl_pct_v = np.where(cost_v > 0, (pl_v / cost_v) * 100.0, 0.0)
+
+    c_names_arr = np.array(c_uniques, dtype=object)
+    flat_df = pd.DataFrame({
+        "_p_code": p_idx,
+        child_col: c_names_arr[c_idx],
+        "Pcs": pcs_v,
+        "Cts": cts_v,
+        "Cost": cost_v,
+        "Sold Amount": net_v,
+        "PL": pl_v,
+        "Avg_Age": avg_age_v,
+        "Avg $/Ct": avg_ct_v,
+        "P/L %": pl_pct_v,
+    })
+    flat_df = flat_df.sort_values(["_p_code", "Sold Amount"], ascending=[True, False])
+
+    children_map = {}
+    for p_code, grp in flat_df.groupby("_p_code", sort=False):
+        p_name = str(p_uniques[int(p_code)])
+        children_map[p_name] = grp.drop(columns=["_p_code"]).reset_index(drop=True)
+
+    return parent_df, children_map
+
+
+def export_tree_excel(parent_df, children_map, parent_col, child_col, parent_order=None, sheet_name="Tree Summary"):
+    """Export 2-level Tree Pivot Table to Excel with native +/- collapsible outline rows and Century Gothic formatting."""
+    ordered_parent_df = apply_custom_row_order(parent_df, parent_order) if parent_order else parent_df
+    cols = [f"{parent_col} › {child_col}"] + [c for c in ordered_parent_df.columns if c != parent_col]
+
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="xlsxwriter") as writer:
+        wb = writer.book
+        ws = wb.add_worksheet(sheet_name[:31])
+        ws.freeze_panes(1, 1)
+        ws.outline_settings(True, False, True, False)
+        ws.set_row(0, 26)
+
+        base_font = {"font_name": "Century Gothic", "font_size": 10}
+        hdr_fmt = wb.add_format({
+            **base_font, "bold": True, "bg_color": "#1f2937", "font_color": "#ffffff",
+            "border": 1, "align": "center", "valign": "vcenter"
+        })
+        p_base = {**base_font, "bold": True, "bg_color": "#e8eef7", "top": 1, "bottom": 1, "border_color": "#cbd5e1"}
+        p_lbl_fmt = wb.add_format({**p_base, "align": "left"})
+        p_curr = wb.add_format({**p_base, "num_format": "$#,##0.00"})
+        p_dec = wb.add_format({**p_base, "num_format": "#,##0.00"})
+        p_pct = wb.add_format({**p_base, "num_format": '0.00"%"'})
+        p_int = wb.add_format({**p_base, "num_format": "#,##0"})
+
+        c_lbl_fmt = wb.add_format({**base_font, "indent": 2, "align": "left", "bg_color": "#ffffff"})
+        c_curr = wb.add_format({**base_font, "num_format": "$#,##0.00"})
+        c_dec = wb.add_format({**base_font, "num_format": "#,##0.00"})
+        c_pct = wb.add_format({**base_font, "num_format": '0.00"%"'})
+        c_int = wb.add_format({**base_font, "num_format": "#,##0"})
+
+        tot_base = {**base_font, "bold": True, "bg_color": "#dbe4f0", "top": 2, "bottom": 6}
+        tot_lbl = wb.add_format({**tot_base, "align": "left"})
+        tot_curr = wb.add_format({**tot_base, "num_format": "$#,##0.00"})
+        tot_dec = wb.add_format({**tot_base, "num_format": "#,##0.00"})
+        tot_pct = wb.add_format({**tot_base, "num_format": '0.00"%"'})
+        tot_int = wb.add_format({**tot_base, "num_format": "#,##0"})
+
+        for ci, col_name in enumerate(cols):
+            ws.write(0, ci, col_name, hdr_fmt)
+            ws.set_column(ci, ci, 30 if ci == 0 else max(len(str(col_name)) + 5, 14))
+
+        def _pick_fmt(col_name, tier):
+            if tier == "parent":
+                if col_name in ["Cost", "Sold Amount", "PL", "Avg $/Ct"]:
+                    return p_curr
+                if col_name == "Cts":
+                    return p_dec
+                if col_name == "P/L %":
+                    return p_pct
+                if col_name in ["Pcs", "Avg_Age"]:
+                    return p_int
+                return p_lbl_fmt
+            if tier == "child":
+                if col_name in ["Cost", "Sold Amount", "PL", "Avg $/Ct"]:
+                    return c_curr
+                if col_name == "Cts":
+                    return c_dec
+                if col_name == "P/L %":
+                    return c_pct
+                if col_name in ["Pcs", "Avg_Age"]:
+                    return c_int
+                return c_lbl_fmt
+            if col_name in ["Cost", "Sold Amount", "PL", "Avg $/Ct"]:
+                return tot_curr
+            if col_name == "Cts":
+                return tot_dec
+            if col_name == "P/L %":
+                return tot_pct
+            if col_name in ["Pcs", "Avg_Age"]:
+                return tot_int
+            return tot_lbl
+
+        r_idx = 1
+        metric_cols = [c for c in ordered_parent_df.columns if c != parent_col]
+        for _, p_row in ordered_parent_df.iterrows():
+            p_name = str(p_row[parent_col])
+            is_tot = (p_name == "GRAND TOTAL")
+            tier = "total" if is_tot else "parent"
+            ws.set_row(r_idx, 22 if is_tot else 21)
+            ws.write(r_idx, 0, p_name, _pick_fmt(cols[0], tier))
+            for ci, mc in enumerate(metric_cols, start=1):
+                ws.write(r_idx, ci, p_row[mc], _pick_fmt(mc, tier))
+            r_idx += 1
+
+            if not is_tot:
+                ch_df = children_map.get(p_name)
+                if ch_df is not None and not ch_df.empty:
+                    for _, c_row in ch_df.iterrows():
+                        ws.set_row(r_idx, 19, None, {"level": 1})
+                        ws.write(r_idx, 0, str(c_row[child_col]), _pick_fmt(cols[0], "child"))
+                        for ci, mc in enumerate(metric_cols, start=1):
+                            ws.write(r_idx, ci, c_row[mc], _pick_fmt(mc, "child"))
+                        r_idx += 1
+
     return buf.getvalue()
 
 
@@ -4568,7 +5311,7 @@ BREAKDOWN_METRIC_CFG = {
 
 DIM_OPTIONS = [
     "Year", "Month", "Handler", "Shape", "Shape Type", "Size Group",
-    "Color", "Clarity", "Customer Country", "Sales Person", "Broker", "Customer Name",
+    "Color", "Clarity", "Customer Country", "Broker", "Customer Name",
     "Sales Type", "Source",
     "Line of Business", "Credit Terms", "Stone Origin", "Stock Group",
     "Fluo", "Cut Group", "Tinge", "Milky", "Table Inc", "Side Inc",
@@ -5035,7 +5778,7 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
                     st.session_state["tab2_dim_pills"] = st.session_state["tab2_dim_active"]
 
             st.pills(
-                "Select Report Dimension",
+                "Select Breakdown Dimension (Inside Sales Person)",
                 DIM_OPTIONS,
                 selection_mode="single",
                 key="tab2_dim_pills",
@@ -5044,7 +5787,7 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
             dim = st.session_state["tab2_dim_active"]
         else:
             dim = st.radio(
-                "Select Report Dimension",
+                "Select Breakdown Dimension (Inside Sales Person)",
                 DIM_OPTIONS,
                 horizontal=True,
                 key="tab2_dim_radio",
@@ -5056,27 +5799,39 @@ def render_pivot_dimension_section(store, idx_f, is_admin_url):
         st.info("Current saved DB ma `Broker Name` column nathi (etle badha rows `-` ma dekhay che). Admin (`?admin=1`) -> **Upload & GitHub DB** ma Excel/CSV **Replace entire DB** sathe re-upload karso etle badha Broker Names aavi jase.")
     elif _saved_cols is not None and _src_col_needed not in _saved_cols and dim != "Broker":
         st.info(f"Current saved DB ma `{_src_col_needed}` column nathi. Admin (`?admin=1`) -> **Upload & GitHub DB** ma Excel/CSV **Replace entire DB** sathe ek vaar re-upload karso etle `{dim}` nu live data aavi jase.")
-    rep_df = build_summary_fast(store, idx_f, dim)
-    rep_export_df = render_sortable_summary_table(
-        rep_df,
-        SUMMARY_FMT_DICT,
+
+    parent_col = "Sales Person"
+    parent_df, children_map = build_tree_summary_fast(store, idx_f, parent_col=parent_col, child_col=dim)
+    active_parent_order = render_tree_summary_table(
+        parent_df,
+        children_map,
+        parent_col=parent_col,
+        child_col=dim,
+        fmt_dict=SUMMARY_FMT_DICT,
         pl_cols=["PL", "P/L %"],
-        max_height=430,
+        max_height=540,
         protected=(not is_admin_url),
-        key="tab2_pivot_tbl",
-        table_id=f"pivot_{dim}",
+        key="tab2_pivot_tree_tbl",
+        table_id="tree_sales_person",
     )
     if is_admin_url:
-        c_exp1, c_exp2 = st.columns([1, 3])
+        c_exp1, c_exp2 = st.columns([1.2, 2.8])
         with c_exp1:
-            prep_xlsx = st.button(f"Prepare {dim} Excel", icon=":material/table_view:", key="btn_prep_xlsx")
+            prep_xlsx = st.button(f"Prepare Sales Person › {dim} Excel", icon=":material/table_view:", key="btn_prep_xlsx")
         if prep_xlsx:
             with c_exp2:
                 st.download_button(
-                    f"Download {dim} Report (.xlsx)",
+                    f"Download Sales Person › {dim} Tree (.xlsx)",
                     icon=":material/download:",
-                    data=export_excel(rep_export_df, sheet_name=dim[:31]),
-                    file_name=f"Sales_Report_{dim.replace(' ', '_')}.xlsx",
+                    data=export_tree_excel(
+                        parent_df,
+                        children_map,
+                        parent_col=parent_col,
+                        child_col=dim,
+                        parent_order=active_parent_order,
+                        sheet_name=f"SP_{dim}"[:31],
+                    ),
+                    file_name=f"Sales_Tree_Sales_Person_{dim.replace(' ', '_')}.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     key="btn_dl_xlsx",
                 )
