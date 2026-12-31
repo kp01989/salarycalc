@@ -3773,11 +3773,9 @@ def make_country_world_map(c_df, m_col, m_short, chart_metric):
 
     fig = go.Figure()
     colorscale = [
-        [0.0, "#2563eb"],   # Blue (Low)
-        [0.25, "#06b6d4"],  # Cyan
-        [0.50, "#22c55e"],  # Green (Mid)
-        [0.75, "#facc15"],  # Yellow
-        [1.0, "#ef4444"],   # Red (High)
+        [0.0, "#ef4444"],   # Red (Min / Low)
+        [0.5, "#facc15"],   # Yellow (Mid)
+        [1.0, "#22c55e"],   # Green (Max / High)
     ]
 
     iso_agg = None
