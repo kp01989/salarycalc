@@ -71,6 +71,15 @@ st.markdown(
         background-color: #1f6feb !important;
         color: #ffffff !important;
     }
+    span[data-baseweb="tag"] {
+        background-color: #1f6feb !important;
+        color: #ffffff !important;
+        border-radius: 6px !important;
+        font-weight: 600 !important;
+    }
+    span[data-baseweb="tag"] svg {
+        fill: #ffffff !important;
+    }
     section[data-testid="stFileUploaderDropzone"] {
         background-color: #0d1117 !important;
         border: 1px dashed #30363d !important;
@@ -1793,6 +1802,18 @@ with st.sidebar:
     st.header("⚙️ Export Options")
     report_date = st.date_input("Output Filename Date", value=date.today())
     dedup_sales = st.checkbox("Skip duplicate Sales (Stone No + Date)", value=True)
+    ref_mode_sidebar = st.selectbox(
+        "Cutoff Reference Date (R4)",
+        [
+            "Latest Sales Date",
+            "Today (Live =TODAY()-P4)",
+            "Custom Date",
+        ],
+        index=0,
+    )
+    custom_ref_date_sidebar = None
+    if ref_mode_sidebar == "Custom Date":
+        custom_ref_date_sidebar = st.date_input("Custom Reference Date", value=date.today())
 
 
 # ---------------------------------------------------------
@@ -1828,9 +1849,28 @@ with tab_dash:
         else:
             latest_sale_dt = date.today()
 
+        # Resolve Cutoff Reference Date from Sidebar setting (defaults to Latest Sales Date)
+        if ref_mode_sidebar == "Custom Date" and custom_ref_date_sidebar is not None:
+            active_ref_date = custom_ref_date_sidebar
+            use_live_today = False
+        elif ref_mode_sidebar == "Today (Live =TODAY()-P4)":
+            active_ref_date = date.today()
+            use_live_today = True
+        else:
+            active_ref_date = latest_sale_dt
+            use_live_today = False
+
+        # Collect sorted unique Handlers across Stock & Sales
+        handler_set = set()
+        if not stock_df.empty and "Handler" in stock_df.columns:
+            handler_set.update(stock_df["Handler"].dropna().astype(str).str.strip().unique())
+        if not sales_df.empty and "Handler" in sales_df.columns:
+            handler_set.update(sales_df["Handler"].dropna().astype(str).str.strip().unique())
+        handler_options = sorted([h for h in handler_set if h])
+
         # Dynamic Control Bar
         st.markdown('<div class="control-bar">', unsafe_allow_html=True)
-        c_shp, c_siz, c_days, c_ref = st.columns([1.2, 1.2, 1.5, 1.6])
+        c_shp, c_siz, c_days, c_hdl = st.columns([1.15, 1.15, 1.35, 1.85])
 
         with c_shp:
             default_shape = st.selectbox("Shape (H4)", SHAPE_LIST, index=0)
@@ -1847,25 +1887,14 @@ with tab_dash:
                 key="last_days_input",
             )
 
-        with c_ref:
-            ref_mode = st.selectbox(
-                "Cutoff Reference Date (R4)",
-                [
-                    f"Latest Sales Date ({latest_sale_dt.strftime('%d-%b-%Y')})",
-                    "Today (Live =TODAY()-P4)",
-                    "Custom Date",
-                ],
-                index=0,
+        with c_hdl:
+            selected_handlers = st.multiselect(
+                "Handler",
+                options=handler_options,
+                default=[],
+                placeholder="All Handlers",
+                key="selected_handlers_filter",
             )
-            if ref_mode == "Custom Date":
-                active_ref_date = st.date_input("Select Reference Date", value=latest_sale_dt, label_visibility="collapsed")
-                use_live_today = False
-            elif ref_mode.startswith("Latest Sales Date"):
-                active_ref_date = latest_sale_dt
-                use_live_today = False
-            else:
-                active_ref_date = date.today()
-                use_live_today = True
 
         preset_list = [15, 30, 45, 60, 90, 180, 365]
         active_days_int = int(st.session_state["last_days_input"])
@@ -1890,18 +1919,28 @@ with tab_dash:
         )
         st.markdown("</div>", unsafe_allow_html=True)
 
+        # Apply Handler Filter (if any Handler selected; empty = All Handlers)
+        if selected_handlers:
+            f_stock_df = stock_df[stock_df["Handler"].isin(selected_handlers)] if not stock_df.empty else stock_df
+            f_sales_df = sales_df[sales_df["Handler"].isin(selected_handlers)] if not sales_df.empty else sales_df
+            handler_label = ", ".join(selected_handlers) if len(selected_handlers) <= 2 else f"{len(selected_handlers)} Handlers"
+        else:
+            f_stock_df = stock_df
+            f_sales_df = sales_df
+            handler_label = "All Handlers"
+
         # Sub-millisecond Integer Ordinal Filtering
-        tot_stock_cost = float(stock_df["Cost Amt$"].sum()) if not stock_df.empty else 0.0
-        tot_stock_pcs = int(stock_df["Pcs"].sum()) if not stock_df.empty else 0
-        if not stock_df.empty and tot_stock_cost > 0:
-            avg_age = round(float((stock_df["Age"] * stock_df["Cost Amt$"]).sum()) / tot_stock_cost, 1)
-        elif not stock_df.empty:
-            avg_age = round(float(stock_df["Age"].mean()), 1)
+        tot_stock_cost = float(f_stock_df["Cost Amt$"].sum()) if not f_stock_df.empty else 0.0
+        tot_stock_pcs = int(f_stock_df["Pcs"].sum()) if not f_stock_df.empty else 0
+        if not f_stock_df.empty and tot_stock_cost > 0:
+            avg_age = round(float((f_stock_df["Age"] * f_stock_df["Cost Amt$"]).sum()) / tot_stock_cost, 1)
+        elif not f_stock_df.empty:
+            avg_age = round(float(f_stock_df["Age"].mean()), 1)
         else:
             avg_age = 0.0
 
-        if not sales_df.empty:
-            win_sales = sales_df[sales_df["Date_ord"] > cutoff_ord]
+        if not f_sales_df.empty:
+            win_sales = f_sales_df[f_sales_df["Date_ord"] > cutoff_ord]
             win_sales_cost = float(win_sales["Cost Amt$"].sum())
         else:
             win_sales = pd.DataFrame(columns=sales_df.columns)
@@ -1920,18 +1959,21 @@ with tab_dash:
             delta=f"Till {(active_ref_date + pd.Timedelta(days=overall_pred_days)).strftime('%d-%b-%Y')}" if overall_pred_days else None,
             delta_color="off",
         )
-        m5.metric("Total Sales DB Rows", f"{len(sales_df):,}")
+        m5.metric("Filtered Sales Rows" if selected_handlers else "Total Sales DB Rows", f"{len(f_sales_df):,}")
 
         out_filename = f"Inventory Forcasting updated on {report_date.strftime('%d-%m-%Y')}.xlsx"
-        current_excel_key = (len(sales_df), len(stock_df), default_shape, default_size, active_days_int, str(active_ref_date), use_live_today)
+        current_excel_key = (
+            len(f_sales_df), len(f_stock_df), default_shape, default_size,
+            active_days_int, str(active_ref_date), use_live_today, tuple(selected_handlers)
+        )
 
         ex_c1, ex_c2 = st.columns([1.2, 2.8])
         with ex_c1:
             if st.button("⚡ Prepare Excel (.xlsx)", use_container_width=True):
                 with st.spinner("Building Excel workbook (~1.5s)..."):
                     st.session_state["ready_excel_bytes"] = build_forecasting_workbook(
-                        sales_df=sales_df,
-                        stock_df=stock_df,
+                        sales_df=f_sales_df,
+                        stock_df=f_stock_df,
                         default_shape=default_shape,
                         default_size=default_size,
                         last_days=active_days_int,
@@ -1953,7 +1995,8 @@ with tab_dash:
         # Fast Single-Pass Groupby Matrix Computation + 6-Tier Legend + Days/Months Toggle
         hdr_l, hdr_r = st.columns([3.2, 1.0])
         with hdr_l:
-            st.subheader(f"Inventory Forecasting (based on last {active_days_int} days Sales) — {default_shape} | {default_size}")
+            hdl_suffix = f" | {handler_label}" if selected_handlers else ""
+            st.subheader(f"Inventory Forecasting (based on last {active_days_int} days Sales) — {default_shape} | {default_size}{hdl_suffix}")
         with hdr_r:
             runout_unit = st.radio(
                 "Run-Out Display",
@@ -1964,8 +2007,10 @@ with tab_dash:
             )
         st.markdown(render_months_legend_html(), unsafe_allow_html=True)
 
-        if not stock_df.empty:
-            st_sub_ss = stock_df[(stock_df["Shape"] == default_shape) & (stock_df["Size"] == default_size)]
+        if f_stock_df.empty:
+            st.info(f"No active stock found for Handler: **{handler_label}**.")
+        else:
+            st_sub_ss = f_stock_df[(f_stock_df["Shape"] == default_shape) & (f_stock_df["Size"] == default_size)]
             sl_sub_ss = win_sales[(win_sales["Shape"] == default_shape) & (win_sales["Size"] == default_size)] if not win_sales.empty else pd.DataFrame()
 
             st_grp_dict = {}
@@ -2039,7 +2084,7 @@ with tab_dash:
                 active_size_grp = dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
                 st.subheader(f"Inventory {runout_unit} by Group — {active_size_grp}")
 
-                st_sg = stock_df[(stock_df["Shape"] == default_shape) & (stock_df["Size Group"] == active_size_grp)]
+                st_sg = f_stock_df[(f_stock_df["Shape"] == default_shape) & (f_stock_df["Size Group"] == active_size_grp)]
                 sl_sg = win_sales[(win_sales["Shape"] == default_shape) & (win_sales["Size Group"] == active_size_grp)] if not win_sales.empty else pd.DataFrame()
 
                 st_sg_map = st_sg.groupby(["Color Group", "Clarity Group"])["Cost Amt$"].sum().to_dict() if not st_sg.empty else {}
@@ -2067,7 +2112,7 @@ with tab_dash:
 
             with g_col2:
                 st.subheader(f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)")
-                st_shp_grp = stock_df.groupby("Shape", as_index=False).agg(pcs=("Pcs", "sum"), cost=("Cost Amt$", "sum"))
+                st_shp_grp = f_stock_df.groupby("Shape", as_index=False).agg(pcs=("Pcs", "sum"), cost=("Cost Amt$", "sum"))
                 st_shp_map = {r.Shape: (int(r.pcs), float(r.cost)) for r in st_shp_grp.itertuples(index=False)}
                 sl_shp_map = win_sales.groupby("Shape")["Cost Amt$"].sum().to_dict() if not win_sales.empty else {}
 
