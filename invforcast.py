@@ -1,9 +1,9 @@
 import io
 import re
+import time
 import json
 import base64
 import zipfile
-import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, date, timezone, timedelta
 import numpy as np
@@ -13,7 +13,7 @@ import streamlit as st
 import xlsxwriter
 
 # ---------------------------------------------------------
-# PAGE CONFIG & DARK-MODE STYLING
+# PAGE CONFIG & FORCED PURE BLACK THEME STYLING
 # ---------------------------------------------------------
 st.set_page_config(
     page_title="Inventory Forecasting & Stock Age",
@@ -27,85 +27,159 @@ IST = timezone(timedelta(hours=5, minutes=30))
 st.markdown(
     """
     <style>
-    .stApp {
-        background-color: #0e1117;
+    :root {
+        color-scheme: dark !important;
+    }
+    html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"],
+    [data-testid="stMain"], .main, .block-container {
+        background-color: #000000 !important;
+        color: #f0f6fc !important;
+        font-family: "Century Gothic", "Segoe UI", sans-serif !important;
+    }
+    header[data-testid="stHeader"] {
+        background-color: #000000 !important;
+        border-bottom: 1px solid #1f242c !important;
+    }
+    section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {
+        background-color: #0a0c10 !important;
+        border-right: 1px solid #21262d !important;
+        color: #f0f6fc !important;
+    }
+    section[data-testid="stSidebar"] * {
         color: #e6edf3;
     }
-    section[data-testid="stSidebar"] {
-        background-color: #161b22;
-        border-right: 1px solid #30363d;
+    h1, h2, h3, h4, p, label, span, div {
+        color: #f0f6fc;
     }
+    /* Inputs, Selectboxes, Date Pickers, Number Inputs */
+    div[data-baseweb="select"] > div,
+    div[data-baseweb="input"] > div,
+    div[data-baseweb="base-input"],
+    input, textarea {
+        background-color: #0d1117 !important;
+        color: #f0f6fc !important;
+        border-color: #30363d !important;
+        border-radius: 8px !important;
+    }
+    ul[data-baseweb="menu"], div[data-baseweb="popover"] > div {
+        background-color: #0d1117 !important;
+        border: 1px solid #30363d !important;
+        color: #f0f6fc !important;
+    }
+    li[role="option"]:hover {
+        background-color: #1f6feb !important;
+        color: #ffffff !important;
+    }
+    /* File Uploader Dropzone */
+    section[data-testid="stFileUploaderDropzone"] {
+        background-color: #0d1117 !important;
+        border: 1px dashed #30363d !important;
+        border-radius: 10px !important;
+        color: #f0f6fc !important;
+    }
+    section[data-testid="stFileUploaderDropzone"] button {
+        background-color: #161b22 !important;
+        color: #f0f6fc !important;
+        border: 1px solid #30363d !important;
+    }
+    /* KPI Metric Cards */
     div[data-testid="stMetric"] {
-        background-color: #161b22;
-        border: 1px solid #30363d;
-        border-radius: 10px;
-        padding: 12px 14px;
+        background-color: #0d1117 !important;
+        border: 1px solid #21262d !important;
+        border-radius: 12px !important;
+        padding: 12px 14px !important;
+    }
+    div[data-testid="stMetricLabel"] p {
+        color: #9ea7b3 !important;
+        font-size: 0.85rem !important;
     }
     div[data-testid="stMetricValue"] {
-        color: #58a6ff;
-        font-weight: 700;
-        font-size: clamp(1.1rem, 1.45vw, 1.55rem) !important;
+        color: #58a6ff !important;
+        font-weight: 700 !important;
+        font-size: clamp(1.05rem, 1.4vw, 1.5rem) !important;
         line-height: 1.3 !important;
     }
     div[data-testid="stMetricValue"] > div {
         overflow: visible !important;
         text-overflow: clip !important;
         white-space: nowrap !important;
+        color: #58a6ff !important;
     }
+    /* Control Bar */
     .control-bar {
-        background-color: #161b22;
-        border: 1px solid #30363d;
-        border-radius: 10px;
-        padding: 14px 18px;
-        margin-bottom: 14px;
+        background-color: #0d1117 !important;
+        border: 1px solid #21262d !important;
+        border-radius: 12px !important;
+        padding: 14px 18px !important;
+        margin-bottom: 14px !important;
+    }
+    /* Tabs */
+    button[data-baseweb="tab"] {
+        background-color: transparent !important;
+        color: #8b949e !important;
     }
     button[data-baseweb="tab"][aria-selected="true"] {
         border-bottom: 3px solid #2ea043 !important;
         color: #3fb950 !important;
         font-weight: 700 !important;
     }
-    div[data-testid="stHorizontalBlock"] button[kind="primary"] {
+    /* Buttons */
+    button[kind="primary"] {
         background-color: #1f6feb !important;
         color: #ffffff !important;
-        border: 2px solid #79c0ff !important;
+        border: 1px solid #58a6ff !important;
         font-weight: 700 !important;
-        box-shadow: 0 0 8px rgba(88, 166, 255, 0.45) !important;
+        border-radius: 8px !important;
     }
-    div[data-testid="stHorizontalBlock"] button[kind="secondary"] {
-        background-color: #21262d !important;
-        color: #9ea7b3 !important;
+    button[kind="primary"]:hover {
+        background-color: #388bfd !important;
+    }
+    button[kind="secondary"] {
+        background-color: #161b22 !important;
+        color: #c9d1d9 !important;
         border: 1px solid #30363d !important;
+        border-radius: 8px !important;
     }
-    div[data-testid="stHorizontalBlock"] button[kind="secondary"]:hover {
+    button[kind="secondary"]:hover {
         border-color: #58a6ff !important;
         color: #ffffff !important;
+    }
+    div[data-testid="stHorizontalBlock"] button[kind="primary"] {
+        box-shadow: 0 0 8px rgba(88, 166, 255, 0.4) !important;
     }
     .active-days-badge {
         display: inline-block;
         background-color: #1f6feb;
-        color: #ffffff;
+        color: #ffffff !important;
         font-weight: 700;
         padding: 4px 12px;
         border-radius: 16px;
-        font-size: 0.88rem;
+        font-size: 0.86rem;
     }
     .db-badge-ok {
-        background-color: #122d1e;
+        background-color: #0b2416;
         border: 1px solid #2ea043;
-        color: #3fb950;
+        color: #3fb950 !important;
         padding: 8px 12px;
         border-radius: 8px;
-        font-size: 0.85rem;
+        font-size: 0.84rem;
         font-weight: 600;
     }
     .db-badge-warn {
-        background-color: #2d2212;
+        background-color: #241b0b;
         border: 1px solid #d29922;
-        color: #e3b341;
+        color: #e3b341 !important;
         padding: 8px 12px;
         border-radius: 8px;
-        font-size: 0.85rem;
+        font-size: 0.84rem;
         font-weight: 600;
+    }
+    .danger-box {
+        background-color: #1a0b0e;
+        border: 1px solid #f85149;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-top: 8px;
     }
     .stDownloadButton > button {
         background-color: #c00000 !important;
@@ -117,6 +191,12 @@ st.markdown(
     }
     .stDownloadButton > button:hover {
         background-color: #9e0000 !important;
+    }
+    /* Expander & Alerts */
+    div[data-testid="stExpander"] {
+        background-color: #0d1117 !important;
+        border: 1px solid #21262d !important;
+        border-radius: 10px !important;
     }
     </style>
     """,
@@ -166,6 +246,7 @@ GROUP_LABELS = np.array([s[2] for s in SIZE_TABLE_DATA], dtype=object)
 SHAPE_LIST = [
     "RBC", "Cushion", "Marquise", "Pear", "Princess", "Heart", "Oval",
     "Emerald", "Radiant", "SqEmerald", "FS", "KITE", "Bullet", "Old Miner",
+    "Triple", "PNT",
 ]
 
 COLOR_MAP_DATA = [
@@ -217,9 +298,13 @@ def add_mapped_columns_fast(df: pd.DataFrame) -> pd.DataFrame:
     idx = np.clip(np.searchsorted(CTS_BINS, cts_vals, side="right") - 1, 0, len(CTS_BINS) - 1)
     out["Size"] = SIZE_LABELS[idx]
     out["Size Group"] = GROUP_LABELS[idx]
+    out["Color"] = out["Color"].fillna("").astype(str).str.strip()
+    out.loc[out["Color"] == "", "Color"] = "Fancy Color"
     out["Color Group"] = out["Color"].map(dict(COLOR_MAP_DATA)).fillna("Fancy Color")
     out["Clarity Group"] = out["Clarity"].map(dict(CLARITY_MAP_DATA)).fillna("")
-    out["Date_ord"] = out["Date"].apply(lambda d: d.toordinal() if pd.notna(d) and isinstance(d, (date, datetime)) else -1).astype(np.int32)
+    out["Date_ord"] = out["Date"].apply(
+        lambda d: d.toordinal() if pd.notna(d) and isinstance(d, (date, datetime)) else -1
+    ).astype(np.int32)
     if (out["Age"] == 0).all() and (out["Date_ord"] > 0).any():
         today_ord = date.today().toordinal()
         out["Age"] = np.where(out["Date_ord"] > 0, np.maximum(today_ord - out["Date_ord"], 0), 0).astype(int)
@@ -241,30 +326,44 @@ def ensure_mapped_schema(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def parse_smart_date_series(series: pd.Series) -> pd.Series:
+    """Handles datetime64, mixed python datetime + Excel serial numbers (e.g., 45062), and strings."""
     if series.empty:
         return pd.Series(dtype="object")
     s_clean = series.copy()
     if pd.api.types.is_datetime64_any_dtype(s_clean):
-        return s_clean.dt.date
-
-    num_vals = pd.to_numeric(s_clean, errors="coerce")
-    is_serial = num_vals.notna() & (num_vals >= 20000) & (num_vals <= 80000)
+        return pd.Series([d.date() if pd.notna(d) else None for d in s_clean], index=s_clean.index, dtype="object")
 
     result = pd.Series([None] * len(s_clean), index=s_clean.index, dtype="object")
-    if is_serial.any():
-        dt_serial = pd.Timestamp("1899-12-30") + pd.to_timedelta(num_vals[is_serial], unit="D")
-        result.loc[is_serial] = dt_serial.dt.date
 
-    rem_mask = ~is_serial & s_clean.notna()
-    if rem_mask.any():
-        str_vals = s_clean[rem_mask].astype(str).str.strip()
-        valid_str = str_vals[~str_vals.str.lower().isin(["", "nan", "none", "nat", "null"])]
-        if not valid_str.empty:
-            parsed = pd.to_datetime(valid_str, dayfirst=True, errors="coerce")
-            still_na = parsed.isna()
-            if still_na.any():
-                parsed.loc[still_na] = pd.to_datetime(valid_str[still_na], dayfirst=False, errors="coerce")
-            result.loc[valid_str.index] = parsed.dt.date
+    # 1) Already python date/datetime/Timestamp objects in an object column
+    is_dt_obj = s_clean.apply(lambda x: pd.notna(x) and isinstance(x, (datetime, date, pd.Timestamp)))
+    if is_dt_obj.any():
+        result.loc[is_dt_obj] = [
+            x.date() if isinstance(x, (datetime, pd.Timestamp)) else x
+            for x in s_clean[is_dt_obj]
+        ]
+
+    # 2) Excel serial numbers (e.g., 45062)
+    rem1 = ~is_dt_obj & s_clean.notna()
+    if rem1.any():
+        num_vals = pd.to_numeric(s_clean[rem1], errors="coerce")
+        is_serial = num_vals.notna() & (num_vals >= 20000) & (num_vals <= 80000)
+        if is_serial.any():
+            serial_idx = num_vals[is_serial].index
+            dt_serial = pd.Timestamp("1899-12-30") + pd.to_timedelta(num_vals[is_serial], unit="D")
+            result.loc[serial_idx] = [d.date() if pd.notna(d) else None for d in dt_serial]
+
+        # 3) Remaining strings
+        rem2_idx = num_vals[~is_serial].index
+        if len(rem2_idx) > 0:
+            str_vals = s_clean.loc[rem2_idx].astype(str).str.strip()
+            valid_str = str_vals[~str_vals.str.lower().isin(["", "nan", "none", "nat", "null"])]
+            if not valid_str.empty:
+                parsed = pd.to_datetime(valid_str, dayfirst=True, errors="coerce")
+                still_na = parsed.isna()
+                if still_na.any():
+                    parsed.loc[still_na] = pd.to_datetime(valid_str[still_na], dayfirst=False, errors="coerce")
+                result.loc[valid_str.index] = [d.date() if pd.notna(d) else None for d in parsed]
     return result
 
 
@@ -276,6 +375,7 @@ def clean_numeric_series(series: pd.Series) -> pd.Series:
 
 
 def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
+    """Maps new Sales Invoice (Inv Date, Age (In Days), Cost Amount$) & Current Stock (Stone ID, Weight, Cost Amount $, Upload Date) plus legacy formats."""
     if df is None or df.empty:
         return add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
 
@@ -284,30 +384,31 @@ def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
 
     col_aliases = {
         "Date": [
-            "date", "sale date", "sales date", "invoice date", "bill date",
-            "inv date", "inward date", "stock date", "tran date", "vch date",
-            "receive date", "rec date", "purchase date", "pur date", "entry date", "lab date"
+            "inv date", "invoice date", "sale date", "sales date", "bill date",
+            "date", "upload date", "stock date", "inward date", "tran date", "vch date",
+            "receive date", "rec date", "purchase date", "pur date", "entry date",
+            "lab report date", "lab date"
         ],
         "Age": [
-            "age", "stock age", "stock.age", "sale.age", "days", "age days",
-            "age(days)", "stock days", "inv age", "aging", "aging days",
+            "age (in days)", "age", "stock age", "stock.age", "sale.age", "days",
+            "age days", "age(days)", "stock days", "inv age", "aging", "aging days",
             "ageing", "days in stock", "stock_age"
         ],
         "Stone No": [
-            "stone no", "stone_no", "stoneno", "stone id", "stoneid",
+            "stone no", "stone id", "stone_no", "stoneno", "stoneid",
             "packet no", "packet", "lot no", "lot", "stock id", "id",
             "barcode", "cert no", "report no", "item", "sku"
         ],
         "Shape": ["shape", "cut"],
-        "Cts": ["cts", "sales.cts", "stock.cts", "carats", "carat", "weight", "wt"],
+        "Cts": ["cts", "weight", "sales.cts", "stock.cts", "carats", "carat", "wt"],
         "Color": ["color", "colour", "col"],
         "Clarity": ["clarity", "purity", "clar"],
         "Cost Amt$": [
-            "cost amt$", "sale.cost amt$", "stock.cost amt$",
-            "cost amt", "cost amount", "cost amount $", "cost$", "cost",
-            "total cost", "sale amt$", "sale amt", "sales amt$", "sales amt",
-            "sale amount", "sales amount", "amount$", "amount", "net amt",
-            "net amount", "value", "total$", "total"
+            "cost amount$", "cost amount $", "cost amt$", "sale.cost amt$", "stock.cost amt$",
+            "cost amt", "cost amount", "cost$", "cost", "total cost",
+            "sale amt$", "sale amt", "sales amt$", "sales amt",
+            "sale amount", "sales amount", "amount$", "amount $", "amount",
+            "net amt", "net amount", "value", "total$", "total"
         ],
         "Handler": ["handler", "category", "dept", "group", "party", "customer"],
         "Pcs": ["pcs", "sale.pcs", "stock.pcs", "pieces", "qty", "quantity"],
@@ -332,12 +433,13 @@ def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
     if (out["Age"] == 0).all() and out["Date"].notna().any():
         today_dt = date.today()
         out["Age"] = out["Date"].apply(
-            lambda d: max((today_dt - d).days, 0) if isinstance(d, date) else 0
+            lambda d: max((today_dt - d).days, 0) if pd.notna(d) and isinstance(d, date) else 0
         ).astype(int)
     out["Stone No"] = out["Stone No"].fillna("").astype(str).str.strip()
     out["Shape"] = out["Shape"].fillna("").astype(str).str.strip()
     out["Cts"] = clean_numeric_series(out["Cts"]).fillna(0.0).round(4)
     out["Color"] = out["Color"].fillna("").astype(str).str.strip()
+    out.loc[out["Color"] == "", "Color"] = "Fancy Color"
     out["Clarity"] = out["Clarity"].fillna("").astype(str).str.strip()
     out["Cost Amt$"] = clean_numeric_series(out["Cost Amt$"]).fillna(0.0).round(2)
     out["Handler"] = out["Handler"].fillna("").astype(str).str.strip()
@@ -354,80 +456,17 @@ def normalize_raw_df(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------
-# ULTRA-FAST EXCEL READER (CALAMINE RUST + REGEX FALLBACK)
+# ULTRA-FAST EXCEL READER (CALAMINE RUST + OPENPYXL FALLBACK)
 # ---------------------------------------------------------
-def fast_regex_read_xlsx(file_bytes: bytes, target_sheet_name: str = "") -> pd.DataFrame:
-    with zipfile.ZipFile(io.BytesIO(file_bytes), "r") as z:
-        ns_main = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-        ns_rel = {"rel": "http://schemas.openxmlformats.org/package/2006/relationships"}
-        r_ns = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
-
-        rid_to_path = {}
-        if "xl/_rels/workbook.xml.rels" in z.namelist():
-            rels_xml = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
-            for r in rels_xml.findall(".//rel:Relationship", ns_rel):
-                target = r.attrib.get("Target", "")
-                if not target.startswith("xl/"):
-                    target = "xl/" + target.lstrip("/")
-                rid_to_path[r.attrib.get("Id")] = target
-
-        wb_xml = ET.fromstring(z.read("xl/workbook.xml"))
-        sheet_path = None
-        sheets_list = wb_xml.findall(".//main:sheet", ns_main)
-        if target_sheet_name:
-            for idx, s in enumerate(sheets_list, 1):
-                if s.attrib.get("name", "").strip().lower() == target_sheet_name.strip().lower():
-                    rid = s.attrib.get(r_ns)
-                    sheet_path = rid_to_path.get(rid, f"xl/worksheets/sheet{idx}.xml")
-                    break
-        if sheet_path is None and sheets_list:
-            rid = sheets_list[0].attrib.get(r_ns)
-            sheet_path = rid_to_path.get(rid, "xl/worksheets/sheet1.xml")
-        if not sheet_path or sheet_path not in z.namelist():
-            return normalize_raw_df(pd.DataFrame())
-
-        shared_strings = []
-        if "xl/sharedStrings.xml" in z.namelist():
-            ss_raw = z.read("xl/sharedStrings.xml").decode("utf-8", errors="ignore")
-            si_blocks = re.findall(r"<si\b[^>]*>(.*?)</si>", ss_raw, flags=re.DOTALL)
-            t_re = re.compile(r"<t\b[^>]*>(.*?)</t>", flags=re.DOTALL)
-            shared_strings = ["".join(t_re.findall(b)) for b in si_blocks]
-
-        s_raw = z.read(sheet_path).decode("utf-8", errors="ignore")
-        row_re = re.compile(r"<row\b[^>]*>(.*?)</row>", flags=re.DOTALL)
-        cell_re = re.compile(r'<c\b[^>]*r="([A-Z]+)\d+"([^>]*)>(.*?)</c>', flags=re.DOTALL)
-        v_re = re.compile(r"<v>(.*?)</v>")
-        col_map = {chr(65 + i): i for i in range(14)}
-
-        rows_out = []
-        headers = []
-        for idx_r, r_match in enumerate(row_re.finditer(s_raw)):
-            vals = [None] * 14
-            for c_match in cell_re.finditer(r_match.group(1)):
-                c_idx = col_map.get(c_match.group(1), -1)
-                if 0 <= c_idx < 14:
-                    vm = v_re.search(c_match.group(3))
-                    if vm:
-                        v_txt = vm.group(1)
-                        vals[c_idx] = shared_strings[int(v_txt)] if 't="s"' in c_match.group(2) else v_txt
-            if idx_r == 0:
-                headers = [h or f"Col{i+1}" for i, h in enumerate(vals)]
-            else:
-                rows_out.append(vals)
-
-        if not headers:
-            return normalize_raw_df(pd.DataFrame())
-        return normalize_raw_df(pd.DataFrame(rows_out, columns=headers))
-
-
 @st.cache_data(show_spinner=False, max_entries=10)
 def parse_uploaded_bytes_cached(file_name: str, raw_bytes: bytes, preferred_sheet: str = "") -> pd.DataFrame:
-    """Cached parser: runs ONCE per file upload (~0.5s with calamine)."""
+    """Cached parser: supports wide 69+ / 86+ column Sales Invoice & Current Stock files."""
     name = file_name.lower()
     if name.endswith(".csv"):
         df = pd.read_csv(io.BytesIO(raw_bytes))
         return normalize_raw_df(df)
 
+    # 1) Primary: Rust-based python-calamine (reads 50k+ rows x 86 cols in <1s)
     try:
         xls = pd.ExcelFile(io.BytesIO(raw_bytes), engine="calamine")
         sheet_to_use = xls.sheet_names[0]
@@ -439,19 +478,19 @@ def parse_uploaded_bytes_cached(file_name: str, raw_bytes: bytes, preferred_shee
         df = pd.read_excel(xls, sheet_name=sheet_to_use)
         return normalize_raw_df(df)
     except Exception:
-        if name.endswith(".xlsx"):
-            return fast_regex_read_xlsx(raw_bytes, preferred_sheet)
-        elif name.endswith(".xlsb"):
-            xls = pd.ExcelFile(io.BytesIO(raw_bytes), engine="pyxlsb")
-            sheet_to_use = xls.sheet_names[0]
-            if preferred_sheet:
-                for s in xls.sheet_names:
-                    if s.strip().lower() == preferred_sheet.strip().lower():
-                        sheet_to_use = s
-                        break
-            df = pd.read_excel(xls, sheet_name=sheet_to_use)
-            return normalize_raw_df(df)
-        raise
+        pass
+
+    # 2) Fallback: openpyxl / pyxlsb
+    engine_name = "pyxlsb" if name.endswith(".xlsb") else "openpyxl"
+    xls = pd.ExcelFile(io.BytesIO(raw_bytes), engine=engine_name)
+    sheet_to_use = xls.sheet_names[0]
+    if preferred_sheet:
+        for s in xls.sheet_names:
+            if s.strip().lower() == preferred_sheet.strip().lower():
+                sheet_to_use = s
+                break
+    df = pd.read_excel(xls, sheet_name=sheet_to_use)
+    return normalize_raw_df(df)
 
 
 def deduplicate_sales(df: pd.DataFrame) -> pd.DataFrame:
@@ -465,7 +504,7 @@ def deduplicate_sales(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------
-# GITHUB CLOUD DB PERSISTENCE LAYER (PARALLEL UPLOADS)
+# GITHUB CLOUD DB PERSISTENCE LAYER (SEQUENTIAL + 409 RETRY)
 # ---------------------------------------------------------
 def get_github_config():
     try:
@@ -505,7 +544,6 @@ def gh_download_bytes(cfg: dict, path: str):
 
 
 def gh_upload_bytes(cfg: dict, path: str, content_bytes: bytes, commit_msg: str) -> tuple[bool, str]:
-    import time
     url = f"https://api.github.com/repos/{cfg['repo']}/contents/{path}"
     b64_data = base64.b64encode(content_bytes).decode("utf-8")
     for attempt in range(3):
@@ -528,10 +566,12 @@ def gh_upload_bytes(cfg: dict, path: str, content_bytes: bytes, commit_msg: str)
 
 
 def df_to_parquet_bytes(df: pd.DataFrame) -> bytes:
-    clean = df[RAW_COLS].copy()
-    clean["Date"] = clean["Date"].apply(
-        lambda d: d.isoformat() if pd.notna(d) and isinstance(d, (date, datetime)) else (str(d) if pd.notna(d) and str(d).strip() not in ("", "NaT", "None") else None)
-    )
+    clean = df[RAW_COLS].copy() if not df.empty else pd.DataFrame(columns=RAW_COLS)
+    if not clean.empty:
+        clean["Date"] = clean["Date"].apply(
+            lambda d: d.isoformat() if pd.notna(d) and isinstance(d, (date, datetime))
+            else (str(d) if pd.notna(d) and str(d).strip() not in ("", "NaT", "None") else None)
+        )
     buf = io.BytesIO()
     clean.to_parquet(buf, index=False, compression="snappy")
     return buf.getvalue()
@@ -541,6 +581,8 @@ def parquet_bytes_to_df(raw_bytes: bytes) -> pd.DataFrame:
     if not raw_bytes:
         return add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
     df = pd.read_parquet(io.BytesIO(raw_bytes))
+    if df.empty:
+        return add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
     if "Date" in df.columns:
         parsed_dt = pd.to_datetime(df["Date"], errors="coerce")
         df["Date"] = [d.date() if pd.notna(d) else None for d in parsed_dt]
@@ -606,7 +648,6 @@ def fmt_int_or_blank(val):
 # ULTRA-FAST EXCEL WORKBOOK GENERATOR (~1.5s FOR 220K ROWS)
 # ---------------------------------------------------------
 def inject_vlookup_formulas_into_sheet_xml(sheet_xml_bytes: bytes, last_row: int, style_idx: int) -> bytes:
-    """Injects K:N VLOOKUP formulas into data rows 2..last_row in ~0.3s instead of 50s."""
     if last_row < 2:
         return sheet_xml_bytes
     xml_str = sheet_xml_bytes.decode("utf-8")
@@ -906,7 +947,7 @@ def build_forecasting_workbook(
 
     ws_dash.write("G4", "Shape", fmt_ctrl_lbl)
     ws_dash.merge_range("H4:I4", default_shape, fmt_ctrl_val)
-    ws_dash.data_validation("H4:I4", {"validate": "list", "source": "=List!$E$2:$E$15"})
+    ws_dash.data_validation("H4:I4", {"validate": "list", "source": f"=List!$E$2:$E${len(SHAPE_LIST) + 1}"})
 
     ws_dash.write("K4", "Size", fmt_ctrl_lbl)
     ws_dash.merge_range("L4:M4", default_size, fmt_ctrl_val)
@@ -1098,7 +1139,6 @@ if gh_cfg["enabled"] and not st.session_state["db_loaded"]:
         st.session_state["db_loaded"] = True
         st.session_state["last_sync_ist"] = datetime.now(IST).strftime("%d-%b-%Y %I:%M %p IST")
 
-# Auto-heal stale session state DataFrames if code was updated mid-session
 st.session_state["sales_df"] = ensure_mapped_schema(st.session_state["sales_df"])
 st.session_state["stock_df"] = ensure_mapped_schema(st.session_state["stock_df"])
 
@@ -1107,7 +1147,7 @@ def set_preset_days(days_val: int):
     st.session_state["last_days_input"] = int(days_val)
 
 
-def save_state_to_cloud(action_type: str, filename: str, rows_affected: int, save_sales: bool, save_stock: bool) -> bool:
+def save_state_to_cloud(action_type: str, filename: str, rows_affected: int, save_sales: bool, save_stock: bool, reset_logs: bool = False) -> bool:
     now_str = datetime.now(IST).strftime("%d-%b-%Y %I:%M:%S %p IST")
     new_entry = {
         "Timestamp": now_str,
@@ -1117,7 +1157,11 @@ def save_state_to_cloud(action_type: str, filename: str, rows_affected: int, sav
         "Total Sales DB": len(st.session_state["sales_df"]),
         "Active Stock DB": len(st.session_state["stock_df"]),
     }
-    st.session_state["upload_logs"].insert(0, new_entry)
+    if reset_logs:
+        st.session_state["upload_logs"] = [new_entry]
+    else:
+        st.session_state["upload_logs"].insert(0, new_entry)
+
     st.session_state["ready_excel_bytes"] = None
     st.session_state["ready_excel_key"] = None
 
@@ -1131,6 +1175,7 @@ def save_state_to_cloud(action_type: str, filename: str, rows_affected: int, sav
     if save_stock:
         tasks.append((STOCK_PARQUET_PATH, df_to_parquet_bytes(st.session_state["stock_df"]), f"{action_type}: {filename} ({now_str})"))
 
+    # Sequential commits prevent GitHub API 409 Conflict
     ok_all = True
     for p, b, m in tasks:
         ok, msg = gh_upload_bytes(gh_cfg, p, b, m)
@@ -1200,7 +1245,7 @@ stock_df = st.session_state["stock_df"]
 # =========================================================
 with tab_dash:
     if sales_df.empty and stock_df.empty:
-        st.info("Cloud DB is currently empty. Go to the **📤 Upload & Update DB** tab to upload your Master file or Sales & Stock files.")
+        st.info("Cloud DB is currently empty. Go to the **📤 Upload & Update DB** tab to upload your Sales Invoice and Current Stock files.")
     else:
         valid_mask = sales_df["Date_ord"] > 0 if not sales_df.empty else pd.Series(dtype=bool)
         if not sales_df.empty and valid_mask.any():
@@ -1292,7 +1337,7 @@ with tab_dash:
         daily_sales_rate = win_sales_cost / float(active_days_int) if active_days_int > 0 else 0.0
         overall_pred_days = int(-(-tot_stock_cost // daily_sales_rate)) if daily_sales_rate > 0 else None
 
-        # KPI Metrics ($ + comma + 2 decimals)
+        # KPI Metrics ($ + comma + 2 decimals, responsive widths so numbers never truncate)
         m1, m2, m3, m4, m5 = st.columns([1.05, 0.85, 1.45, 1.05, 0.90])
         m1.metric("Active Stock Pcs", f"{tot_stock_pcs:,}", delta=f"${tot_stock_cost:,.2f}", delta_color="off")
         m2.metric("Avg. Stock Age (Days)", f"{avg_age:,.1f}")
@@ -1503,18 +1548,21 @@ with tab_dash:
                     st.dataframe(styled_shp, use_container_width=True, hide_index=True)
 
 # =========================================================
-# TAB 2: UPLOAD & SAVE TO CLOUD DB (CACHED PARSING)
+# TAB 2: UPLOAD & UPDATE DB (NEW SALES INVOICE & CURRENT STOCK FORMATS)
 # =========================================================
 with tab_upload:
     up_c1, up_c2 = st.columns(2)
 
     with up_c1:
-        st.subheader("1️⃣ Append New Sales File")
-        st.caption("Adds new sales rows below existing Cloud DB sales (`sales.parquet`).")
-        new_sales_up = st.file_uploader("Upload Sales File", type=["xlsx", "xlsb", "csv"], key="up_sales_db")
+        st.subheader("1️⃣ Append New Sales Invoice File")
+        st.caption("Supports `Sales Invoice.xlsx` (`Inv Date`, `Age (In Days)`, `Stone No`, `Cts`, `Cost Amount$`) & appends to Cloud DB.")
+        new_sales_up = st.file_uploader("Upload Sales Invoice File", type=["xlsx", "xlsb", "csv"], key="up_sales_db")
         if new_sales_up is not None:
             parsed_sales = parse_uploaded_bytes_cached(new_sales_up.name, new_sales_up.getvalue(), "sales ")
-            st.write(f"Detected **{len(parsed_sales):,} rows** | Total Cost Amt$: **${parsed_sales['Cost Amt$'].sum():,.2f}**")
+            st.write(
+                f"Detected **{len(parsed_sales):,} rows** | Avg Age: **{parsed_sales['Age'].mean():.1f}d** | "
+                f"Total Cost Amt$: **${parsed_sales['Cost Amt$'].sum():,.2f}**"
+            )
             if st.button("💾 Append & Save Sales to Cloud DB", type="primary", use_container_width=True):
                 with st.spinner("Appending & saving Sales to Cloud DB..."):
                     before_cnt = len(st.session_state["sales_df"])
@@ -1528,12 +1576,15 @@ with tab_upload:
                         st.rerun()
 
     with up_c2:
-        st.subheader("2️⃣ Replace Stock Snapshot")
-        st.caption("Completely replaces active stock (`stock.parquet`) with the new stock file.")
-        new_stock_up = st.file_uploader("Upload Stock File", type=["xlsx", "xlsb", "csv"], key="up_stock_db")
+        st.subheader("2️⃣ Replace Current Stock Snapshot")
+        st.caption("Supports `Current Stock.xlsx` (`Stone ID`, `Weight`, `Age`, `Cost Amount $`, `Upload Date`) & replaces active stock.")
+        new_stock_up = st.file_uploader("Upload Current Stock File", type=["xlsx", "xlsb", "csv"], key="up_stock_db")
         if new_stock_up is not None:
             parsed_stock = parse_uploaded_bytes_cached(new_stock_up.name, new_stock_up.getvalue(), "Stock")
-            st.write(f"Detected **{len(parsed_stock):,} rows** | Total Cost Amt$: **${parsed_stock['Cost Amt$'].sum():,.2f}**")
+            st.write(
+                f"Detected **{len(parsed_stock):,} rows** | Avg Age: **{parsed_stock['Age'].mean():.1f}d** | "
+                f"Total Cost Amt$: **${parsed_stock['Cost Amt$'].sum():,.2f}**"
+            )
             if st.button("🔄 Replace & Save Stock to Cloud DB", type="primary", use_container_width=True):
                 with st.spinner("Replacing Stock in Cloud DB..."):
                     st.session_state["stock_df"] = ensure_mapped_schema(parsed_stock)
@@ -1542,23 +1593,52 @@ with tab_upload:
                         st.rerun()
 
     st.divider()
-    st.subheader("3️⃣ Initial Seed / Overwrite from Existing Master Workbook")
-    st.caption("Upload your full `Inventory Forcasting updated on ...xlsx` (or `.xlsb`) once to initialize both `sales.parquet` and `stock.parquet` in Cloud DB.")
-    master_seed_up = st.file_uploader("Upload Master Workbook (.xlsx / .xlsb)", type=["xlsx", "xlsb"], key="up_master_seed")
-    if master_seed_up is not None:
-        m_bytes = master_seed_up.getvalue()
-        seed_sales = parse_uploaded_bytes_cached(master_seed_up.name, m_bytes, "sales ")
-        seed_stock = parse_uploaded_bytes_cached(master_seed_up.name, m_bytes, "Stock")
-        st.write(f"Master File Contains: **{len(seed_sales):,} Sales rows** & **{len(seed_stock):,} Stock rows**")
-        if st.button("🚀 Seed Both Sales & Stock into Cloud DB", type="primary"):
-            with st.spinner("Uploading Master Sales & Stock Parquet files to Cloud DB..."):
-                if dedup_sales:
-                    seed_sales = deduplicate_sales(seed_sales)
-                st.session_state["sales_df"] = ensure_mapped_schema(seed_sales)
-                st.session_state["stock_df"] = ensure_mapped_schema(seed_stock)
-                if save_state_to_cloud("Seed Master Workbook", master_seed_up.name, len(seed_sales) + len(seed_stock), save_sales=True, save_stock=True):
-                    st.success("Master Workbook successfully saved to Cloud DB!")
+    with st.expander("📦 Optional: Seed / Overwrite from Master Workbook (.xlsx / .xlsb)", expanded=False):
+        st.caption("Upload a full `Inventory Forcasting updated on ...xlsx` containing both `sales ` and `Stock` sheets.")
+        master_seed_up = st.file_uploader("Upload Master Workbook", type=["xlsx", "xlsb"], key="up_master_seed")
+        if master_seed_up is not None:
+            m_bytes = master_seed_up.getvalue()
+            seed_sales = parse_uploaded_bytes_cached(master_seed_up.name, m_bytes, "sales ")
+            seed_stock = parse_uploaded_bytes_cached(master_seed_up.name, m_bytes, "Stock")
+            st.write(f"Master File Contains: **{len(seed_sales):,} Sales rows** & **{len(seed_stock):,} Stock rows**")
+            if st.button("🚀 Seed Both Sales & Stock into Cloud DB", type="primary"):
+                with st.spinner("Uploading Master Sales & Stock Parquet files to Cloud DB..."):
+                    if dedup_sales:
+                        seed_sales = deduplicate_sales(seed_sales)
+                    st.session_state["sales_df"] = ensure_mapped_schema(seed_sales)
+                    st.session_state["stock_df"] = ensure_mapped_schema(seed_stock)
+                    if save_state_to_cloud("Seed Master Workbook", master_seed_up.name, len(seed_sales) + len(seed_stock), save_sales=True, save_stock=True):
+                        st.success("Master Workbook successfully saved to Cloud DB!")
+                        st.rerun()
+
+    st.divider()
+    st.subheader("🗑️ Clear Cloud Database")
+    st.markdown('<div class="danger-box">', unsafe_allow_html=True)
+    confirm_clear = st.checkbox("Confirm permanent clear of selected Cloud DB records", key="confirm_db_clear")
+    clr_c1, clr_c2, clr_c3 = st.columns(3)
+    with clr_c1:
+        if st.button("🗑️ Clear ALL DB (Sales + Stock + Log)", disabled=not confirm_clear, use_container_width=True):
+            with st.spinner("Clearing Sales, Stock & Logs from Cloud DB..."):
+                st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                if save_state_to_cloud("Clear Full DB", "ALL", 0, save_sales=True, save_stock=True, reset_logs=True):
+                    st.success("Cloud DB completely cleared! You can now upload fresh Sales & Stock files.")
                     st.rerun()
+    with clr_c2:
+        if st.button("🧹 Clear Sales DB Only", disabled=not confirm_clear, use_container_width=True):
+            with st.spinner("Clearing Sales DB..."):
+                st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                if save_state_to_cloud("Clear Sales DB", "sales.parquet", 0, save_sales=True, save_stock=False):
+                    st.success("Sales DB cleared!")
+                    st.rerun()
+    with clr_c3:
+        if st.button("🧹 Clear Stock DB Only", disabled=not confirm_clear, use_container_width=True):
+            with st.spinner("Clearing Stock DB..."):
+                st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                if save_state_to_cloud("Clear Stock DB", "stock.parquet", 0, save_sales=False, save_stock=True):
+                    st.success("Stock DB cleared!")
+                    st.rerun()
+    st.markdown("</div>", unsafe_allow_html=True)
 
 # =========================================================
 # TAB 3: UPLOAD LOG & ZIP BACKUP / RESTORE
