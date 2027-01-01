@@ -193,6 +193,167 @@ st.markdown(
         border: 1px solid #21262d !important;
         border-radius: 10px !important;
     }
+    /* Custom High-Contrast Sticky Matrix Tables */
+    .inv-matrix-wrap {
+        width: 100%;
+        max-height: 540px;
+        overflow: auto;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        background-color: #000000;
+        margin-bottom: 18px;
+    }
+    .inv-sub-wrap {
+        width: 100%;
+        overflow: auto;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        background-color: #000000;
+    }
+    table.inv-matrix-tbl {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+        font-size: 13px;
+        color: #f0f6fc;
+    }
+    table.inv-matrix-tbl th,
+    table.inv-matrix-tbl td {
+        padding: 7px 10px;
+        border-bottom: 1px solid #1f242c;
+        border-right: 1px solid #1a1f26;
+        white-space: nowrap;
+    }
+    /* Sticky Top Headers */
+    table.inv-matrix-tbl thead tr.hdr-r1 th {
+        position: sticky;
+        top: 0;
+        z-index: 6;
+        height: 34px;
+        background-color: #161b22 !important;
+        border-bottom: 1px solid #30363d;
+    }
+    table.inv-matrix-tbl thead tr.hdr-r2 th {
+        position: sticky;
+        top: 34px;
+        z-index: 6;
+        background-color: #0d1117 !important;
+        border-bottom: 2px solid #30363d;
+    }
+    /* Clarity Group Headers: CENTER + BOLD */
+    table.inv-matrix-tbl th.clar-hdr {
+        text-align: center !important;
+        font-weight: 700 !important;
+        font-size: 14px !important;
+        color: #ffd700 !important;
+        letter-spacing: 0.4px;
+    }
+    table.inv-matrix-tbl th.tot-grp-hdr {
+        background-color: #132033 !important;
+        color: #79c0ff !important;
+    }
+    table.inv-matrix-tbl th.sub-hdr,
+    table.inv-matrix-tbl th.sub-hdr-single {
+        text-align: center !important;
+        font-weight: 700 !important;
+        font-size: 12px !important;
+        color: #c9d1d9 !important;
+        line-height: 1.25;
+    }
+    table.inv-matrix-tbl th.tot-sub-hdr {
+        background-color: #101926 !important;
+        color: #79c0ff !important;
+    }
+    /* Color / Shape / Color Group Left Column: STICKY LEFT + BOLD */
+    table.inv-matrix-tbl th.col-color-hdr {
+        position: sticky;
+        left: 0;
+        top: 0;
+        z-index: 8;
+        min-width: 108px;
+        text-align: center !important;
+        font-weight: 700 !important;
+        font-size: 13px !important;
+        background-color: #161b22 !important;
+        color: #ffffff !important;
+        border-right: 2px solid #30363d !important;
+        border-bottom: 2px solid #30363d !important;
+    }
+    table.inv-matrix-tbl td.col-color-cell {
+        position: sticky;
+        left: 0;
+        z-index: 4;
+        min-width: 108px;
+        text-align: center !important;
+        font-weight: 700 !important;
+        background-color: #0d1117 !important;
+        color: #ffffff !important;
+        border-right: 2px solid #30363d !important;
+    }
+    table.inv-matrix-tbl td.num {
+        text-align: right;
+        background-color: #000000;
+    }
+    table.inv-matrix-tbl td.ctr {
+        text-align: center;
+        background-color: #000000;
+    }
+    table.inv-matrix-tbl td.tot-col {
+        background-color: #080d16;
+        font-weight: 600;
+    }
+    table.inv-matrix-tbl td.age-cell {
+        color: #c9d1d9;
+    }
+    table.inv-matrix-tbl .grp-end {
+        border-right: 2px solid #30363d !important;
+    }
+    table.inv-matrix-tbl tbody tr.data-row:hover td {
+        background-color: #111927 !important;
+    }
+    table.inv-matrix-tbl tbody tr.data-row:hover td.col-color-cell {
+        background-color: #162235 !important;
+    }
+    /* Fixed (Sticky Bottom) Total Row: BOLD + Highlighted */
+    table.inv-matrix-tbl tfoot tr.total-row td {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        font-weight: 700 !important;
+        font-size: 13.5px !important;
+        background-color: #132033 !important;
+        color: #ffffff !important;
+        border-top: 2px solid #58a6ff !important;
+        border-bottom: none !important;
+    }
+    table.inv-matrix-tbl tfoot td.total-corner {
+        position: sticky;
+        left: 0;
+        bottom: 0;
+        z-index: 7;
+        background-color: #132033 !important;
+        color: #ffd700 !important;
+        font-weight: 700 !important;
+        border-right: 2px solid #30363d !important;
+        border-top: 2px solid #58a6ff !important;
+    }
+    /* Inventory Days Status Colors */
+    table.inv-matrix-tbl td.inv-days-high {
+        color: #ff7b72 !important;
+        font-weight: 700 !important;
+    }
+    table.inv-matrix-tbl td.inv-days-ok {
+        color: #79c0ff !important;
+        font-weight: 700 !important;
+    }
+    table.inv-matrix-tbl td.inv-nostock {
+        color: #6e7681 !important;
+    }
+    table.inv-matrix-tbl td.inv-nosale {
+        color: #d2a8ff !important;
+        font-weight: 600 !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -783,6 +944,166 @@ def fmt_int_or_blank(val):
     if isinstance(val, (int, float)) and pd.notna(val):
         return f"{int(round(val)):,}"
     return ""
+
+
+def render_forecasting_matrix_html(matrix_rows: list, dash_colors: list, dash_clarities: list) -> str:
+    row_labels = dash_colors + ["Total"]
+
+    def _fmt_int(v):
+        if isinstance(v, (int, float, np.integer, np.floating)) and pd.notna(v):
+            return f"{int(round(v)):,}"
+        return "-"
+
+    def _fmt_amt(v):
+        if isinstance(v, (int, float, np.integer, np.floating)) and pd.notna(v):
+            return f"${float(v):,.2f}"
+        return "$0.00"
+
+    def _days_cell(v):
+        if isinstance(v, (int, float, np.integer, np.floating)) and pd.notna(v):
+            cls = "inv-days-high" if v > 90 else "inv-days-ok"
+            return f'<td class="num grp-end {cls}">{int(round(v)):,}</td>'
+        if v == "No Stock":
+            return '<td class="num grp-end inv-nostock">No Stock</td>'
+        if v == "No Sale":
+            return '<td class="num grp-end inv-nosale">No Sale</td>'
+        return '<td class="num grp-end"></td>'
+
+    hdr_row1 = ['<th class="col-color-hdr" rowspan="2">Color</th>']
+    for clar in dash_clarities:
+        hdr_row1.append(f'<th class="clar-hdr grp-end" colspan="4">{html.escape(clar)}</th>')
+    hdr_row1.append('<th class="clar-hdr tot-grp-hdr" colspan="3">Total</th>')
+
+    hdr_row2 = []
+    for _ in dash_clarities:
+        hdr_row2.append('<th class="sub-hdr">Inventory<br>Pcs</th>')
+        hdr_row2.append('<th class="sub-hdr">Inventory<br>Age</th>')
+        hdr_row2.append('<th class="sub-hdr">Cost Amount $</th>')
+        hdr_row2.append('<th class="sub-hdr grp-end">Inventory<br>Days</th>')
+    hdr_row2.append('<th class="sub-hdr tot-sub-hdr">Inventory<br>Pcs</th>')
+    hdr_row2.append('<th class="sub-hdr tot-sub-hdr">Inventory<br>Age</th>')
+    hdr_row2.append('<th class="sub-hdr tot-sub-hdr">Cost Amount $</th>')
+
+    body_trs = []
+    total_tr = ""
+    for idx_r, (lbl, row) in enumerate(zip(row_labels, matrix_rows)):
+        is_total = (idx_r == len(row_labels) - 1)
+        cells = [
+            '<td class="col-color-cell total-corner">Total</td>'
+            if is_total else f'<td class="col-color-cell">{html.escape(lbl)}</td>'
+        ]
+        for c_i in range(len(dash_clarities)):
+            base = c_i * 4
+            pcs_v, age_v, cost_v, days_v = row[base], row[base + 1], row[base + 2], row[base + 3]
+            cells.append(f'<td class="num">{_fmt_int(pcs_v)}</td>')
+            cells.append(f'<td class="num age-cell">{_fmt_int(age_v)}</td>')
+            cells.append(f'<td class="num">{_fmt_amt(cost_v)}</td>')
+            cells.append('<td class="num grp-end"></td>' if is_total else _days_cell(days_v))
+
+        t_pcs, t_age, t_cost = row[28], row[29], row[30]
+        cells.append(f'<td class="num tot-col">{_fmt_int(t_pcs)}</td>')
+        cells.append(f'<td class="num tot-col age-cell">{_fmt_int(t_age)}</td>')
+        cells.append(f'<td class="num tot-col">{_fmt_amt(t_cost)}</td>')
+
+        tr_html = f'<tr class="{"total-row" if is_total else "data-row"}">{"".join(cells)}</tr>'
+        if is_total:
+            total_tr = tr_html
+        else:
+            body_trs.append(tr_html)
+
+    return (
+        '<div class="inv-matrix-wrap">'
+        '<table class="inv-matrix-tbl">'
+        f'<thead><tr class="hdr-r1">{"".join(hdr_row1)}</tr><tr class="hdr-r2">{"".join(hdr_row2)}</tr></thead>'
+        f'<tbody>{"".join(body_trs)}</tbody>'
+        f'<tfoot>{total_tr}</tfoot>'
+        '</table></div>'
+    )
+
+
+def render_group_table_html(grp_rows: list, group_clarities: list) -> str:
+    hdrs = ['<th class="col-color-hdr">Color Group</th>'] + [
+        f'<th class="clar-hdr">{html.escape(c)}</th>' for c in group_clarities
+    ]
+    trs = []
+    for r in grp_rows:
+        tds = [f'<td class="col-color-cell">{html.escape(str(r["Color Group"]))}</td>']
+        for c in group_clarities:
+            v = r.get(c, "")
+            if isinstance(v, (int, float, np.integer, np.floating)) and pd.notna(v):
+                cls = "inv-days-high" if v > 90 else "inv-days-ok"
+                tds.append(f'<td class="ctr {cls}">{int(round(v)):,}</td>')
+            else:
+                tds.append('<td class="ctr inv-nostock">-</td>')
+        trs.append(f'<tr class="data-row">{"".join(tds)}</tr>')
+    return (
+        '<div class="inv-sub-wrap">'
+        '<table class="inv-matrix-tbl">'
+        f'<thead><tr class="hdr-r1">{"".join(hdrs)}</tr></thead>'
+        f'<tbody>{"".join(trs)}</tbody>'
+        '</table></div>'
+    )
+
+
+def render_shape_table_html(shp_rows: list, sale_col_name: str, active_days_int: int) -> str:
+    hdrs = [
+        '<th class="col-color-hdr">Shape</th>',
+        '<th class="sub-hdr-single">Stock Pcs</th>',
+        '<th class="sub-hdr-single">Stock Cost ($)</th>',
+        f'<th class="sub-hdr-single">{html.escape(sale_col_name)}</th>',
+        '<th class="sub-hdr-single">Daily Sale ($/d)</th>',
+        '<th class="sub-hdr-single">Inventory Days</th>',
+    ]
+    trs = []
+    tot_pcs, tot_cost, tot_sale = 0, 0.0, 0.0
+    for r in shp_rows:
+        tot_pcs += int(r["Stock Pcs"])
+        tot_cost += float(r["Stock Cost ($)"])
+        tot_sale += float(r[sale_col_name])
+        d_val = r["Inventory Days"]
+        if isinstance(d_val, (int, float, np.integer, np.floating)):
+            d_cls = "inv-days-high" if d_val > 90 else "inv-days-ok"
+            d_txt = f"{int(round(d_val)):,}"
+        else:
+            d_cls = "inv-nosale"
+            d_txt = html.escape(str(d_val))
+        tds = [
+            f'<td class="col-color-cell">{html.escape(str(r["Shape"]))}</td>',
+            f'<td class="num">{int(r["Stock Pcs"]):,}</td>',
+            f'<td class="num">${float(r["Stock Cost ($)"]):,.2f}</td>',
+            f'<td class="num">${float(r[sale_col_name]):,.2f}</td>',
+            f'<td class="num">${float(r["Daily Sale ($/d)"]):,.2f}</td>',
+            f'<td class="num {d_cls}">{d_txt}</td>',
+        ]
+        trs.append(f'<tr class="data-row">{"".join(tds)}</tr>')
+
+    tot_daily = tot_sale / float(active_days_int) if active_days_int > 0 else 0.0
+    if tot_daily > 0:
+        tot_days = int(-(-tot_cost // tot_daily))
+        tot_d_cls = "inv-days-high" if tot_days > 90 else "inv-days-ok"
+        tot_d_txt = f"{tot_days:,}"
+    else:
+        tot_d_cls = "inv-nosale"
+        tot_d_txt = "No Sale"
+
+    tfoot_tr = (
+        '<tr class="total-row">'
+        '<td class="col-color-cell total-corner">Total</td>'
+        f'<td class="num">{tot_pcs:,}</td>'
+        f'<td class="num">${tot_cost:,.2f}</td>'
+        f'<td class="num">${tot_sale:,.2f}</td>'
+        f'<td class="num">${tot_daily:,.2f}</td>'
+        f'<td class="num {tot_d_cls}">{tot_d_txt}</td>'
+        '</tr>'
+    )
+    return (
+        '<div class="inv-sub-wrap" style="max-height: 360px;">'
+        '<table class="inv-matrix-tbl">'
+        f'<thead><tr class="hdr-r1">{"".join(hdrs)}</tr></thead>'
+        f'<tbody>{"".join(trs)}</tbody>'
+        f'<tfoot>{tfoot_tr}</tfoot>'
+        '</table></div>'
+    )
 
 
 # ---------------------------------------------------------
@@ -1602,26 +1923,12 @@ with tab_dash:
             tot_row.extend([grand_pcs, grand_age_avg, grand_cost])
             matrix_rows.append(tot_row)
 
-            df_preview = pd.DataFrame(
-                matrix_rows,
-                index=pd.Index(DASH_COLORS + ["Total"], name="Color"),
-                columns=multi_cols,
+            st.markdown(
+                render_forecasting_matrix_html(matrix_rows, DASH_COLORS, DASH_CLARITIES),
+                unsafe_allow_html=True,
             )
 
-            fmt_dict = {}
-            for clar in DASH_CLARITIES:
-                fmt_dict[(clar, "Inventory Pcs")] = fmt_int_or_blank
-                fmt_dict[(clar, "Inventory Age")] = fmt_int_or_blank
-                fmt_dict[(clar, "Cost Amount $")] = fmt_dollar
-            fmt_dict[("Total", "Inventory Pcs")] = fmt_int_or_blank
-            fmt_dict[("Total", "Inventory Age")] = fmt_int_or_blank
-            fmt_dict[("Total", "Cost Amount $")] = fmt_dollar
-
-            days_subset = [(c, "Inventory Days") for c in DASH_CLARITIES]
-            styled_preview = apply_cell_style(df_preview.style.format(fmt_dict, na_rep=""), style_inventory_days, subset=days_subset)
-            st.dataframe(styled_preview, use_container_width=True)
-
-            g_col1, g_col2 = st.columns([1.05, 1.35])
+            g_col1, g_col2 = st.columns([0.95, 1.45])
             with g_col1:
                 active_size_grp = dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
                 st.subheader(f"Inventory Days by Group — {active_size_grp}")
@@ -1645,9 +1952,39 @@ with tab_dash:
                             g_row[g_clar] = int(-(-g_cost // (g_sl_cost / float(active_days_int))))
                     grp_rows.append(g_row)
 
-                df_grp_preview = pd.DataFrame(grp_rows).set_index("Color Group")
-                styled_grp = apply_cell_style(df_grp_preview.style, style_inventory_days)
-                st.dataframe(styled_grp, use_container_width=True)
+                st.markdown(
+                    render_group_table_html(grp_rows, GROUP_CLARITIES),
+                    unsafe_allow_html=True,
+                )
+
+            with g_col2:
+                st.subheader(f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)")
+                st_shp_grp = stock_df.groupby("Shape", as_index=False).agg(pcs=("Pcs", "sum"), cost=("Cost Amt$", "sum"))
+                st_shp_map = {r.Shape: (int(r.pcs), float(r.cost)) for r in st_shp_grp.itertuples(index=False)}
+                sl_shp_map = win_sales.groupby("Shape")["Cost Amt$"].sum().to_dict() if not win_sales.empty else {}
+
+                sale_col_name = f"{active_days_int}d Sale ($)"
+                shp_rows = []
+                for shp in SHAPE_LIST:
+                    s_pcs, s_cost = st_shp_map.get(shp, (0, 0.0))
+                    if s_pcs == 0 and s_cost == 0:
+                        continue
+                    s_sl_cost = float(sl_shp_map.get(shp, 0.0))
+                    s_daily = s_sl_cost / float(active_days_int) if active_days_int > 0 else 0.0
+                    s_days = int(-(-s_cost // s_daily)) if s_daily > 0 else "No Sale"
+                    shp_rows.append({
+                        "Shape": shp,
+                        "Stock Pcs": s_pcs,
+                        "Stock Cost ($)": round(s_cost, 2),
+                        sale_col_name: round(s_sl_cost, 2),
+                        "Daily Sale ($/d)": round(s_daily, 2),
+                        "Inventory Days": s_days,
+                    })
+                if shp_rows:
+                    st.markdown(
+                        render_shape_table_html(shp_rows, sale_col_name, active_days_int),
+                        unsafe_allow_html=True,
+                    )
 
             with g_col2:
                 st.subheader(f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)")
