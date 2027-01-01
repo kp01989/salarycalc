@@ -338,21 +338,86 @@ st.markdown(
         border-right: 2px solid #30363d !important;
         border-top: 2px solid #58a6ff !important;
     }
-    /* Inventory Days Status Colors */
-    table.inv-matrix-tbl td.inv-days-high {
-        color: #ff7b72 !important;
+    /* Months Remaining Legend Bar */
+    .inv-legend-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+        background-color: #0a0f18;
+        border: 1px solid #21262d;
+        border-radius: 10px;
+        padding: 9px 14px;
+        margin: 4px 0 12px 0;
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+        font-size: 12.5px;
+    }
+    .inv-legend-title {
+        color: #8b949e !important;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        font-size: 11.5px;
+        margin-right: 4px;
+    }
+    .inv-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #e6edf3 !important;
+        font-weight: 600;
+    }
+    .inv-legend-item small {
+        color: #8b949e !important;
+        font-weight: 400;
+        font-size: 11px;
+    }
+    .inv-swatch {
+        display: inline-block;
+        width: 13px;
+        height: 13px;
+        border-radius: 3px;
+        flex-shrink: 0;
+    }
+    .sw-1-3    { background-color: #22c55e; }
+    .sw-3-5    { background-color: #eab308; }
+    .sw-6-8    { background-color: #e69138; }
+    .sw-9-11   { background-color: #f97316; }
+    .sw-12p    { background-color: #ef4444; }
+    .sw-nosale { background-color: #94a3b8; }
+
+    /* 6-Tier Inventory Remaining Cell Colors */
+    table.inv-matrix-tbl td.inv-m-1-3 {
+        background-color: rgba(34, 197, 94, 0.16) !important;
+        color: #4ade80 !important;
         font-weight: 700 !important;
     }
-    table.inv-matrix-tbl td.inv-days-ok {
-        color: #79c0ff !important;
+    table.inv-matrix-tbl td.inv-m-3-5 {
+        background-color: rgba(234, 179, 8, 0.16) !important;
+        color: #facc15 !important;
         font-weight: 700 !important;
+    }
+    table.inv-matrix-tbl td.inv-m-6-8 {
+        background-color: rgba(230, 145, 56, 0.18) !important;
+        color: #f6ad55 !important;
+        font-weight: 700 !important;
+    }
+    table.inv-matrix-tbl td.inv-m-9-11 {
+        background-color: rgba(249, 115, 22, 0.22) !important;
+        color: #fb923c !important;
+        font-weight: 700 !important;
+    }
+    table.inv-matrix-tbl td.inv-m-12p {
+        background-color: rgba(239, 68, 68, 0.22) !important;
+        color: #f87171 !important;
+        font-weight: 700 !important;
+    }
+    table.inv-matrix-tbl td.inv-m-nosale {
+        background-color: rgba(148, 163, 184, 0.16) !important;
+        color: #94a3b8 !important;
+        font-weight: 600 !important;
     }
     table.inv-matrix-tbl td.inv-nostock {
         color: #6e7681 !important;
-    }
-    table.inv-matrix-tbl td.inv-nosale {
-        color: #d2a8ff !important;
-        font-weight: 600 !important;
     }
     </style>
     """,
@@ -685,7 +750,6 @@ def stream_fast_xlsx_only_target_cols(file_bytes: bytes, preferred_sheet: str = 
                         if h_clean and h_clean not in hdr_by_lower:
                             hdr_by_lower[h_clean] = (col_b, h_val.strip())
 
-                    # Select ONLY the 9-10 winning columns (skipping all other 60-77 columns)
                     for target, aliases in COL_ALIASES.items():
                         for a in aliases:
                             if a in hdr_by_lower:
@@ -762,7 +826,7 @@ def parse_uploaded_file_fast(uploaded_file, preferred_sheet: str = "") -> pd.Dat
         df = pd.read_csv(io.BytesIO(raw_bytes))
         return normalize_raw_df(df)
 
-    # 1) Primary for .xlsx: Chunked 9-column byte-stream XML parser (~1.5s for 16MB, ~5s for 65MB, <50MB RAM)
+    # 1) Primary for .xlsx: Chunked 9-column byte-stream XML parser
     if name.endswith(".xlsx"):
         try:
             df_stream = stream_fast_xlsx_only_target_cols(raw_bytes, preferred_sheet)
@@ -913,41 +977,59 @@ def load_all_from_cloud_db(cfg: dict):
 
 
 # ---------------------------------------------------------
-# STYLING HELPERS ($ + COMMA + 2 DECIMALS)
+# 6-TIER COLOR HEATMAP & STICKY HTML TABLE RENDERERS
 # ---------------------------------------------------------
-def style_inventory_days(val):
-    if isinstance(val, (int, float)):
-        if val > 90:
-            return "color: #ff7b72; font-weight: 600;"
-        return "color: #79c0ff; font-weight: 600;"
-    if val == "No Stock":
-        return "color: #8b949e;"
-    if val == "No Sale":
-        return "color: #d2a8ff;"
+def get_inv_tier_class(days_val) -> str:
+    if isinstance(days_val, (int, float, np.integer, np.floating)) and pd.notna(days_val):
+        d = float(days_val)
+        if d <= 90:
+            return "inv-m-1-3"
+        elif d < 180:
+            return "inv-m-3-5"
+        elif d < 270:
+            return "inv-m-6-8"
+        elif d < 360:
+            return "inv-m-9-11"
+        else:
+            return "inv-m-12p"
+    if days_val == "No Sale":
+        return "inv-m-nosale"
+    if days_val == "No Stock":
+        return "inv-nostock"
     return ""
 
 
-def apply_cell_style(styler, func, subset=None):
-    if hasattr(styler, "map"):
-        return styler.map(func, subset=subset) if subset is not None else styler.map(func)
-    legacy_fn = getattr(styler, "applymap")
-    return legacy_fn(func, subset=subset) if subset is not None else legacy_fn(func)
+def format_inv_runout(days_val, unit: str = "Days") -> tuple[str, str]:
+    if isinstance(days_val, (int, float, np.integer, np.floating)) and pd.notna(days_val):
+        d = int(round(float(days_val)))
+        m = float(days_val) / 30.0
+        if unit == "Months":
+            return f"{m:.1f}m", f"{d:,} days ({m:.1f} months)"
+        return f"{d:,}", f"{d:,} days ({m:.1f} months)"
+    if days_val == "No Sale":
+        return "No sales", "No sales in selected period"
+    if days_val == "No Stock":
+        return "No Stock", "No active stock"
+    return "-", ""
 
 
-def fmt_dollar(val):
-    if isinstance(val, (int, float)) and pd.notna(val):
-        return f"${val:,.2f}"
-    return val
+def render_months_legend_html() -> str:
+    return """
+    <div class="inv-legend-bar">
+      <span class="inv-legend-title">MONTHS OF INVENTORY REMAINING AT CURRENT SELL RATE:</span>
+      <span class="inv-legend-item"><span class="inv-swatch sw-1-3"></span>1–3m <small>(≤90d)</small></span>
+      <span class="inv-legend-item"><span class="inv-swatch sw-3-5"></span>3–5m <small>(91–179d)</small></span>
+      <span class="inv-legend-item"><span class="inv-swatch sw-6-8"></span>6–8m <small>(180–269d)</small></span>
+      <span class="inv-legend-item"><span class="inv-swatch sw-9-11"></span>9–11m <small>(270–359d)</small></span>
+      <span class="inv-legend-item"><span class="inv-swatch sw-12p"></span>12m+ <small>(360d+)</small></span>
+      <span class="inv-legend-item"><span class="inv-swatch sw-nosale"></span>No sales</span>
+    </div>
+    """
 
 
-def fmt_int_or_blank(val):
-    if isinstance(val, (int, float)) and pd.notna(val):
-        return f"{int(round(val)):,}"
-    return ""
-
-
-def render_forecasting_matrix_html(matrix_rows: list, dash_colors: list, dash_clarities: list) -> str:
+def render_forecasting_matrix_html(matrix_rows: list, dash_colors: list, dash_clarities: list, unit: str = "Days") -> str:
     row_labels = dash_colors + ["Total"]
+    runout_hdr = "Inventory<br>Months" if unit == "Months" else "Inventory<br>Days"
 
     def _fmt_int(v):
         if isinstance(v, (int, float, np.integer, np.floating)) and pd.notna(v):
@@ -960,14 +1042,10 @@ def render_forecasting_matrix_html(matrix_rows: list, dash_colors: list, dash_cl
         return "$0.00"
 
     def _days_cell(v):
-        if isinstance(v, (int, float, np.integer, np.floating)) and pd.notna(v):
-            cls = "inv-days-high" if v > 90 else "inv-days-ok"
-            return f'<td class="num grp-end {cls}">{int(round(v)):,}</td>'
-        if v == "No Stock":
-            return '<td class="num grp-end inv-nostock">No Stock</td>'
-        if v == "No Sale":
-            return '<td class="num grp-end inv-nosale">No Sale</td>'
-        return '<td class="num grp-end"></td>'
+        cls = get_inv_tier_class(v)
+        txt, tip = format_inv_runout(v, unit)
+        tip_attr = f' title="{html.escape(tip)}"' if tip else ""
+        return f'<td class="num grp-end {cls}"{tip_attr}>{html.escape(txt)}</td>'
 
     hdr_row1 = ['<th class="col-color-hdr" rowspan="2">Color</th>']
     for clar in dash_clarities:
@@ -979,7 +1057,7 @@ def render_forecasting_matrix_html(matrix_rows: list, dash_colors: list, dash_cl
         hdr_row2.append('<th class="sub-hdr">Inventory<br>Pcs</th>')
         hdr_row2.append('<th class="sub-hdr">Inventory<br>Age</th>')
         hdr_row2.append('<th class="sub-hdr">Cost Amount $</th>')
-        hdr_row2.append('<th class="sub-hdr grp-end">Inventory<br>Days</th>')
+        hdr_row2.append(f'<th class="sub-hdr grp-end">{runout_hdr}</th>')
     hdr_row2.append('<th class="sub-hdr tot-sub-hdr">Inventory<br>Pcs</th>')
     hdr_row2.append('<th class="sub-hdr tot-sub-hdr">Inventory<br>Age</th>')
     hdr_row2.append('<th class="sub-hdr tot-sub-hdr">Cost Amount $</th>')
@@ -1021,7 +1099,7 @@ def render_forecasting_matrix_html(matrix_rows: list, dash_colors: list, dash_cl
     )
 
 
-def render_group_table_html(grp_rows: list, group_clarities: list) -> str:
+def render_group_table_html(grp_rows: list, group_clarities: list, unit: str = "Days") -> str:
     hdrs = ['<th class="col-color-hdr">Color Group</th>'] + [
         f'<th class="clar-hdr">{html.escape(c)}</th>' for c in group_clarities
     ]
@@ -1030,11 +1108,13 @@ def render_group_table_html(grp_rows: list, group_clarities: list) -> str:
         tds = [f'<td class="col-color-cell">{html.escape(str(r["Color Group"]))}</td>']
         for c in group_clarities:
             v = r.get(c, "")
-            if isinstance(v, (int, float, np.integer, np.floating)) and pd.notna(v):
-                cls = "inv-days-high" if v > 90 else "inv-days-ok"
-                tds.append(f'<td class="ctr {cls}">{int(round(v)):,}</td>')
-            else:
+            if v == "" or pd.isna(v):
                 tds.append('<td class="ctr inv-nostock">-</td>')
+            else:
+                cls = get_inv_tier_class(v)
+                txt, tip = format_inv_runout(v, unit)
+                tip_attr = f' title="{html.escape(tip)}"' if tip else ""
+                tds.append(f'<td class="ctr {cls}"{tip_attr}>{html.escape(txt)}</td>')
         trs.append(f'<tr class="data-row">{"".join(tds)}</tr>')
     return (
         '<div class="inv-sub-wrap">'
@@ -1045,14 +1125,15 @@ def render_group_table_html(grp_rows: list, group_clarities: list) -> str:
     )
 
 
-def render_shape_table_html(shp_rows: list, sale_col_name: str, active_days_int: int) -> str:
+def render_shape_table_html(shp_rows: list, sale_col_name: str, active_days_int: int, unit: str = "Days") -> str:
+    runout_col = "Inventory Months" if unit == "Months" else "Inventory Days"
     hdrs = [
         '<th class="col-color-hdr">Shape</th>',
         '<th class="sub-hdr-single">Stock Pcs</th>',
         '<th class="sub-hdr-single">Stock Cost ($)</th>',
         f'<th class="sub-hdr-single">{html.escape(sale_col_name)}</th>',
         '<th class="sub-hdr-single">Daily Sale ($/d)</th>',
-        '<th class="sub-hdr-single">Inventory Days</th>',
+        f'<th class="sub-hdr-single">{runout_col}</th>',
     ]
     trs = []
     tot_pcs, tot_cost, tot_sale = 0, 0.0, 0.0
@@ -1061,30 +1142,24 @@ def render_shape_table_html(shp_rows: list, sale_col_name: str, active_days_int:
         tot_cost += float(r["Stock Cost ($)"])
         tot_sale += float(r[sale_col_name])
         d_val = r["Inventory Days"]
-        if isinstance(d_val, (int, float, np.integer, np.floating)):
-            d_cls = "inv-days-high" if d_val > 90 else "inv-days-ok"
-            d_txt = f"{int(round(d_val)):,}"
-        else:
-            d_cls = "inv-nosale"
-            d_txt = html.escape(str(d_val))
+        d_cls = get_inv_tier_class(d_val)
+        d_txt, d_tip = format_inv_runout(d_val, unit)
+        tip_attr = f' title="{html.escape(d_tip)}"' if d_tip else ""
         tds = [
             f'<td class="col-color-cell">{html.escape(str(r["Shape"]))}</td>',
             f'<td class="num">{int(r["Stock Pcs"]):,}</td>',
             f'<td class="num">${float(r["Stock Cost ($)"]):,.2f}</td>',
             f'<td class="num">${float(r[sale_col_name]):,.2f}</td>',
             f'<td class="num">${float(r["Daily Sale ($/d)"]):,.2f}</td>',
-            f'<td class="num {d_cls}">{d_txt}</td>',
+            f'<td class="num {d_cls}"{tip_attr}>{html.escape(d_txt)}</td>',
         ]
         trs.append(f'<tr class="data-row">{"".join(tds)}</tr>')
 
     tot_daily = tot_sale / float(active_days_int) if active_days_int > 0 else 0.0
-    if tot_daily > 0:
-        tot_days = int(-(-tot_cost // tot_daily))
-        tot_d_cls = "inv-days-high" if tot_days > 90 else "inv-days-ok"
-        tot_d_txt = f"{tot_days:,}"
-    else:
-        tot_d_cls = "inv-nosale"
-        tot_d_txt = "No Sale"
+    tot_days_val = int(-(-tot_cost // tot_daily)) if tot_daily > 0 else "No Sale"
+    tot_d_cls = get_inv_tier_class(tot_days_val)
+    tot_d_txt, tot_d_tip = format_inv_runout(tot_days_val, unit)
+    tot_tip_attr = f' title="{html.escape(tot_d_tip)}"' if tot_d_tip else ""
 
     tfoot_tr = (
         '<tr class="total-row">'
@@ -1093,7 +1168,7 @@ def render_shape_table_html(shp_rows: list, sale_col_name: str, active_days_int:
         f'<td class="num">${tot_cost:,.2f}</td>'
         f'<td class="num">${tot_sale:,.2f}</td>'
         f'<td class="num">${tot_daily:,.2f}</td>'
-        f'<td class="num {tot_d_cls}">{tot_d_txt}</td>'
+        f'<td class="num {tot_d_cls}"{tot_tip_attr}>{html.escape(tot_d_txt)}</td>'
         '</tr>'
     )
     return (
@@ -1497,18 +1572,25 @@ def build_forecasting_workbook(
     ws_dash.write_formula(22, 31, '=IFERROR(AVERAGE(AF10:AF22),"")', fmt_btot_age)
     ws_dash.write_formula(22, 32, "=SUM(AG10:AG22)", fmt_btot_cost)
 
-    cf_green = wb.add_format({"bold": True, "font_color": "#00B050"})
-    cf_red = wb.add_format({"bold": True, "font_color": "#FF0000"})
+    # Matching 6-tier conditional formatting in Excel
+    cf_1_3 = wb.add_format({"bold": True, "font_color": "#008000", "bg_color": "#D9F7E4"})
+    cf_3_5 = wb.add_format({"bold": True, "font_color": "#9C6500", "bg_color": "#FFF2CC"})
+    cf_6_8 = wb.add_format({"bold": True, "font_color": "#B45309", "bg_color": "#FDE6C4"})
+    cf_9_11 = wb.add_format({"bold": True, "font_color": "#C2410C", "bg_color": "#FBD3B6"})
+    cf_12p = wb.add_format({"bold": True, "font_color": "#C00000", "bg_color": "#FADBD8"})
     cf_nostock = wb.add_format({"bold": True, "font_color": "#806000"})
-    cf_nosale = wb.add_format({"bold": True, "font_color": "#7030A0"})
+    cf_nosale = wb.add_format({"bold": True, "font_color": "#475569", "bg_color": "#E2E8F0"})
 
     for idx in range(len(DASH_CLARITIES)):
         c_days = xlsxwriter.utility.xl_col_to_name(2 + idx * 4 + 3)
         rng = f"{c_days}10:{c_days}22"
-        ws_dash.conditional_format(rng, {"type": "formula", "criteria": f'={c_days}10="No Stock"', "format": cf_nostock})
-        ws_dash.conditional_format(rng, {"type": "formula", "criteria": f'={c_days}10="No Sale"', "format": cf_nosale})
-        ws_dash.conditional_format(rng, {"type": "formula", "criteria": f"={c_days}10>90", "format": cf_red})
-        ws_dash.conditional_format(rng, {"type": "formula", "criteria": f"={c_days}10<=90", "format": cf_green})
+        ws_dash.conditional_format(rng, {"type": "formula", "criteria": f'={c_days}10="No Stock"', "format": cf_nostock, "stop_if_true": True})
+        ws_dash.conditional_format(rng, {"type": "formula", "criteria": f'={c_days}10="No Sale"', "format": cf_nosale, "stop_if_true": True})
+        ws_dash.conditional_format(rng, {"type": "cell", "criteria": "<=", "value": 90, "format": cf_1_3, "stop_if_true": True})
+        ws_dash.conditional_format(rng, {"type": "cell", "criteria": "between", "minimum": 91, "maximum": 179, "format": cf_3_5, "stop_if_true": True})
+        ws_dash.conditional_format(rng, {"type": "cell", "criteria": "between", "minimum": 180, "maximum": 269, "format": cf_6_8, "stop_if_true": True})
+        ws_dash.conditional_format(rng, {"type": "cell", "criteria": "between", "minimum": 270, "maximum": 359, "format": cf_9_11, "stop_if_true": True})
+        ws_dash.conditional_format(rng, {"type": "cell", "criteria": ">=", "value": 360, "format": cf_12p, "stop_if_true": True})
 
     fmt_grp_size = wb.add_format({
         "font_name": "Century Gothic", "font_size": 11, "bold": True,
@@ -1556,8 +1638,11 @@ def build_forecasting_workbook(
             )
             ws_dash.write_formula(py_r, 3 + c_i, f_grp, fmt_grp_cell)
 
-    ws_dash.conditional_format("D27:G31", {"type": "cell", "criteria": "<=", "value": 90, "format": cf_green})
-    ws_dash.conditional_format("D27:G31", {"type": "cell", "criteria": ">", "value": 90, "format": cf_red})
+    ws_dash.conditional_format("D27:G31", {"type": "cell", "criteria": "<=", "value": 90, "format": cf_1_3, "stop_if_true": True})
+    ws_dash.conditional_format("D27:G31", {"type": "cell", "criteria": "between", "minimum": 91, "maximum": 179, "format": cf_3_5, "stop_if_true": True})
+    ws_dash.conditional_format("D27:G31", {"type": "cell", "criteria": "between", "minimum": 180, "maximum": 269, "format": cf_6_8, "stop_if_true": True})
+    ws_dash.conditional_format("D27:G31", {"type": "cell", "criteria": "between", "minimum": 270, "maximum": 359, "format": cf_9_11, "stop_if_true": True})
+    ws_dash.conditional_format("D27:G31", {"type": "cell", "criteria": ">=", "value": 360, "format": cf_12p, "stop_if_true": True})
 
     txt_xf = txt_fmt.xf_index
     wb.close()
@@ -1841,8 +1926,20 @@ with tab_dash:
             else:
                 st.caption("Click **⚡ Prepare Excel (.xlsx)** whenever you want to download the updated Excel report.")
 
-        # Fast Single-Pass Groupby Matrix Computation
-        st.subheader(f"Inventory Forecasting (based on last {active_days_int} days Sales) — {default_shape} | {default_size}")
+        # Fast Single-Pass Groupby Matrix Computation + 6-Tier Legend + Days/Months Toggle
+        hdr_l, hdr_r = st.columns([3.2, 1.0])
+        with hdr_l:
+            st.subheader(f"Inventory Forecasting (based on last {active_days_int} days Sales) — {default_shape} | {default_size}")
+        with hdr_r:
+            runout_unit = st.radio(
+                "Run-Out Display",
+                ["Days", "Months"],
+                horizontal=True,
+                label_visibility="collapsed",
+                key="runout_unit_toggle",
+            )
+        st.markdown(render_months_legend_html(), unsafe_allow_html=True)
+
         if not stock_df.empty:
             st_sub_ss = stock_df[(stock_df["Shape"] == default_shape) & (stock_df["Size"] == default_size)]
             sl_sub_ss = win_sales[(win_sales["Shape"] == default_shape) & (win_sales["Size"] == default_size)] if not win_sales.empty else pd.DataFrame()
@@ -1861,21 +1958,6 @@ with tab_dash:
             if not sl_sub_ss.empty:
                 g_sl = sl_sub_ss.groupby(["Color", "Clarity"], as_index=False)["Cost Amt$"].sum()
                 sl_grp_dict = dict(zip(zip(g_sl["Color"], g_sl["Clarity"]), g_sl["Cost Amt$"]))
-
-            col_tuples = []
-            for clar in DASH_CLARITIES:
-                col_tuples.extend([
-                    (clar, "Inventory Pcs"),
-                    (clar, "Inventory Age"),
-                    (clar, "Cost Amount $"),
-                    (clar, "Inventory Days"),
-                ])
-            col_tuples.extend([
-                ("Total", "Inventory Pcs"),
-                ("Total", "Inventory Age"),
-                ("Total", "Cost Amount $"),
-            ])
-            multi_cols = pd.MultiIndex.from_tuples(col_tuples)
 
             matrix_rows = []
             for clr in DASH_COLORS:
@@ -1924,14 +2006,14 @@ with tab_dash:
             matrix_rows.append(tot_row)
 
             st.markdown(
-                render_forecasting_matrix_html(matrix_rows, DASH_COLORS, DASH_CLARITIES),
+                render_forecasting_matrix_html(matrix_rows, DASH_COLORS, DASH_CLARITIES, unit=runout_unit),
                 unsafe_allow_html=True,
             )
 
             g_col1, g_col2 = st.columns([0.95, 1.45])
             with g_col1:
                 active_size_grp = dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
-                st.subheader(f"Inventory Days by Group — {active_size_grp}")
+                st.subheader(f"Inventory {runout_unit} by Group — {active_size_grp}")
 
                 st_sg = stock_df[(stock_df["Shape"] == default_shape) & (stock_df["Size Group"] == active_size_grp)]
                 sl_sg = win_sales[(win_sales["Shape"] == default_shape) & (win_sales["Size Group"] == active_size_grp)] if not win_sales.empty else pd.DataFrame()
@@ -1946,14 +2028,16 @@ with tab_dash:
                     for g_clar in GROUP_CLARITIES:
                         g_cost = float(st_sg_map.get((g_col_match, g_clar), 0.0))
                         g_sl_cost = float(sl_sg_map.get((g_col_match, g_clar), 0.0))
-                        if g_cost <= 0 or g_sl_cost <= 0:
+                        if g_cost <= 0:
                             g_row[g_clar] = ""
+                        elif g_sl_cost <= 0:
+                            g_row[g_clar] = "No Sale"
                         else:
                             g_row[g_clar] = int(-(-g_cost // (g_sl_cost / float(active_days_int))))
                     grp_rows.append(g_row)
 
                 st.markdown(
-                    render_group_table_html(grp_rows, GROUP_CLARITIES),
+                    render_group_table_html(grp_rows, GROUP_CLARITIES, unit=runout_unit),
                     unsafe_allow_html=True,
                 )
 
@@ -1982,47 +2066,9 @@ with tab_dash:
                     })
                 if shp_rows:
                     st.markdown(
-                        render_shape_table_html(shp_rows, sale_col_name, active_days_int),
+                        render_shape_table_html(shp_rows, sale_col_name, active_days_int, unit=runout_unit),
                         unsafe_allow_html=True,
                     )
-
-            with g_col2:
-                st.subheader(f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)")
-                st_shp_grp = stock_df.groupby("Shape", as_index=False).agg(pcs=("Pcs", "sum"), cost=("Cost Amt$", "sum"))
-                st_shp_map = {r.Shape: (int(r.pcs), float(r.cost)) for r in st_shp_grp.itertuples(index=False)}
-                sl_shp_map = win_sales.groupby("Shape")["Cost Amt$"].sum().to_dict() if not win_sales.empty else {}
-
-                sale_col_name = f"{active_days_int}d Sale ($)"
-                shp_rows = []
-                for shp in SHAPE_LIST:
-                    s_pcs, s_cost = st_shp_map.get(shp, (0, 0.0))
-                    if s_pcs == 0 and s_cost == 0:
-                        continue
-                    s_sl_cost = float(sl_shp_map.get(shp, 0.0))
-                    s_daily = s_sl_cost / float(active_days_int) if active_days_int > 0 else 0.0
-                    s_days = int(-(-s_cost // s_daily)) if s_daily > 0 else "No Sale"
-                    shp_rows.append({
-                        "Shape": shp,
-                        "Stock Pcs": s_pcs,
-                        "Stock Cost ($)": round(s_cost, 2),
-                        sale_col_name: round(s_sl_cost, 2),
-                        "Daily Sale ($/d)": round(s_daily, 2),
-                        "Inventory Days": s_days,
-                    })
-                df_shp = pd.DataFrame(shp_rows)
-                if not df_shp.empty:
-                    shp_fmt = {
-                        "Stock Pcs": "{:,.0f}",
-                        "Stock Cost ($)": "${:,.2f}",
-                        sale_col_name: "${:,.2f}",
-                        "Daily Sale ($/d)": "${:,.2f}",
-                    }
-                    styled_shp = apply_cell_style(
-                        df_shp.style.format(shp_fmt),
-                        style_inventory_days,
-                        subset=["Inventory Days"],
-                    )
-                    st.dataframe(styled_shp, use_container_width=True, hide_index=True)
 
 # =========================================================
 # TAB 2: UPLOAD & UPDATE DB (ZERO AUTO-PARSE — INSTANT DROP!)
@@ -2065,7 +2111,6 @@ with tab_upload:
                         st.success(f"Done in {time.time() - t0:.1f}s! Stock replaced with {len(parsed_stock):,} rows.")
                         st.rerun()
 
-    # One-click Save BOTH when both files are dropped together
     if new_sales_up is not None and new_stock_up is not None:
         st.write("")
         if st.button("⚡ Save BOTH (Sales + Stock) to Cloud DB Together", type="primary", use_container_width=True):
