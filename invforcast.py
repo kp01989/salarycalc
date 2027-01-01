@@ -1893,7 +1893,12 @@ with tab_dash:
         # Sub-millisecond Integer Ordinal Filtering
         tot_stock_cost = float(stock_df["Cost Amt$"].sum()) if not stock_df.empty else 0.0
         tot_stock_pcs = int(stock_df["Pcs"].sum()) if not stock_df.empty else 0
-        avg_age = round(float(stock_df["Age"].mean()), 1) if not stock_df.empty else 0.0
+        if not stock_df.empty and tot_stock_cost > 0:
+            avg_age = round(float((stock_df["Age"] * stock_df["Cost Amt$"]).sum()) / tot_stock_cost, 1)
+        elif not stock_df.empty:
+            avg_age = round(float(stock_df["Age"].mean()), 1)
+        else:
+            avg_age = 0.0
 
         if not sales_df.empty:
             win_sales = sales_df[sales_df["Date_ord"] > cutoff_ord]
