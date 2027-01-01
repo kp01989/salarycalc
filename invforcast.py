@@ -979,8 +979,27 @@ def load_all_from_cloud_db(cfg: dict):
 # ---------------------------------------------------------
 # 6-TIER COLOR HEATMAP & STICKY HTML TABLE RENDERERS
 # ---------------------------------------------------------
-def get_inv_tier_class(days_val) -> str:
+def calc_abs_months(days_val: float) -> int:
+    d = float(days_val)
+    if d <= 0:
+        return 0
+    return max(1, int(d / 30.0 + 0.5))
+
+
+def get_inv_tier_class(days_val, unit: str = "Days") -> str:
     if isinstance(days_val, (int, float, np.integer, np.floating)) and pd.notna(days_val):
+        if unit == "Months":
+            m = calc_abs_months(days_val)
+            if m <= 3:
+                return "inv-m-1-3"
+            elif m <= 5:
+                return "inv-m-3-5"
+            elif m <= 8:
+                return "inv-m-6-8"
+            elif m <= 11:
+                return "inv-m-9-11"
+            else:
+                return "inv-m-12p"
         d = float(days_val)
         if d <= 90:
             return "inv-m-1-3"
@@ -1002,10 +1021,10 @@ def get_inv_tier_class(days_val) -> str:
 def format_inv_runout(days_val, unit: str = "Days") -> tuple[str, str]:
     if isinstance(days_val, (int, float, np.integer, np.floating)) and pd.notna(days_val):
         d = int(round(float(days_val)))
-        m = float(days_val) / 30.0
+        m_abs = calc_abs_months(days_val)
         if unit == "Months":
-            return f"{m:.1f}m", f"{d:,} days ({m:.1f} months)"
-        return f"{d:,}", f"{d:,} days ({m:.1f} months)"
+            return f"{m_abs:,}", f"{d:,} days ({m_abs:,} months)"
+        return f"{d:,}", f"{d:,} days ({m_abs:,} months)"
     if days_val == "No Sale":
         return "No sales", "No sales in selected period"
     if days_val == "No Stock":
@@ -1042,7 +1061,7 @@ def render_forecasting_matrix_html(matrix_rows: list, dash_colors: list, dash_cl
         return "$0.00"
 
     def _days_cell(v):
-        cls = get_inv_tier_class(v)
+        cls = get_inv_tier_class(v, unit)
         txt, tip = format_inv_runout(v, unit)
         tip_attr = f' title="{html.escape(tip)}"' if tip else ""
         return f'<td class="num grp-end {cls}"{tip_attr}>{html.escape(txt)}</td>'
@@ -1111,7 +1130,7 @@ def render_group_table_html(grp_rows: list, group_clarities: list, unit: str = "
             if v == "" or pd.isna(v):
                 tds.append('<td class="ctr inv-nostock">-</td>')
             else:
-                cls = get_inv_tier_class(v)
+                cls = get_inv_tier_class(v, unit)
                 txt, tip = format_inv_runout(v, unit)
                 tip_attr = f' title="{html.escape(tip)}"' if tip else ""
                 tds.append(f'<td class="ctr {cls}"{tip_attr}>{html.escape(txt)}</td>')
@@ -1142,7 +1161,7 @@ def render_shape_table_html(shp_rows: list, sale_col_name: str, active_days_int:
         tot_cost += float(r["Stock Cost ($)"])
         tot_sale += float(r[sale_col_name])
         d_val = r["Inventory Days"]
-        d_cls = get_inv_tier_class(d_val)
+        d_cls = get_inv_tier_class(d_val, unit)
         d_txt, d_tip = format_inv_runout(d_val, unit)
         tip_attr = f' title="{html.escape(d_tip)}"' if d_tip else ""
         tds = [
@@ -1157,7 +1176,7 @@ def render_shape_table_html(shp_rows: list, sale_col_name: str, active_days_int:
 
     tot_daily = tot_sale / float(active_days_int) if active_days_int > 0 else 0.0
     tot_days_val = int(-(-tot_cost // tot_daily)) if tot_daily > 0 else "No Sale"
-    tot_d_cls = get_inv_tier_class(tot_days_val)
+    tot_d_cls = get_inv_tier_class(tot_days_val, unit)
     tot_d_txt, tot_d_tip = format_inv_runout(tot_days_val, unit)
     tot_tip_attr = f' title="{html.escape(tot_d_tip)}"' if tot_d_tip else ""
 
