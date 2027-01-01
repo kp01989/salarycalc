@@ -354,25 +354,31 @@ def calculate_times(in_s, out_s, day_s, status="Regular", is_pub_hol=False):
     outs = [parse_time(t) for t in str(out_s).split(',') if t.strip()]
     if not ins or not outs:
         return "00:00", "00:00", "00:00", "00:00"
-    n = min(len(ins), len(outs))
-    ins, outs = ins[:n], outs[:n]
+    pairs = sorted([(t1, t2) for t1, t2 in zip(ins, outs) if t2 > t1], key=lambda x: x[0])
+    if not pairs:
+        return "00:00", "00:00", "00:00", "00:00"
     std_in, std_out = datetime.strptime(STANDARD_IN, "%H:%M"), datetime.strptime(STANDARD_OUT, "%H:%M")
     is_hol = (day_s == "Sun" or status == "Holiday" or is_pub_hol)
     tot_m = reg_m = 0
-    for t1, t2 in zip(ins, outs):
-        if t2 > t1:
-            tot_m += (t2 - t1).seconds // 60
-            if not is_hol:
-                a, b = max(t1, std_in), min(t2, std_out)
-                if b > a:
-                    reg_m += (b - a).seconds // 60
+    for t1, t2 in pairs:
+        tot_m += (t2 - t1).seconds // 60
+        if not is_hol:
+            a, b = max(t1, std_in), min(t2, std_out)
+            if b > a:
+                reg_m += (b - a).seconds // 60
     if is_hol:
         return "00:00", "00:00", "00:00", _mins_to_hm(tot_m)
     ot_m = tot_m - reg_m
     ot_m = 0 if ot_m < 30 else ot_m
-    late_m = max(0, (min(ins) - std_in).total_seconds() // 60)
-    early_m = max(0, (std_out - max(outs)).total_seconds() // 60)
-    return _mins_to_hm(reg_m), _mins_to_hm(late_m), _mins_to_hm(early_m), _mins_to_hm(ot_m)
+    late_m = max(0, int((pairs[0][0] - std_in).total_seconds() // 60))
+    early_m = max(0, int((std_out - max(t2 for _, t2 in pairs)).total_seconds() // 60))
+    gap_m, prev_out = 0, pairs[0][1]
+    for t1, t2 in pairs[1:]:
+        gs, ge = max(prev_out, std_in), min(t1, std_out)
+        if ge > gs:
+            gap_m += int((ge - gs).total_seconds() // 60)
+        prev_out = max(prev_out, t2)
+    return _mins_to_hm(reg_m), _mins_to_hm(late_m), _mins_to_hm(early_m + gap_m), _mins_to_hm(ot_m)
 
 def _build_att_df(raw_data, hols):
     if not raw_data:
