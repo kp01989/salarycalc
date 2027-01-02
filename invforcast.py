@@ -1,5 +1,6 @@
 import io
 import re
+import hmac
 import math
 import html
 import time
@@ -999,6 +1000,36 @@ st.markdown(
         align-items: center;
         gap: 8px;
     }
+    .app-hero-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+    .app-admin-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 13px;
+        border-radius: 999px;
+        background: rgba(139, 92, 246, 0.16);
+        border: 1px solid rgba(192, 132, 252, 0.48);
+        color: #d8b4fe !important;
+        font-size: 0.78rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .admin-badge-ok {
+        background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(59, 130, 246, 0.16));
+        border: 1px solid rgba(192, 132, 252, 0.55);
+        color: #e9d5ff !important;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 0.84rem;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -1469,6 +1500,24 @@ def get_github_config():
     return {"enabled": False, "token": "", "repo": "", "branch": "main"}
 
 
+def get_admin_password() -> str:
+    """Reads Admin Password from Streamlit Secrets ([admin] password or ADMIN_PASSWORD), with fallback."""
+    try:
+        adm = st.secrets.get("admin", {})
+        if hasattr(adm, "get"):
+            pwd = str(adm.get("password", "")).strip()
+            if pwd:
+                return pwd
+        for k in ("ADMIN_PASSWORD", "admin_password"):
+            if k in st.secrets:
+                pwd = str(st.secrets[k]).strip()
+                if pwd:
+                    return pwd
+    except Exception:
+        pass
+    return "admin123"
+
+
 def gh_headers(token: str, raw: bool = False) -> dict:
     return {
         "Authorization": f"Bearer {token}",
@@ -1769,6 +1818,16 @@ UI_ICONS = {
         '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>'
         '<line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
     ),
+    "shield_lock": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+    ),
+    "shield_ok": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#d8b4fe" stroke-width="2.2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>'
+    ),
 }
 
 
@@ -1777,11 +1836,15 @@ def ui_icon_badge(name: str, tone: str = "cyan", small: bool = False) -> str:
     return f'<span class="{cls} ico-{tone}">{UI_ICONS.get(name, "")}</span>'
 
 
-def render_app_hero_header_html(db_connected: bool) -> str:
+def render_app_hero_header_html(db_connected: bool, is_admin: bool = False) -> str:
     status_pill = (
         '<div class="app-hero-badge"><span class="app-live-dot"></span>Cloud DB Live</div>'
         if db_connected else
         '<div class="app-hero-badge" style="background:rgba(245,158,11,0.12);border-color:rgba(251,191,36,0.4);color:#fbbf24 !important;">Session Mode</div>'
+    )
+    admin_pill = (
+        f'<div class="app-admin-badge">{UI_ICONS["shield_ok"]}<span>Admin Mode</span></div>'
+        if is_admin else ""
     )
     return (
         '<div class="app-hero-banner">'
@@ -1791,7 +1854,7 @@ def render_app_hero_header_html(db_connected: bool) -> str:
         '<div class="app-hero-title">Inventory Forecasting &amp; Stock Age</div>'
         '<div class="app-hero-sub">Diamond Stock Velocity • Aging &amp; Run-Out Intelligence</div>'
         '</div></div>'
-        f'{status_pill}'
+        f'<div class="app-hero-right">{admin_pill}{status_pill}</div>'
         '</div>'
     )
 
@@ -2769,6 +2832,9 @@ gh_cfg = get_github_config()
 if "last_days_input" not in st.session_state:
     st.session_state["last_days_input"] = 365
 
+if "is_admin" not in st.session_state:
+    st.session_state["is_admin"] = False
+
 if "db_loaded" not in st.session_state:
     st.session_state["db_loaded"] = False
     st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
@@ -2842,8 +2908,13 @@ def save_state_to_cloud(action_type: str, filename: str, rows_affected: int, sav
 
 
 # ---------------------------------------------------------
-# SIDEBAR (CLOUD DB STATUS & EXPORT SETTINGS)
+# SIDEBAR (ADMIN AUTH, CLOUD DB STATUS & EXPORT SETTINGS)
 # ---------------------------------------------------------
+report_date = date.today()
+dedup_sales = True
+ref_mode_sidebar = "Latest Sales Date"
+custom_ref_date_sidebar = None
+
 with st.sidebar:
     st.markdown(
         '<div class="sb-brand-card">'
@@ -2852,6 +2923,46 @@ with st.sidebar:
         '</div>',
         unsafe_allow_html=True,
     )
+
+    st.markdown(
+        f'<div class="ui-sb-hdr">{ui_icon_badge("shield_lock", "violet")}<span>Admin Access</span></div>',
+        unsafe_allow_html=True,
+    )
+    if st.session_state["is_admin"]:
+        st.markdown(
+            f'<div class="admin-badge-ok db-badge-flex">{UI_ICONS["shield_ok"]}<span>Admin Mode Unlocked</span></div>',
+            unsafe_allow_html=True,
+        )
+        if st.button("Lock / Logout Admin", icon=":material/lock:", use_container_width=True):
+            st.session_state["is_admin"] = False
+            st.session_state["ready_excel_bytes"] = None
+            st.session_state["ready_excel_key"] = None
+            st.session_state["ready_zip_bytes"] = None
+            st.rerun()
+    else:
+        with st.form("admin_login_form", clear_on_submit=True):
+            admin_pwd_in = st.text_input(
+                "Admin Password",
+                type="password",
+                placeholder="Enter password to unlock...",
+                label_visibility="collapsed",
+            )
+            unlock_clicked = st.form_submit_button(
+                "Unlock Admin Mode",
+                icon=":material/lock_open:",
+                type="primary",
+                use_container_width=True,
+            )
+            if unlock_clicked:
+                if hmac.compare_digest(admin_pwd_in.strip(), get_admin_password()):
+                    st.session_state["is_admin"] = True
+                    st.rerun()
+                else:
+                    st.error("Incorrect Admin Password.")
+
+    is_admin = bool(st.session_state["is_admin"])
+
+    st.divider()
     st.markdown(
         f'<div class="ui-sb-hdr">{ui_icon_badge("cloud_db", "cyan")}<span>Cloud Database Status</span></div>',
         unsafe_allow_html=True,
@@ -2862,7 +2973,7 @@ with st.sidebar:
             unsafe_allow_html=True,
         )
         st.caption(f"Last Synced: {st.session_state['last_sync_ist']}")
-        if st.button("Reload Latest Data from Cloud DB", icon=":material/sync:", use_container_width=True):
+        if is_admin and st.button("Reload Latest Data from Cloud DB", icon=":material/sync:", use_container_width=True):
             with st.spinner("Syncing from GitHub DB..."):
                 cached_download_cloud_db.clear()
                 s_df, st_df, u_logs = load_all_from_cloud_db(gh_cfg)
@@ -2879,38 +2990,44 @@ with st.sidebar:
             f'<div class="db-badge-warn db-badge-flex">{UI_ICONS["warn_tri"]}<span>Cloud DB Secrets Not Set (Session Mode)</span></div>',
             unsafe_allow_html=True,
         )
-        st.caption("Add `[github]` token & repo in Streamlit Secrets for permanent storage.")
+        if is_admin:
+            st.caption("Add `[github]` token & repo in Streamlit Secrets for permanent storage.")
 
-    st.divider()
-    st.markdown(
-        f'<div class="ui-sb-hdr">{ui_icon_badge("sliders", "violet")}<span>Export Options</span></div>',
-        unsafe_allow_html=True,
-    )
-    report_date = st.date_input("Output Filename Date", value=date.today())
-    dedup_sales = st.checkbox("Skip duplicate Sales (Stone No + Date)", value=True)
-    ref_mode_sidebar = st.selectbox(
-        "Cutoff Reference Date (R4)",
-        [
-            "Latest Sales Date",
-            "Today (Live =TODAY()-P4)",
-            "Custom Date",
-        ],
-        index=0,
-    )
-    custom_ref_date_sidebar = None
-    if ref_mode_sidebar == "Custom Date":
-        custom_ref_date_sidebar = st.date_input("Custom Reference Date", value=date.today())
+    if is_admin:
+        st.divider()
+        st.markdown(
+            f'<div class="ui-sb-hdr">{ui_icon_badge("sliders", "violet")}<span>Export Options</span></div>',
+            unsafe_allow_html=True,
+        )
+        report_date = st.date_input("Output Filename Date", value=date.today())
+        dedup_sales = st.checkbox("Skip duplicate Sales (Stone No + Date)", value=True)
+        ref_mode_sidebar = st.selectbox(
+            "Cutoff Reference Date (R4)",
+            [
+                "Latest Sales Date",
+                "Today (Live =TODAY()-P4)",
+                "Custom Date",
+            ],
+            index=0,
+        )
+        if ref_mode_sidebar == "Custom Date":
+            custom_ref_date_sidebar = st.date_input("Custom Reference Date", value=date.today())
 
 
 # ---------------------------------------------------------
-# MAIN HERO HEADER & 3 TABS
+# MAIN HERO HEADER & ROLE-BASED TABS
 # ---------------------------------------------------------
-st.markdown(render_app_hero_header_html(gh_cfg["enabled"]), unsafe_allow_html=True)
-tab_dash, tab_upload, tab_backup = st.tabs([
-    ":material/analytics: Forecasting & Export",
-    ":material/cloud_upload: Upload & Update DB",
-    ":material/folder_zip: DB Log & Zip Backup",
-])
+st.markdown(render_app_hero_header_html(gh_cfg["enabled"], is_admin=is_admin), unsafe_allow_html=True)
+if is_admin:
+    tab_dash, tab_upload, tab_backup = st.tabs([
+        ":material/analytics: Forecasting & Export",
+        ":material/cloud_upload: Upload & Update DB",
+        ":material/folder_zip: DB Log & Zip Backup",
+    ])
+else:
+    tab_dash = st.container()
+    tab_upload = None
+    tab_backup = None
 
 sales_df = st.session_state["sales_df"]
 stock_df = st.session_state["stock_df"]
@@ -2920,7 +3037,10 @@ stock_df = st.session_state["stock_df"]
 # =========================================================
 with tab_dash:
     if sales_df.empty and stock_df.empty:
-        st.info("Cloud DB is currently empty. Go to the **📤 Upload & Update DB** tab to upload your Sales Invoice and Current Stock files.")
+        if is_admin:
+            st.info("Cloud DB is currently empty. Go to the **Upload & Update DB** tab to upload your Sales Invoice and Current Stock files.")
+        else:
+            st.info("No inventory data available yet. Unlock **Admin Mode** from the left sidebar to upload files.")
     else:
         valid_mask = sales_df["Date_ord"] > 0 if not sales_df.empty else pd.Series(dtype=bool)
         if not sales_df.empty and valid_mask.any():
@@ -3070,37 +3190,38 @@ with tab_dash:
             unsafe_allow_html=True,
         )
 
-        out_filename = f"Inventory Forcasting updated on {report_date.strftime('%d-%m-%Y')}.xlsx"
-        current_excel_key = (
-            len(f_sales_df), len(f_stock_df), default_shape, default_size,
-            active_days_int, str(active_ref_date), use_live_today, tuple(selected_handlers)
-        )
+        if is_admin:
+            out_filename = f"Inventory Forcasting updated on {report_date.strftime('%d-%m-%Y')}.xlsx"
+            current_excel_key = (
+                len(f_sales_df), len(f_stock_df), default_shape, default_size,
+                active_days_int, str(active_ref_date), use_live_today, tuple(selected_handlers)
+            )
 
-        ex_c1, ex_c2 = st.columns([1.2, 2.8])
-        with ex_c1:
-            if st.button("Prepare Excel (.xlsx)", icon=":material/table_view:", use_container_width=True):
-                with st.spinner("Building Excel workbook (~1.5s)..."):
-                    st.session_state["ready_excel_bytes"] = build_forecasting_workbook(
-                        sales_df=f_sales_df,
-                        stock_df=f_stock_df,
-                        default_shape=default_shape,
-                        default_size=default_size,
-                        last_days=active_days_int,
-                        ref_date=active_ref_date,
-                        use_live_today=use_live_today,
+            ex_c1, ex_c2 = st.columns([1.2, 2.8])
+            with ex_c1:
+                if st.button("Prepare Excel (.xlsx)", icon=":material/table_view:", use_container_width=True):
+                    with st.spinner("Building Excel workbook (~1.5s)..."):
+                        st.session_state["ready_excel_bytes"] = build_forecasting_workbook(
+                            sales_df=f_sales_df,
+                            stock_df=f_stock_df,
+                            default_shape=default_shape,
+                            default_size=default_size,
+                            last_days=active_days_int,
+                            ref_date=active_ref_date,
+                            use_live_today=use_live_today,
+                        )
+                        st.session_state["ready_excel_key"] = current_excel_key
+            with ex_c2:
+                if st.session_state["ready_excel_bytes"] is not None and st.session_state["ready_excel_key"] == current_excel_key:
+                    st.download_button(
+                        label=f"Download {out_filename}",
+                        icon=":material/download:",
+                        data=st.session_state["ready_excel_bytes"],
+                        file_name=out_filename,
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     )
-                    st.session_state["ready_excel_key"] = current_excel_key
-        with ex_c2:
-            if st.session_state["ready_excel_bytes"] is not None and st.session_state["ready_excel_key"] == current_excel_key:
-                st.download_button(
-                    label=f"Download {out_filename}",
-                    icon=":material/download:",
-                    data=st.session_state["ready_excel_bytes"],
-                    file_name=out_filename,
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                )
-            else:
-                st.caption("Click **Prepare Excel (.xlsx)** whenever you want to download the updated Excel report.")
+                else:
+                    st.caption("Click **Prepare Excel (.xlsx)** whenever you want to download the updated Excel report.")
 
         # Pre-compute matrix data so Report 1 sits cleanly inside its own Rounded Border Container
         matrix_rows = []
@@ -3391,194 +3512,197 @@ with tab_dash:
                     )
 
 # =========================================================
-# TAB 2: UPLOAD & UPDATE DB (ZERO AUTO-PARSE — INSTANT DROP!)
+# TAB 2: UPLOAD & UPDATE DB (ADMIN ONLY)
 # =========================================================
-with tab_upload:
-    up_c1, up_c2 = st.columns(2)
+if is_admin and tab_upload is not None:
+    with tab_upload:
+        up_c1, up_c2 = st.columns(2)
 
-    with up_c1:
-        with st.container(border=True):
-            st.markdown(
-                render_section_heading_html("upload_sales", "emerald", "1. Append New Sales Invoice File", css_class="inv-sec-heading"),
-                unsafe_allow_html=True,
-            )
-            st.caption("Reads ONLY 9 target columns (~5s for 65 MB). Drops instantly; parses when you click Save.")
-            new_sales_up = st.file_uploader("Upload Sales Invoice File", type=["xlsx", "xlsb", "csv"], key="up_sales_db")
-            if new_sales_up is not None:
-                st.caption(f"Ready: `{new_sales_up.name}` ({new_sales_up.size / (1024 * 1024):.1f} MB)")
-                if st.button("Append & Save Sales to Cloud DB", icon=":material/save:", type="primary", use_container_width=True):
-                    t0 = time.time()
-                    with st.spinner(f"Fast-reading `{new_sales_up.name}` & syncing to Cloud DB..."):
-                        parsed_sales = parse_uploaded_file_fast(new_sales_up, "sales ")
-                        before_cnt = len(st.session_state["sales_df"])
-                        merged = pd.concat([st.session_state["sales_df"], parsed_sales], ignore_index=True)
-                        if dedup_sales:
-                            merged = deduplicate_sales(merged)
-                        st.session_state["sales_df"] = ensure_mapped_schema(merged)
-                        added_net = len(st.session_state["sales_df"]) - before_cnt
-                        if save_state_to_cloud("Append Sales", new_sales_up.name, added_net, save_sales=True, save_stock=False):
-                            st.success(f"Done in {time.time() - t0:.1f}s! Added {added_net:,} rows | Total Sales DB: {len(st.session_state['sales_df']):,}.")
-                            st.rerun()
-
-    with up_c2:
-        with st.container(border=True):
-            st.markdown(
-                render_section_heading_html("stock_snap", "cyan", "2. Replace Current Stock Snapshot", css_class="inv-sec-heading"),
-                unsafe_allow_html=True,
-            )
-            st.caption("Reads ONLY 9 target columns (~1.5s for 16 MB). Drops instantly; parses when you click Save.")
-            new_stock_up = st.file_uploader("Upload Current Stock File", type=["xlsx", "xlsb", "csv"], key="up_stock_db")
-            if new_stock_up is not None:
-                st.caption(f"Ready: `{new_stock_up.name}` ({new_stock_up.size / (1024 * 1024):.1f} MB)")
-                if st.button("Replace & Save Stock to Cloud DB", icon=":material/sync:", type="primary", use_container_width=True):
-                    t0 = time.time()
-                    with st.spinner(f"Fast-reading `{new_stock_up.name}` & syncing to Cloud DB..."):
-                        parsed_stock = parse_uploaded_file_fast(new_stock_up, "Stock")
-                        st.session_state["stock_df"] = ensure_mapped_schema(parsed_stock)
-                        if save_state_to_cloud("Replace Stock", new_stock_up.name, len(parsed_stock), save_sales=False, save_stock=True):
-                            st.success(f"Done in {time.time() - t0:.1f}s! Stock replaced with {len(parsed_stock):,} rows.")
-                            st.rerun()
-
-    if new_sales_up is not None and new_stock_up is not None:
-        if st.button("Save BOTH (Sales + Stock) to Cloud DB Together", icon=":material/bolt:", type="primary", use_container_width=True):
-            t0 = time.time()
-            with st.spinner("Fast-reading Sales & Stock (9-col streaming) and pushing to Cloud DB..."):
-                parsed_sales = parse_uploaded_file_fast(new_sales_up, "sales ")
-                parsed_stock = parse_uploaded_file_fast(new_stock_up, "Stock")
-
-                before_cnt = len(st.session_state["sales_df"])
-                merged = pd.concat([st.session_state["sales_df"], parsed_sales], ignore_index=True)
-                if dedup_sales:
-                    merged = deduplicate_sales(merged)
-                st.session_state["sales_df"] = ensure_mapped_schema(merged)
-                st.session_state["stock_df"] = ensure_mapped_schema(parsed_stock)
-                added_net = len(st.session_state["sales_df"]) - before_cnt
-
-                if save_state_to_cloud(
-                    "Bulk Sales + Stock Update",
-                    f"{new_sales_up.name} + {new_stock_up.name}",
-                    added_net + len(parsed_stock),
-                    save_sales=True,
-                    save_stock=True,
-                ):
-                    st.success(
-                        f"Both saved in {time.time() - t0:.1f}s! Sales DB: {len(st.session_state['sales_df']):,} rows | "
-                        f"Stock DB: {len(st.session_state['stock_df']):,} rows."
-                    )
-                    st.rerun()
-
-    with st.expander("Optional: Seed / Overwrite from Master Workbook (.xlsx / .xlsb)", icon=":material/inventory_2:", expanded=False):
-        st.caption("Upload a full `Inventory Forcasting updated on ...xlsx` containing both `sales ` and `Stock` sheets.")
-        master_seed_up = st.file_uploader("Upload Master Workbook", type=["xlsx", "xlsb"], key="up_master_seed")
-        if master_seed_up is not None:
-            st.caption(f"Ready: `{master_seed_up.name}` ({master_seed_up.size / (1024 * 1024):.1f} MB)")
-            if st.button("Seed Both Sales & Stock into Cloud DB", icon=":material/rocket_launch:", type="primary"):
-                t0 = time.time()
-                with st.spinner("Fast-reading Master Sales & Stock sheets and saving to Cloud DB..."):
-                    seed_sales = parse_uploaded_file_fast(master_seed_up, "sales ")
-                    seed_stock = parse_uploaded_file_fast(master_seed_up, "Stock")
-                    if dedup_sales:
-                        seed_sales = deduplicate_sales(seed_sales)
-                    st.session_state["sales_df"] = ensure_mapped_schema(seed_sales)
-                    st.session_state["stock_df"] = ensure_mapped_schema(seed_stock)
-                    if save_state_to_cloud("Seed Master Workbook", master_seed_up.name, len(seed_sales) + len(seed_stock), save_sales=True, save_stock=True):
-                        st.success(f"Master Workbook saved in {time.time() - t0:.1f}s!")
-                        st.rerun()
-
-    with st.container(border=True):
-        st.markdown(
-            render_section_heading_html("trash", "rose", "Clear Cloud Database", css_class="inv-sec-heading"),
-            unsafe_allow_html=True,
-        )
-        confirm_clear = st.checkbox("Confirm permanent clear of selected Cloud DB records", key="confirm_db_clear")
-        clr_c1, clr_c2, clr_c3 = st.columns(3)
-        with clr_c1:
-            if st.button("Clear ALL DB (Sales + Stock + Log)", icon=":material/delete_forever:", disabled=not confirm_clear, use_container_width=True):
-                with st.spinner("Clearing Sales, Stock & Logs from Cloud DB..."):
-                    st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
-                    st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
-                    if save_state_to_cloud("Clear Full DB", "ALL", 0, save_sales=True, save_stock=True, reset_logs=True):
-                        st.success("Cloud DB completely cleared!")
-                        st.rerun()
-        with clr_c2:
-            if st.button("Clear Sales DB Only", icon=":material/cleaning_services:", disabled=not confirm_clear, use_container_width=True):
-                with st.spinner("Clearing Sales DB..."):
-                    st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
-                    if save_state_to_cloud("Clear Sales DB", "sales.parquet", 0, save_sales=True, save_stock=False):
-                        st.success("Sales DB cleared!")
-                        st.rerun()
-        with clr_c3:
-            if st.button("Clear Stock DB Only", icon=":material/cleaning_services:", disabled=not confirm_clear, use_container_width=True):
-                with st.spinner("Clearing Stock DB..."):
-                    st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
-                    if save_state_to_cloud("Clear Stock DB", "stock.parquet", 0, save_sales=False, save_stock=True):
-                        st.success("Stock DB cleared!")
-                        st.rerun()
-
-# =========================================================
-# TAB 3: UPLOAD LOG & ON-DEMAND ZIP BACKUP / RESTORE
-# =========================================================
-with tab_backup:
-    b_col1, b_col2 = st.columns(2)
-
-    with b_col1:
-        with st.container(border=True):
-            st.markdown(
-                render_section_heading_html("zip_down", "emerald", "Download Full DB Zip Backup", css_class="inv-sec-heading"),
-                unsafe_allow_html=True,
-            )
-            st.caption("On-demand backup (`sales.parquet`, `stock.parquet`, `upload_log.json`) — doesn't slow down uploads.")
-            if st.button("Prepare Cloud DB Backup (.zip)", icon=":material/archive:", use_container_width=True):
-                with st.spinner("Compressing backup zip..."):
-                    zip_buf = io.BytesIO()
-                    with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                        zf.writestr("sales.parquet", df_to_parquet_bytes(st.session_state["sales_df"]))
-                        zf.writestr("stock.parquet", df_to_parquet_bytes(st.session_state["stock_df"]))
-                        zf.writestr("upload_log.json", json.dumps(st.session_state["upload_logs"], indent=2))
-                    st.session_state["ready_zip_bytes"] = zip_buf.getvalue()
-            if st.session_state.get("ready_zip_bytes"):
-                st.download_button(
-                    label="Download Cloud DB Backup (.zip)",
-                    icon=":material/download:",
-                    data=st.session_state["ready_zip_bytes"],
-                    file_name=f"invforecast_db_backup_{datetime.now(IST).strftime('%Y%m%d_%H%M')}.zip",
-                    mime="application/zip",
+        with up_c1:
+            with st.container(border=True):
+                st.markdown(
+                    render_section_heading_html("upload_sales", "emerald", "1. Append New Sales Invoice File", css_class="inv-sec-heading"),
+                    unsafe_allow_html=True,
                 )
+                st.caption("Reads ONLY 9 target columns (~5s for 65 MB). Drops instantly; parses when you click Save.")
+                new_sales_up = st.file_uploader("Upload Sales Invoice File", type=["xlsx", "xlsb", "csv"], key="up_sales_db")
+                if new_sales_up is not None:
+                    st.caption(f"Ready: `{new_sales_up.name}` ({new_sales_up.size / (1024 * 1024):.1f} MB)")
+                    if st.button("Append & Save Sales to Cloud DB", icon=":material/save:", type="primary", use_container_width=True):
+                        t0 = time.time()
+                        with st.spinner(f"Fast-reading `{new_sales_up.name}` & syncing to Cloud DB..."):
+                            parsed_sales = parse_uploaded_file_fast(new_sales_up, "sales ")
+                            before_cnt = len(st.session_state["sales_df"])
+                            merged = pd.concat([st.session_state["sales_df"], parsed_sales], ignore_index=True)
+                            if dedup_sales:
+                                merged = deduplicate_sales(merged)
+                            st.session_state["sales_df"] = ensure_mapped_schema(merged)
+                            added_net = len(st.session_state["sales_df"]) - before_cnt
+                            if save_state_to_cloud("Append Sales", new_sales_up.name, added_net, save_sales=True, save_stock=False):
+                                st.success(f"Done in {time.time() - t0:.1f}s! Added {added_net:,} rows | Total Sales DB: {len(st.session_state['sales_df']):,}.")
+                                st.rerun()
 
-    with b_col2:
-        with st.container(border=True):
-            st.markdown(
-                render_section_heading_html("restore", "amber", "Restore DB from Zip Backup", css_class="inv-sec-heading"),
-                unsafe_allow_html=True,
-            )
-            st.caption("Restores `sales.parquet` & `stock.parquet` from a backup zip and pushes to Cloud DB.")
-            restore_zip = st.file_uploader("Upload Backup Zip", type=["zip"], key="restore_zip_up")
-            if restore_zip is not None:
-                if st.button("Restore & Push to Cloud DB", icon=":material/restore:", type="primary"):
-                    with st.spinner("Restoring backup to Cloud DB..."):
-                        with zipfile.ZipFile(io.BytesIO(restore_zip.getvalue()), "r") as zf:
-                            if "sales.parquet" in zf.namelist():
-                                st.session_state["sales_df"] = ensure_mapped_schema(parquet_bytes_to_df(zf.read("sales.parquet")))
-                            if "stock.parquet" in zf.namelist():
-                                st.session_state["stock_df"] = ensure_mapped_schema(parquet_bytes_to_df(zf.read("stock.parquet")))
-                            if "upload_log.json" in zf.namelist():
-                                st.session_state["upload_logs"] = json.loads(zf.read("upload_log.json").decode("utf-8"))
-                        if save_state_to_cloud("Zip Restore", restore_zip.name, len(st.session_state["sales_df"]), save_sales=True, save_stock=True):
-                            st.success("Backup restored and synced to Cloud DB!")
+        with up_c2:
+            with st.container(border=True):
+                st.markdown(
+                    render_section_heading_html("stock_snap", "cyan", "2. Replace Current Stock Snapshot", css_class="inv-sec-heading"),
+                    unsafe_allow_html=True,
+                )
+                st.caption("Reads ONLY 9 target columns (~1.5s for 16 MB). Drops instantly; parses when you click Save.")
+                new_stock_up = st.file_uploader("Upload Current Stock File", type=["xlsx", "xlsb", "csv"], key="up_stock_db")
+                if new_stock_up is not None:
+                    st.caption(f"Ready: `{new_stock_up.name}` ({new_stock_up.size / (1024 * 1024):.1f} MB)")
+                    if st.button("Replace & Save Stock to Cloud DB", icon=":material/sync:", type="primary", use_container_width=True):
+                        t0 = time.time()
+                        with st.spinner(f"Fast-reading `{new_stock_up.name}` & syncing to Cloud DB..."):
+                            parsed_stock = parse_uploaded_file_fast(new_stock_up, "Stock")
+                            st.session_state["stock_df"] = ensure_mapped_schema(parsed_stock)
+                            if save_state_to_cloud("Replace Stock", new_stock_up.name, len(parsed_stock), save_sales=False, save_stock=True):
+                                st.success(f"Done in {time.time() - t0:.1f}s! Stock replaced with {len(parsed_stock):,} rows.")
+                                st.rerun()
+
+        if new_sales_up is not None and new_stock_up is not None:
+            if st.button("Save BOTH (Sales + Stock) to Cloud DB Together", icon=":material/bolt:", type="primary", use_container_width=True):
+                t0 = time.time()
+                with st.spinner("Fast-reading Sales & Stock (9-col streaming) and pushing to Cloud DB..."):
+                    parsed_sales = parse_uploaded_file_fast(new_sales_up, "sales ")
+                    parsed_stock = parse_uploaded_file_fast(new_stock_up, "Stock")
+
+                    before_cnt = len(st.session_state["sales_df"])
+                    merged = pd.concat([st.session_state["sales_df"], parsed_sales], ignore_index=True)
+                    if dedup_sales:
+                        merged = deduplicate_sales(merged)
+                    st.session_state["sales_df"] = ensure_mapped_schema(merged)
+                    st.session_state["stock_df"] = ensure_mapped_schema(parsed_stock)
+                    added_net = len(st.session_state["sales_df"]) - before_cnt
+
+                    if save_state_to_cloud(
+                        "Bulk Sales + Stock Update",
+                        f"{new_sales_up.name} + {new_stock_up.name}",
+                        added_net + len(parsed_stock),
+                        save_sales=True,
+                        save_stock=True,
+                    ):
+                        st.success(
+                            f"Both saved in {time.time() - t0:.1f}s! Sales DB: {len(st.session_state['sales_df']):,} rows | "
+                            f"Stock DB: {len(st.session_state['stock_df']):,} rows."
+                        )
+                        st.rerun()
+
+        with st.expander("Optional: Seed / Overwrite from Master Workbook (.xlsx / .xlsb)", icon=":material/inventory_2:", expanded=False):
+            st.caption("Upload a full `Inventory Forcasting updated on ...xlsx` containing both `sales ` and `Stock` sheets.")
+            master_seed_up = st.file_uploader("Upload Master Workbook", type=["xlsx", "xlsb"], key="up_master_seed")
+            if master_seed_up is not None:
+                st.caption(f"Ready: `{master_seed_up.name}` ({master_seed_up.size / (1024 * 1024):.1f} MB)")
+                if st.button("Seed Both Sales & Stock into Cloud DB", icon=":material/rocket_launch:", type="primary"):
+                    t0 = time.time()
+                    with st.spinner("Fast-reading Master Sales & Stock sheets and saving to Cloud DB..."):
+                        seed_sales = parse_uploaded_file_fast(master_seed_up, "sales ")
+                        seed_stock = parse_uploaded_file_fast(master_seed_up, "Stock")
+                        if dedup_sales:
+                            seed_sales = deduplicate_sales(seed_sales)
+                        st.session_state["sales_df"] = ensure_mapped_schema(seed_sales)
+                        st.session_state["stock_df"] = ensure_mapped_schema(seed_stock)
+                        if save_state_to_cloud("Seed Master Workbook", master_seed_up.name, len(seed_sales) + len(seed_stock), save_sales=True, save_stock=True):
+                            st.success(f"Master Workbook saved in {time.time() - t0:.1f}s!")
                             st.rerun()
 
-    with st.container(border=True):
-        st.markdown(
-            render_section_heading_html("log_list", "sky", "Uploaded Files Log", css_class="inv-sec-heading"),
-            unsafe_allow_html=True,
-        )
-        search_q = st.text_input("Search Log (file name or action)", "")
-        logs_list = st.session_state["upload_logs"]
-        if logs_list:
-            df_log = pd.DataFrame(logs_list)
-            if search_q.strip():
-                mask = df_log.apply(lambda r: search_q.lower() in str(r.values).lower(), axis=1)
-                df_log = df_log[mask]
-            st.dataframe(df_log, use_container_width=True, hide_index=True)
-        else:
-            st.info("No upload logs recorded yet.")
+        with st.container(border=True):
+            st.markdown(
+                render_section_heading_html("trash", "rose", "Clear Cloud Database", css_class="inv-sec-heading"),
+                unsafe_allow_html=True,
+            )
+            confirm_clear = st.checkbox("Confirm permanent clear of selected Cloud DB records", key="confirm_db_clear")
+            clr_c1, clr_c2, clr_c3 = st.columns(3)
+            with clr_c1:
+                if st.button("Clear ALL DB (Sales + Stock + Log)", icon=":material/delete_forever:", disabled=not confirm_clear, use_container_width=True):
+                    with st.spinner("Clearing Sales, Stock & Logs from Cloud DB..."):
+                        st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                        st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                        if save_state_to_cloud("Clear Full DB", "ALL", 0, save_sales=True, save_stock=True, reset_logs=True):
+                            st.success("Cloud DB completely cleared!")
+                            st.rerun()
+            with clr_c2:
+                if st.button("Clear Sales DB Only", icon=":material/cleaning_services:", disabled=not confirm_clear, use_container_width=True):
+                    with st.spinner("Clearing Sales DB..."):
+                        st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                        if save_state_to_cloud("Clear Sales DB", "sales.parquet", 0, save_sales=True, save_stock=False):
+                            st.success("Sales DB cleared!")
+                            st.rerun()
+            with clr_c3:
+                if st.button("Clear Stock DB Only", icon=":material/cleaning_services:", disabled=not confirm_clear, use_container_width=True):
+                    with st.spinner("Clearing Stock DB..."):
+                        st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                        if save_state_to_cloud("Clear Stock DB", "stock.parquet", 0, save_sales=False, save_stock=True):
+                            st.success("Stock DB cleared!")
+                            st.rerun()
+
+
+# =========================================================
+# TAB 3: UPLOAD LOG & ON-DEMAND ZIP BACKUP / RESTORE (ADMIN ONLY)
+# =========================================================
+if is_admin and tab_backup is not None:
+    with tab_backup:
+        b_col1, b_col2 = st.columns(2)
+
+        with b_col1:
+            with st.container(border=True):
+                st.markdown(
+                    render_section_heading_html("zip_down", "emerald", "Download Full DB Zip Backup", css_class="inv-sec-heading"),
+                    unsafe_allow_html=True,
+                )
+                st.caption("On-demand backup (`sales.parquet`, `stock.parquet`, `upload_log.json`) — doesn't slow down uploads.")
+                if st.button("Prepare Cloud DB Backup (.zip)", icon=":material/archive:", use_container_width=True):
+                    with st.spinner("Compressing backup zip..."):
+                        zip_buf = io.BytesIO()
+                        with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                            zf.writestr("sales.parquet", df_to_parquet_bytes(st.session_state["sales_df"]))
+                            zf.writestr("stock.parquet", df_to_parquet_bytes(st.session_state["stock_df"]))
+                            zf.writestr("upload_log.json", json.dumps(st.session_state["upload_logs"], indent=2))
+                        st.session_state["ready_zip_bytes"] = zip_buf.getvalue()
+                if st.session_state.get("ready_zip_bytes"):
+                    st.download_button(
+                        label="Download Cloud DB Backup (.zip)",
+                        icon=":material/download:",
+                        data=st.session_state["ready_zip_bytes"],
+                        file_name=f"invforecast_db_backup_{datetime.now(IST).strftime('%Y%m%d_%H%M')}.zip",
+                        mime="application/zip",
+                    )
+
+        with b_col2:
+            with st.container(border=True):
+                st.markdown(
+                    render_section_heading_html("restore", "amber", "Restore DB from Zip Backup", css_class="inv-sec-heading"),
+                    unsafe_allow_html=True,
+                )
+                st.caption("Restores `sales.parquet` & `stock.parquet` from a backup zip and pushes to Cloud DB.")
+                restore_zip = st.file_uploader("Upload Backup Zip", type=["zip"], key="restore_zip_up")
+                if restore_zip is not None:
+                    if st.button("Restore & Push to Cloud DB", icon=":material/restore:", type="primary"):
+                        with st.spinner("Restoring backup to Cloud DB..."):
+                            with zipfile.ZipFile(io.BytesIO(restore_zip.getvalue()), "r") as zf:
+                                if "sales.parquet" in zf.namelist():
+                                    st.session_state["sales_df"] = ensure_mapped_schema(parquet_bytes_to_df(zf.read("sales.parquet")))
+                                if "stock.parquet" in zf.namelist():
+                                    st.session_state["stock_df"] = ensure_mapped_schema(parquet_bytes_to_df(zf.read("stock.parquet")))
+                                if "upload_log.json" in zf.namelist():
+                                    st.session_state["upload_logs"] = json.loads(zf.read("upload_log.json").decode("utf-8"))
+                            if save_state_to_cloud("Zip Restore", restore_zip.name, len(st.session_state["sales_df"]), save_sales=True, save_stock=True):
+                                st.success("Backup restored and synced to Cloud DB!")
+                                st.rerun()
+
+        with st.container(border=True):
+            st.markdown(
+                render_section_heading_html("log_list", "sky", "Uploaded Files Log", css_class="inv-sec-heading"),
+                unsafe_allow_html=True,
+            )
+            search_q = st.text_input("Search Log (file name or action)", "")
+            logs_list = st.session_state["upload_logs"]
+            if logs_list:
+                df_log = pd.DataFrame(logs_list)
+                if search_q.strip():
+                    mask = df_log.apply(lambda r: search_q.lower() in str(r.values).lower(), axis=1)
+                    df_log = df_log[mask]
+                st.dataframe(df_log, use_container_width=True, hide_index=True)
+            else:
+                st.info("No upload logs recorded yet.")
