@@ -2,6 +2,7 @@ import io
 import re
 import hmac
 import math
+import inspect
 import html
 import time
 import json
@@ -27,6 +28,13 @@ st.set_page_config(
 )
 
 IST = timezone(timedelta(hours=5, minutes=30))
+_CONTAINER_SUPPORTS_KEY = "key" in inspect.signature(st.container).parameters
+
+
+def bordered_container(key: str):
+    if _CONTAINER_SUPPORTS_KEY:
+        return st.container(border=True, key=key)
+    return st.container(border=True)
 
 st.markdown(
     """
@@ -1024,25 +1032,78 @@ st.markdown(
         color: #94a3b8 !important;
         margin: 0 !important;
     }
-    /* Flush Edge-to-Edge Card Headers inside Streamlit border=True Containers */
+    /* Unified Control Bar & Gate Box Styling (Works on Streamlit 1.39 through 1.55+) */
+    div[data-testid="stVerticalBlock"][class*="st-key-ctrl_box_"],
+    div[class*="st-key-ctrl_box_"] > div[data-testid="stVerticalBlockBorderWrapper"],
+    div[class*="st-key-ctrl_box_"]:not([data-testid="stVerticalBlock"]):not(:has([data-testid="stVerticalBlockBorderWrapper"])) > div[data-testid="stVerticalBlock"] {
+        background-color: #070b12 !important;
+        border: 1.5px solid #30363d !important;
+        border-radius: 14px !important;
+        padding: 14px 16px !important;
+        margin-bottom: 14px !important;
+    }
+    /* Bulletproof Flush Edge-to-Edge Report Cards (Zero Top/Left/Right Gap on Streamlit 1.39–1.55+) */
+    div[data-testid="stVerticalBlock"][class*="st-key-flush_"],
+    div[class*="st-key-flush_"] > div[data-testid="stVerticalBlockBorderWrapper"],
+    div[class*="st-key-flush_"]:not([data-testid="stVerticalBlock"]):not(:has([data-testid="stVerticalBlockBorderWrapper"])) > div[data-testid="stVerticalBlock"],
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-marker),
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush) {
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush),
+    div[data-testid="stVerticalBlock"]:has(> div[data-testid="stHorizontalBlock"] .rep-hdr-marker),
+    div[data-testid="stVerticalBlock"]:has(> div[data-testid="stLayoutWrapper"] > div[data-testid="stHorizontalBlock"] .rep-hdr-marker) {
+        background-color: #070b12 !important;
+        border: 1.5px solid #30363d !important;
+        border-radius: 14px !important;
         padding: 0 !important;
         overflow: hidden !important;
-    }
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-marker) > div[data-testid="stVerticalBlock"],
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-marker) > div > div[data-testid="stVerticalBlock"],
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush) > div[data-testid="stVerticalBlock"],
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush) > div > div[data-testid="stVerticalBlock"] {
         gap: 0 !important;
-        padding: 0 0 14px 0 !important;
+        margin-bottom: 14px !important;
     }
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-marker) > div[data-testid="stVerticalBlock"] > div:not(:has(.rep-hdr-marker)),
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-marker) > div > div[data-testid="stVerticalBlock"] > div:not(:has(.rep-hdr-marker)),
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush) > div[data-testid="stVerticalBlock"] > div:not(:has(.rep-hdr-flush)),
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush) > div > div[data-testid="stVerticalBlock"] > div:not(:has(.rep-hdr-flush)) {
+    div[class*="st-key-flush_"]:not([data-testid="stVerticalBlock"]) {
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
+    }
+    div[class*="st-key-flush_"] div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stVerticalBlock"] {
+        padding: 0 !important;
+        gap: 0 !important;
+    }
+    /* Direct Header Child inside Flush Card: 0px Padding & 0px Margin so Header Touches Top/Left/Right Border */
+    div[data-testid="stVerticalBlock"][class*="st-key-flush_"] > div:has(.rep-hdr-marker),
+    div[data-testid="stVerticalBlock"][class*="st-key-flush_"] > div:has(.rep-hdr-flush),
+    div[class*="st-key-flush_"]:not([data-testid="stVerticalBlock"]) > div[data-testid="stVerticalBlock"] > div:has(.rep-hdr-marker),
+    div[class*="st-key-flush_"]:not([data-testid="stVerticalBlock"]) > div[data-testid="stVerticalBlock"] > div:has(.rep-hdr-flush),
+    div[class*="st-key-flush_"] div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stVerticalBlock"] > div:has(.rep-hdr-marker),
+    div[class*="st-key-flush_"] div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stVerticalBlock"] > div:has(.rep-hdr-flush) {
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+    }
+    div[data-testid="stElementContainer"]:has(.rep-hdr-flush),
+    div[data-testid="stElementContainer"]:has(.rep-hdr-flush) > div[data-testid="stMarkdown"],
+    div[data-testid="stElementContainer"]:has(.rep-hdr-flush) div[data-testid="stMarkdownContainer"] {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+    }
+    /* Direct Body Children inside Flush Card: Clean 16px Left/Right Padding & 14px Bottom Padding */
+    div[data-testid="stVerticalBlock"][class*="st-key-flush_"] > div:not(:has(.rep-hdr-marker)):not(:has(.rep-hdr-flush)),
+    div[class*="st-key-flush_"]:not([data-testid="stVerticalBlock"]) > div[data-testid="stVerticalBlock"] > div:not(:has(.rep-hdr-marker)):not(:has(.rep-hdr-flush)),
+    div[class*="st-key-flush_"] div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stVerticalBlock"] > div:not(:has(.rep-hdr-marker)):not(:has(.rep-hdr-flush)) {
         padding: 10px 16px 0 16px !important;
+        margin: 0 !important;
         box-sizing: border-box !important;
+        width: 100% !important;
+    }
+    div[data-testid="stVerticalBlock"][class*="st-key-flush_"] > div:last-child:not(:has(.rep-hdr-marker)):not(:has(.rep-hdr-flush)),
+    div[class*="st-key-flush_"]:not([data-testid="stVerticalBlock"]) > div[data-testid="stVerticalBlock"] > div:last-child:not(:has(.rep-hdr-marker)):not(:has(.rep-hdr-flush)),
+    div[class*="st-key-flush_"] div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stVerticalBlock"] > div:last-child:not(:has(.rep-hdr-marker)):not(:has(.rep-hdr-flush)) {
+        padding-bottom: 14px !important;
+    }
+    div[class*="st-key-flush_"] .inv-matrix-wrap {
+        margin-bottom: 0 !important;
+    }
+    div[class*="st-key-flush_"] .inv-legend-bar {
+        margin: 0 !important;
     }
     /* Unified Single-Color Full-Width Report Header Bar (Attached Flush to Top/Left/Right Borders) */
     div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) {
@@ -3056,7 +3117,7 @@ if admin_url_requested and not st.session_state["is_admin"]:
     st.markdown("<div style='height: 48px;'></div>", unsafe_allow_html=True)
     _, gate_col, _ = st.columns([1.3, 1.4, 1.3])
     with gate_col:
-        with st.container(border=True):
+        with bordered_container("ctrl_box_gate"):
             st.markdown(
                 '<div class="admin-gate-header">'
                 f'<div class="app-brand-logo" style="width:54px;height:54px;">{BRAND_LOGO_SVG}</div>'
@@ -3238,7 +3299,7 @@ with tab_dash:
         handler_options = sorted([h for h in handler_set if h])
 
         # Dynamic Control Bar inside Rounded Border Container (Handler FIRST)
-        with st.container(border=True):
+        with bordered_container("ctrl_box_main"):
             c_hdl, c_shp, c_siz, c_days = st.columns([1.85, 1.15, 1.15, 1.35])
 
             with c_hdl:
@@ -3495,7 +3556,7 @@ with tab_dash:
             compact_cost_rows.append(tot_cost_cells)
 
         # REPORT 1: Main Inventory Forecasting Matrix inside Rounded Border Frame
-        with st.container(border=True):
+        with bordered_container("flush_rep_1"):
             hdr_l, hdr_r = st.columns([4.5, 1.2], vertical_alignment="center")
             with hdr_l:
                 st.markdown(
@@ -3527,7 +3588,7 @@ with tab_dash:
 
         # REPORT 1B: Compact Inventory Days / Months Only Matrix (Pcs vs Cost Amount Toggle)
         if not f_stock_df.empty:
-            with st.container(border=True):
+            with bordered_container("flush_rep_1b"):
                 cm_l, cm_r = st.columns([3.9, 1.8], vertical_alignment="center")
                 with cm_r:
                     compact_basis = st.radio(
@@ -3556,7 +3617,7 @@ with tab_dash:
 
         if not f_stock_df.empty:
             # REPORT 2: Inventory Age Bucket Analysis (0-30, 31-90, 91-180, 181-365, 365+ Days)
-            with st.container(border=True):
+            with bordered_container("flush_rep_2"):
                 ab_l, ab_r = st.columns([4.2, 1.5], vertical_alignment="center")
                 with ab_r:
                     ab_scope = st.radio(
@@ -3686,7 +3747,7 @@ if is_admin and tab_upload is not None:
         up_c1, up_c2 = st.columns(2)
 
         with up_c1:
-            with st.container(border=True):
+            with bordered_container("flush_adm_sales"):
                 st.markdown(
                     render_section_heading_html("upload_sales", "emerald", "1. Append New Sales Invoice File", css_class="inv-sec-heading", standalone_bar=True),
                     unsafe_allow_html=True,
@@ -3710,7 +3771,7 @@ if is_admin and tab_upload is not None:
                                 st.rerun()
 
         with up_c2:
-            with st.container(border=True):
+            with bordered_container("flush_adm_stock"):
                 st.markdown(
                     render_section_heading_html("stock_snap", "cyan", "2. Replace Current Stock Snapshot", css_class="inv-sec-heading", standalone_bar=True),
                     unsafe_allow_html=True,
@@ -3774,7 +3835,7 @@ if is_admin and tab_upload is not None:
                             st.success(f"Master Workbook saved in {time.time() - t0:.1f}s!")
                             st.rerun()
 
-        with st.container(border=True):
+        with bordered_container("flush_adm_clear"):
             st.markdown(
                 render_section_heading_html("trash", "rose", "Clear Cloud Database", css_class="inv-sec-heading", standalone_bar=True),
                 unsafe_allow_html=True,
@@ -3813,7 +3874,7 @@ if is_admin and tab_backup is not None:
         b_col1, b_col2 = st.columns(2)
 
         with b_col1:
-            with st.container(border=True):
+            with bordered_container("flush_adm_zip"):
                 st.markdown(
                     render_section_heading_html("zip_down", "emerald", "Download Full DB Zip Backup", css_class="inv-sec-heading", standalone_bar=True),
                     unsafe_allow_html=True,
@@ -3837,7 +3898,7 @@ if is_admin and tab_backup is not None:
                     )
 
         with b_col2:
-            with st.container(border=True):
+            with bordered_container("flush_adm_restore"):
                 st.markdown(
                     render_section_heading_html("restore", "amber", "Restore DB from Zip Backup", css_class="inv-sec-heading", standalone_bar=True),
                     unsafe_allow_html=True,
@@ -3858,7 +3919,7 @@ if is_admin and tab_backup is not None:
                                 st.success("Backup restored and synced to Cloud DB!")
                                 st.rerun()
 
-        with st.container(border=True):
+        with bordered_container("flush_adm_log"):
             st.markdown(
                 render_section_heading_html("log_list", "sky", "Uploaded Files Log", css_class="inv-sec-heading", standalone_bar=True),
                 unsafe_allow_html=True,
