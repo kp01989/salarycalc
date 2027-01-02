@@ -1,5 +1,6 @@
 import io
 import re
+import math
 import html
 import time
 import json
@@ -427,6 +428,105 @@ st.markdown(
     }
     table.inv-matrix-tbl td.inv-nostock {
         color: #6e7681 !important;
+    }
+    /* Solid opaque tier colors inside sticky Total footer row */
+    table.inv-matrix-tbl tfoot tr.total-row td.inv-m-1-3 {
+        background-color: #0d281c !important;
+        color: #4ade80 !important;
+    }
+    table.inv-matrix-tbl tfoot tr.total-row td.inv-m-3-5 {
+        background-color: #29220d !important;
+        color: #facc15 !important;
+    }
+    table.inv-matrix-tbl tfoot tr.total-row td.inv-m-6-8 {
+        background-color: #2b1f0f !important;
+        color: #f6ad55 !important;
+    }
+    table.inv-matrix-tbl tfoot tr.total-row td.inv-m-9-11 {
+        background-color: #2e1a0f !important;
+        color: #fb923c !important;
+    }
+    table.inv-matrix-tbl tfoot tr.total-row td.inv-m-12p {
+        background-color: #2e1215 !important;
+        color: #f87171 !important;
+    }
+    table.inv-matrix-tbl tfoot tr.total-row td.inv-m-nosale {
+        background-color: #1a2230 !important;
+        color: #94a3b8 !important;
+    }
+    table.inv-matrix-tbl tfoot tr.total-row td.inv-nostock {
+        background-color: #132033 !important;
+        color: #8b949e !important;
+    }
+    /* Compact Section Headings so long Handler names (e.g. DOSSIERS-FANCY SHAPE) fit on 1 line */
+    .inv-sec-heading {
+        font-family: "Century Gothic", "Segoe UI", sans-serif !important;
+        font-size: clamp(0.95rem, 1.15vw, 1.18rem) !important;
+        font-weight: 700 !important;
+        color: #f0f6fc !important;
+        margin: 4px 0 4px 0 !important;
+        line-height: 1.3 !important;
+        letter-spacing: 0.2px;
+    }
+    .inv-sub-heading {
+        font-family: "Century Gothic", "Segoe UI", sans-serif !important;
+        font-size: clamp(0.95rem, 1.12vw, 1.14rem) !important;
+        font-weight: 700 !important;
+        color: #f0f6fc !important;
+        margin: 14px 0 8px 0 !important;
+        line-height: 1.3 !important;
+    }
+    /* Right-aligned sleek rounded pill toggle for Days / Months */
+    div[data-testid="stRadio"] {
+        display: flex !important;
+        justify-content: flex-end !important;
+        width: 100% !important;
+        margin: 0 !important;
+    }
+    div[data-testid="stRadio"] > div[role="radiogroup"] {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        background: linear-gradient(135deg, #0c1424 0%, #121e33 100%) !important;
+        border: 1.5px solid #388bfd !important;
+        border-radius: 999px !important;
+        padding: 4px 6px !important;
+        box-shadow: 0 0 12px rgba(31, 111, 235, 0.28) !important;
+        width: fit-content !important;
+        margin-left: auto !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"] {
+        padding: 5px 16px !important;
+        border-radius: 999px !important;
+        border: 1px solid transparent !important;
+        margin: 0 !important;
+        cursor: pointer !important;
+        transition: all 0.18s ease !important;
+        background-color: transparent !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"] > div:first-child {
+        display: none !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"] p {
+        font-size: 0.88rem !important;
+        font-weight: 700 !important;
+        color: #9ea7b3 !important;
+        margin: 0 !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:hover {
+        background-color: #162235 !important;
+        border-color: #30363d !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:hover p {
+        color: #ffffff !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) {
+        background: linear-gradient(135deg, #1f6feb 0%, #2563eb 100%) !important;
+        border: 1px solid #79c0ff !important;
+        box-shadow: 0 0 8px rgba(88, 166, 255, 0.45) !important;
+    }
+    div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) p {
+        color: #ffffff !important;
     }
     </style>
     """,
@@ -1110,6 +1210,84 @@ def render_forecasting_matrix_html(matrix_rows: list, dash_colors: list, dash_cl
         cells.append(f'<td class="num tot-col">{_fmt_int(t_pcs)}</td>')
         cells.append(f'<td class="num tot-col age-cell">{_fmt_int(t_age)}</td>')
         cells.append(f'<td class="num tot-col">{_fmt_amt(t_cost)}</td>')
+
+        tr_html = f'<tr class="{"total-row" if is_total else "data-row"}">{"".join(cells)}</tr>'
+        if is_total:
+            total_tr = tr_html
+        else:
+            body_trs.append(tr_html)
+
+    return (
+        '<div class="inv-matrix-wrap">'
+        '<table class="inv-matrix-tbl">'
+        f'<thead><tr class="hdr-r1">{"".join(hdr_row1)}</tr><tr class="hdr-r2">{"".join(hdr_row2)}</tr></thead>'
+        f'<tbody>{"".join(body_trs)}</tbody>'
+        f'<tfoot>{total_tr}</tfoot>'
+        '</table></div>'
+    )
+
+
+def calc_runout_days(stock_val: float, sale_val: float, active_days: int):
+    if stock_val <= 0:
+        return "No Stock"
+    if sale_val <= 0:
+        return "No Sale"
+    ratio = (float(stock_val) * float(active_days)) / float(sale_val)
+    return int(math.ceil(round(ratio, 9)))
+
+
+def render_pcs_cost_runout_matrix_html(
+    pcs_cost_rows: list,
+    dash_colors: list,
+    dash_clarities: list,
+    unit: str = "Days",
+) -> str:
+    """
+    Second forecasting matrix showing ONLY:
+      - Pcs Wise stock run-out (Days / Months)
+      - Cost Wise stock run-out (Days / Months)
+    for every Clarity + Total, synced with the top Days/Months toggle & 6-tier color scale.
+    """
+    row_labels = dash_colors + ["Total"]
+    unit_short = "Months" if unit == "Months" else "Days"
+
+    def _runout_cell(cell_tuple, is_grp_end: bool = False):
+        val, extra_tip = cell_tuple
+        cls = get_inv_tier_class(val, unit)
+        txt, base_tip = format_inv_runout(val, unit)
+        full_tip = f"{base_tip} | {extra_tip}" if (base_tip and extra_tip) else (base_tip or extra_tip)
+        tip_attr = f' title="{html.escape(full_tip)}"' if full_tip else ""
+        end_cls = " grp-end" if is_grp_end else ""
+        return f'<td class="ctr{end_cls} {cls}"{tip_attr}>{html.escape(txt)}</td>'
+
+    hdr_row1 = ['<th class="col-color-hdr" rowspan="2">Color</th>']
+    for clar in dash_clarities:
+        hdr_row1.append(f'<th class="clar-hdr grp-end" colspan="2">{html.escape(clar)}</th>')
+    hdr_row1.append('<th class="clar-hdr tot-grp-hdr" colspan="2">Total</th>')
+
+    hdr_row2 = []
+    for _ in dash_clarities:
+        hdr_row2.append(f'<th class="sub-hdr">Pcs Wise<br>({unit_short})</th>')
+        hdr_row2.append(f'<th class="sub-hdr grp-end">Cost Wise<br>({unit_short})</th>')
+    hdr_row2.append(f'<th class="sub-hdr tot-sub-hdr">Pcs Wise<br>({unit_short})</th>')
+    hdr_row2.append(f'<th class="sub-hdr tot-sub-hdr">Cost Wise<br>({unit_short})</th>')
+
+    body_trs = []
+    total_tr = ""
+    n_blocks = len(dash_clarities) + 1  # clarities + Total
+
+    for idx_r, (lbl, row) in enumerate(zip(row_labels, pcs_cost_rows)):
+        is_total = (idx_r == len(row_labels) - 1)
+        cells = [
+            '<td class="col-color-cell total-corner">Total</td>'
+            if is_total else f'<td class="col-color-cell">{html.escape(lbl)}</td>'
+        ]
+        for b_i in range(n_blocks):
+            pcs_cell = row[b_i * 2]
+            cost_cell = row[b_i * 2 + 1]
+            is_last_block = (b_i == n_blocks - 1)
+            cells.append(_runout_cell(pcs_cell, is_grp_end=False))
+            cells.append(_runout_cell(cost_cell, is_grp_end=(not is_last_block)))
 
         tr_html = f'<tr class="{"total-row" if is_total else "data-row"}">{"".join(cells)}</tr>'
         if is_total:
@@ -1992,11 +2170,15 @@ with tab_dash:
             else:
                 st.caption("Click **⚡ Prepare Excel (.xlsx)** whenever you want to download the updated Excel report.")
 
-        # Fast Single-Pass Groupby Matrix Computation + 6-Tier Legend + Days/Months Toggle
-        hdr_l, hdr_r = st.columns([3.2, 1.0])
+        # Fast Single-Pass Groupby Matrix Computation + 6-Tier Legend + Right-Aligned Rounded Days/Months Pill Toggle
+        hdr_l, hdr_r = st.columns([4.5, 1.2], vertical_alignment="center")
         with hdr_l:
             hdl_suffix = f" | {handler_label}" if selected_handlers else ""
-            st.subheader(f"Inventory Forecasting (based on last {active_days_int} days Sales) — {default_shape} | {default_size}{hdl_suffix}")
+            st.markdown(
+                f'<div class="inv-sec-heading">Inventory Forecasting (based on last {active_days_int} days Sales) — '
+                f'{html.escape(default_shape)} | {html.escape(default_size)}{html.escape(hdl_suffix)}</div>',
+                unsafe_allow_html=True,
+            )
         with hdr_r:
             runout_unit = st.radio(
                 "Run-Out Display",
@@ -2025,32 +2207,49 @@ with tab_dash:
 
             sl_grp_dict = {}
             if not sl_sub_ss.empty:
-                g_sl = sl_sub_ss.groupby(["Color", "Clarity"], as_index=False)["Cost Amt$"].sum()
-                sl_grp_dict = dict(zip(zip(g_sl["Color"], g_sl["Clarity"]), g_sl["Cost Amt$"]))
+                g_sl = sl_sub_ss.groupby(["Color", "Clarity"], as_index=False).agg(
+                    pcs=("Pcs", "sum"),
+                    cost=("Cost Amt$", "sum"),
+                )
+                for r in g_sl.itertuples(index=False):
+                    sl_grp_dict[(r.Color, r.Clarity)] = (int(r.pcs), float(r.cost))
 
             matrix_rows = []
+            pcs_cost_rows = []
+            col_st_pcs = [0] * len(DASH_CLARITIES)
+            col_sl_pcs = [0] * len(DASH_CLARITIES)
+            col_st_cost = [0.0] * len(DASH_CLARITIES)
+            col_sl_cost = [0.0] * len(DASH_CLARITIES)
+
             for clr in DASH_COLORS:
                 row_vals = []
+                pc_row = []
                 row_pcs_list, row_age_list, row_cost_list = [], [], []
-                for clar in DASH_CLARITIES:
+                row_sl_pcs_sum, row_sl_cost_sum = 0, 0.0
+
+                for c_i, clar in enumerate(DASH_CLARITIES):
                     pcs, cost, raw_age = st_grp_dict.get((clr, clar), (0, 0.0, 0.0))
+                    sl_pcs, sl_cost = sl_grp_dict.get((clr, clar), (0, 0.0))
                     age = int(-(-raw_age // 1)) if pcs > 0 else np.nan
 
-                    if cost == 0:
-                        inv_days = "No Stock"
-                    else:
-                        sl_cost = float(sl_grp_dict.get((clr, clar), 0.0))
-                        if sl_cost <= 0:
-                            inv_days = "No Sale"
-                        else:
-                            daily_rate = sl_cost / float(active_days_int)
-                            inv_days = int(-(-cost // daily_rate))
+                    inv_cost_days = calc_runout_days(cost, sl_cost, active_days_int)
+                    inv_pcs_days = calc_runout_days(pcs, sl_pcs, active_days_int)
 
-                    row_vals.extend([pcs, age, round(cost, 2), inv_days])
+                    row_vals.extend([pcs, age, round(cost, 2), inv_cost_days])
+                    pc_row.append((inv_pcs_days, f"Stock: {pcs:,} pcs | {active_days_int}d Sale: {sl_pcs:,} pcs"))
+                    pc_row.append((inv_cost_days, f"Stock: ${cost:,.2f} | {active_days_int}d Sale: ${sl_cost:,.2f}"))
+
                     row_pcs_list.append(pcs)
                     if not np.isnan(age):
                         row_age_list.append(age)
                     row_cost_list.append(cost)
+                    row_sl_pcs_sum += sl_pcs
+                    row_sl_cost_sum += sl_cost
+
+                    col_st_pcs[c_i] += pcs
+                    col_sl_pcs[c_i] += sl_pcs
+                    col_st_cost[c_i] += cost
+                    col_sl_cost[c_i] += sl_cost
 
                 tot_pcs = sum(row_pcs_list)
                 tot_age = round(sum(row_age_list) / len(row_age_list)) if row_age_list else np.nan
@@ -2058,7 +2257,14 @@ with tab_dash:
                 row_vals.extend([tot_pcs, tot_age, tot_cost])
                 matrix_rows.append(row_vals)
 
+                r_tot_pcs_days = calc_runout_days(tot_pcs, row_sl_pcs_sum, active_days_int)
+                r_tot_cost_days = calc_runout_days(tot_cost, row_sl_cost_sum, active_days_int)
+                pc_row.append((r_tot_pcs_days, f"Stock: {tot_pcs:,} pcs | {active_days_int}d Sale: {row_sl_pcs_sum:,} pcs"))
+                pc_row.append((r_tot_cost_days, f"Stock: ${tot_cost:,.2f} | {active_days_int}d Sale: ${row_sl_cost_sum:,.2f}"))
+                pcs_cost_rows.append(pc_row)
+
             tot_row = []
+            pc_tot_row = []
             for idx in range(len(DASH_CLARITIES)):
                 base = idx * 4
                 c_pcs_sum = sum(r[base] for r in matrix_rows)
@@ -2067,6 +2273,11 @@ with tab_dash:
                 c_cost_sum = round(sum(r[base + 2] for r in matrix_rows), 2)
                 tot_row.extend([c_pcs_sum, c_age_avg, c_cost_sum, ""])
 
+                c_tot_pcs_d = calc_runout_days(col_st_pcs[idx], col_sl_pcs[idx], active_days_int)
+                c_tot_cost_d = calc_runout_days(col_st_cost[idx], col_sl_cost[idx], active_days_int)
+                pc_tot_row.append((c_tot_pcs_d, f"Stock: {col_st_pcs[idx]:,} pcs | {active_days_int}d Sale: {col_sl_pcs[idx]:,} pcs"))
+                pc_tot_row.append((c_tot_cost_d, f"Stock: ${col_st_cost[idx]:,.2f} | {active_days_int}d Sale: ${col_sl_cost[idx]:,.2f}"))
+
             grand_pcs = sum(r[28] for r in matrix_rows)
             grand_ages = [r[29] for r in matrix_rows if isinstance(r[29], (int, float)) and not np.isnan(r[29])]
             grand_age_avg = round(sum(grand_ages) / len(grand_ages)) if grand_ages else np.nan
@@ -2074,8 +2285,27 @@ with tab_dash:
             tot_row.extend([grand_pcs, grand_age_avg, grand_cost])
             matrix_rows.append(tot_row)
 
+            grand_sl_pcs = sum(col_sl_pcs)
+            grand_sl_cost = sum(col_sl_cost)
+            g_tot_pcs_d = calc_runout_days(grand_pcs, grand_sl_pcs, active_days_int)
+            g_tot_cost_d = calc_runout_days(grand_cost, grand_sl_cost, active_days_int)
+            pc_tot_row.append((g_tot_pcs_d, f"Stock: {grand_pcs:,} pcs | {active_days_int}d Sale: {grand_sl_pcs:,} pcs"))
+            pc_tot_row.append((g_tot_cost_d, f"Stock: ${grand_cost:,.2f} | {active_days_int}d Sale: ${grand_sl_cost:,.2f}"))
+            pcs_cost_rows.append(pc_tot_row)
+
             st.markdown(
                 render_forecasting_matrix_html(matrix_rows, DASH_COLORS, DASH_CLARITIES, unit=runout_unit),
+                unsafe_allow_html=True,
+            )
+
+            # Second Matrix: Pcs Wise vs Cost Wise Stock Run-Out (Connected to top Days/Months toggle)
+            st.markdown(
+                f'<div class="inv-sub-heading">Pcs Wise vs Cost Wise Stock Run-Out ({html.escape(runout_unit)}) — '
+                f'{html.escape(default_shape)} | {html.escape(default_size)}{html.escape(hdl_suffix)}</div>',
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                render_pcs_cost_runout_matrix_html(pcs_cost_rows, DASH_COLORS, DASH_CLARITIES, unit=runout_unit),
                 unsafe_allow_html=True,
             )
 
