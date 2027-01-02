@@ -1670,8 +1670,6 @@ def render_age_bucket_table_html(
         return f'<td class="ctr {cls}"{tip_attr}>{html.escape(txt)}</td>'
 
     def _build_tr(r: dict, is_total: bool = False) -> str:
-        age_str = f"{r['avg_age']:,}" if r["avg_age"] is not None else "-"
-        rate_str = f"${r['avg_per_ct']:,.2f}" if r["avg_per_ct"] is not None else "-"
         lbl_html = (
             html.escape(r["bucket"])
             if is_total
@@ -1685,10 +1683,6 @@ def render_age_bucket_table_html(
             f'<td class="ab-lbl">{lbl_html}</td>'
             f'<td class="num">{r["st_pcs"]:,}</td>'
             f'<td class="num">{r["st_cts"]:,.2f}</td>'
-            f'<td class="num">${r["st_cost"]:,.2f}</td>'
-            f'<td class="num">{r["cost_pct"]:.2f}%</td>'
-            f'<td class="num">{age_str}</td>'
-            f'<td class="num">{rate_str}</td>'
             f'{_runout_td(r["pcs_days"], pcs_tip)}'
             f'{_runout_td(r["cost_days"], cost_tip)}'
             "</tr>"
@@ -1698,10 +1692,6 @@ def render_age_bucket_table_html(
         "Age Bucket",
         "Stock Pcs",
         "Stock Cts",
-        "Stock Cost $",
-        "Cost %",
-        "Avg Age",
-        "Avg $/Ct",
         f"Pcs Wise ({unit_short})",
         f"Cost Wise ({unit_short})",
     ]
@@ -1833,7 +1823,7 @@ def build_forecasting_workbook(
     stock_df: pd.DataFrame,
     default_shape: str = "RBC",
     default_size: str = "1.00 UP",
-    last_days: int = 60,
+    last_days: int = 365,
     ref_date: date = None,
     use_live_today: bool = False,
 ) -> bytes:
@@ -2286,7 +2276,7 @@ def build_forecasting_workbook(
 gh_cfg = get_github_config()
 
 if "last_days_input" not in st.session_state:
-    st.session_state["last_days_input"] = 60
+    st.session_state["last_days_input"] = 365
 
 if "db_loaded" not in st.session_state:
     st.session_state["db_loaded"] = False
