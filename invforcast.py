@@ -633,6 +633,152 @@ st.markdown(
     div[data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) p {
         color: #ffffff !important;
     }
+    /* Inventory Age Bucket Analysis Banner & Sleek Slate Table (Matches Reference UI) */
+    .age-bucket-banner {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: linear-gradient(90deg, rgba(16, 185, 129, 0.16) 0%, rgba(11, 18, 32, 0.96) 48%, rgba(30, 58, 138, 0.30) 100%);
+        border: 1px solid #1f7a4c;
+        border-radius: 10px;
+        padding: 9px 16px;
+        margin-bottom: 10px;
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+    }
+    .age-bucket-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        background-color: rgba(56, 139, 253, 0.16);
+        border: 1px solid rgba(88, 166, 255, 0.38);
+        color: #58a6ff;
+        flex-shrink: 0;
+    }
+    .age-bucket-title {
+        font-size: clamp(0.95rem, 1.08vw, 1.12rem);
+        font-weight: 700;
+        color: #ffffff !important;
+        letter-spacing: 0.25px;
+    }
+    .age-bucket-scope {
+        font-size: 0.80rem;
+        font-weight: 600;
+        color: #9ea7b3 !important;
+        margin-left: 4px;
+    }
+    .age-bucket-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid #263040;
+        border-radius: 10px;
+        background-color: #0b111c;
+    }
+    table.age-bucket-tbl {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+        font-size: 13px;
+        color: #f0f6fc;
+    }
+    table.age-bucket-tbl thead th {
+        background-color: #000000 !important;
+        color: #ffffff !important;
+        font-weight: 700 !important;
+        font-size: 12.5px !important;
+        text-align: center !important;
+        padding: 10px 12px;
+        border-bottom: 1.5px solid #2b3545;
+        border-right: 1px solid #161d29;
+        white-space: nowrap;
+    }
+    table.age-bucket-tbl thead th:last-child {
+        border-right: none;
+    }
+    table.age-bucket-tbl tbody td {
+        padding: 9px 12px;
+        border-bottom: 1px solid #1b2434;
+        border-right: 1px solid #151d2b;
+        background-color: #0f1726;
+        white-space: nowrap;
+    }
+    table.age-bucket-tbl tbody tr:nth-child(even) td {
+        background-color: #131c2e;
+    }
+    table.age-bucket-tbl tbody tr:hover td {
+        background-color: #18253b !important;
+    }
+    table.age-bucket-tbl tbody td.ab-lbl {
+        text-align: left !important;
+        font-weight: 700 !important;
+        color: #ffffff !important;
+        padding-left: 14px;
+    }
+    .ab-grip {
+        color: #4b5563 !important;
+        margin-right: 7px;
+        font-size: 11px;
+        letter-spacing: -1px;
+    }
+    table.age-bucket-tbl td.num {
+        text-align: right;
+    }
+    table.age-bucket-tbl td.ctr {
+        text-align: center;
+    }
+    table.age-bucket-tbl tfoot tr.ab-total td {
+        background-color: #0a101d !important;
+        color: #ffffff !important;
+        font-weight: 700 !important;
+        font-size: 13.5px !important;
+        padding: 10px 12px;
+        border-top: 2px solid #2f4362 !important;
+        border-right: 1px solid #161d29;
+        white-space: nowrap;
+    }
+    table.age-bucket-tbl tfoot tr.ab-total td.ab-lbl {
+        text-align: left !important;
+        padding-left: 14px;
+        color: #ffffff !important;
+    }
+    /* 6-Tier Heatmap Colors inside Age Bucket Table */
+    table.age-bucket-tbl td.inv-m-1-3 {
+        background-color: rgba(34, 197, 94, 0.17) !important;
+        color: #4ade80 !important;
+        font-weight: 700 !important;
+    }
+    table.age-bucket-tbl td.inv-m-3-5 {
+        background-color: rgba(234, 179, 8, 0.17) !important;
+        color: #facc15 !important;
+        font-weight: 700 !important;
+    }
+    table.age-bucket-tbl td.inv-m-6-8 {
+        background-color: rgba(230, 145, 56, 0.19) !important;
+        color: #f6ad55 !important;
+        font-weight: 700 !important;
+    }
+    table.age-bucket-tbl td.inv-m-9-11 {
+        background-color: rgba(249, 115, 22, 0.23) !important;
+        color: #fb923c !important;
+        font-weight: 700 !important;
+    }
+    table.age-bucket-tbl td.inv-m-12p {
+        background-color: rgba(239, 68, 68, 0.23) !important;
+        color: #f87171 !important;
+        font-weight: 700 !important;
+    }
+    table.age-bucket-tbl td.inv-m-nosale {
+        background-color: rgba(148, 163, 184, 0.16) !important;
+        color: #94a3b8 !important;
+        font-weight: 600 !important;
+    }
+    table.age-bucket-tbl td.inv-nostock {
+        color: #6e7681 !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -740,6 +886,7 @@ DASH_COLORS = ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "Y", "Fanc
 DASH_CLARITIES = ["IF", "VVS1", "VVS2", "VS1", "VS2", "SI1", "SI2"]
 GROUP_COLORS = ["DEF", "GH", "IJK", "LMN & DOWN", "Fancy Color"]
 GROUP_CLARITIES = ["IF", "VVS", "VS", "SI"]
+AGE_BUCKETS = ["0-30 Days", "31-90 Days", "91-180 Days", "181-365 Days", "365+ Days"]
 
 RAW_COLS = [
     "Date", "Age", "Stone No", "Shape", "Cts",
@@ -1397,72 +1544,178 @@ def calc_runout_days(stock_val: float, sale_val: float, active_days: int):
     return int(math.ceil(round(ratio, 9)))
 
 
-def render_pcs_cost_runout_matrix_html(
-    pcs_cost_rows: list,
-    dash_colors: list,
-    dash_clarities: list,
+def assign_age_bucket_array(age_series: pd.Series) -> np.ndarray:
+    a = pd.to_numeric(age_series, errors="coerce").fillna(0).to_numpy()
+    return np.select(
+        [a <= 30, a <= 90, a <= 180, a <= 365],
+        AGE_BUCKETS[:4],
+        default=AGE_BUCKETS[4],
+    )
+
+
+def compute_age_bucket_summary(st_df: pd.DataFrame, sl_df: pd.DataFrame, active_days_int: int) -> tuple[list, dict]:
+    """
+    Computes Inventory Age Bucket Analysis across:
+    0-30 Days, 31-90 Days, 91-180 Days, 181-365 Days, 365+ Days + GRAND TOTAL.
+    Includes Stock Pcs, Cts, Cost, Cost %, Cost-Weighted Avg Age, Avg $/Ct,
+    plus Pcs-Wise & Cost-Wise Stock Run-Out (Days / Months).
+    """
+    st_map = {}
+    tot_st_cost = 0.0
+    if st_df is not None and not st_df.empty:
+        tmp_st = st_df[["Age", "Pcs", "Cts", "Cost Amt$"]].copy()
+        tmp_st["bucket"] = assign_age_bucket_array(tmp_st["Age"])
+        tmp_st["prod"] = tmp_st["Age"] * tmp_st["Cost Amt$"]
+        g_st = tmp_st.groupby("bucket", as_index=False).agg(
+            pcs=("Pcs", "sum"),
+            cts=("Cts", "sum"),
+            cost=("Cost Amt$", "sum"),
+            prod=("prod", "sum"),
+        )
+        tot_st_cost = float(g_st["cost"].sum())
+        for r in g_st.itertuples(index=False):
+            st_map[r.bucket] = (int(r.pcs), float(r.cts), float(r.cost), float(r.prod))
+
+    sl_map = {}
+    if sl_df is not None and not sl_df.empty:
+        tmp_sl = sl_df[["Age", "Pcs", "Cost Amt$"]].copy()
+        tmp_sl["bucket"] = assign_age_bucket_array(tmp_sl["Age"])
+        g_sl = tmp_sl.groupby("bucket", as_index=False).agg(
+            pcs=("Pcs", "sum"),
+            cost=("Cost Amt$", "sum"),
+        )
+        for r in g_sl.itertuples(index=False):
+            sl_map[r.bucket] = (int(r.pcs), float(r.cost))
+
+    rows = []
+    g_st_pcs, g_st_cts, g_st_cost, g_st_prod = 0, 0.0, 0.0, 0.0
+    g_sl_pcs, g_sl_cost = 0, 0.0
+
+    for b in AGE_BUCKETS:
+        s_pcs, s_cts, s_cost, s_prod = st_map.get(b, (0, 0.0, 0.0, 0.0))
+        sl_pcs, sl_cost = sl_map.get(b, (0, 0.0))
+
+        g_st_pcs += s_pcs
+        g_st_cts += s_cts
+        g_st_cost += s_cost
+        g_st_prod += s_prod
+        g_sl_pcs += sl_pcs
+        g_sl_cost += sl_cost
+
+        cost_pct = (s_cost / tot_st_cost * 100.0) if tot_st_cost > 0 else 0.0
+        w_age = int(round(s_prod / s_cost)) if s_cost > 0 else None
+        avg_per_ct = (s_cost / s_cts) if s_cts > 0 else None
+        pcs_days = calc_runout_days(s_pcs, sl_pcs, active_days_int)
+        cost_days = calc_runout_days(s_cost, sl_cost, active_days_int)
+
+        rows.append({
+            "bucket": b,
+            "st_pcs": s_pcs,
+            "st_cts": s_cts,
+            "st_cost": s_cost,
+            "cost_pct": cost_pct,
+            "avg_age": w_age,
+            "avg_per_ct": avg_per_ct,
+            "sl_pcs": sl_pcs,
+            "sl_cost": sl_cost,
+            "pcs_days": pcs_days,
+            "cost_days": cost_days,
+        })
+
+    grand = {
+        "bucket": "GRAND TOTAL",
+        "st_pcs": g_st_pcs,
+        "st_cts": g_st_cts,
+        "st_cost": g_st_cost,
+        "cost_pct": 100.0 if g_st_cost > 0 else 0.0,
+        "avg_age": int(round(g_st_prod / g_st_cost)) if g_st_cost > 0 else None,
+        "avg_per_ct": (g_st_cost / g_st_cts) if g_st_cts > 0 else None,
+        "sl_pcs": g_sl_pcs,
+        "sl_cost": g_sl_cost,
+        "pcs_days": calc_runout_days(g_st_pcs, g_sl_pcs, active_days_int),
+        "cost_days": calc_runout_days(g_st_cost, g_sl_cost, active_days_int),
+    }
+    return rows, grand
+
+
+def render_age_bucket_banner_html(scope_label: str) -> str:
+    clock_svg = (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" '
+        'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
+        '<circle cx="12" cy="12" r="9"></circle>'
+        '<polyline points="12 7 12 12 15.5 14"></polyline></svg>'
+    )
+    return (
+        '<div class="age-bucket-banner">'
+        f'<span class="age-bucket-icon">{clock_svg}</span>'
+        '<span class="age-bucket-title">Inventory Age Bucket Analysis</span>'
+        f'<span class="age-bucket-scope">({html.escape(scope_label)})</span>'
+        '</div>'
+    )
+
+
+def render_age_bucket_table_html(
+    bucket_rows: list,
+    grand_row: dict,
+    active_days_int: int,
     unit: str = "Days",
 ) -> str:
-    """
-    Second forecasting matrix showing ONLY:
-      - Pcs Wise stock run-out (Days / Months)
-      - Cost Wise stock run-out (Days / Months)
-    for every Clarity + Total, synced with the top Days/Months toggle & 6-tier color scale.
-    """
-    row_labels = dash_colors + ["Total"]
     unit_short = "Months" if unit == "Months" else "Days"
 
-    def _runout_cell(cell_tuple, is_grp_end: bool = False):
-        val, extra_tip = cell_tuple
+    def _runout_td(val, extra_tip: str) -> str:
         cls = get_inv_tier_class(val, unit)
         txt, base_tip = format_inv_runout(val, unit)
         full_tip = f"{base_tip} | {extra_tip}" if (base_tip and extra_tip) else (base_tip or extra_tip)
         tip_attr = f' title="{html.escape(full_tip)}"' if full_tip else ""
-        end_cls = " grp-end" if is_grp_end else ""
-        return f'<td class="ctr{end_cls} {cls}"{tip_attr}>{html.escape(txt)}</td>'
+        return f'<td class="ctr {cls}"{tip_attr}>{html.escape(txt)}</td>'
 
-    hdr_row1 = ['<th class="col-color-hdr" rowspan="2">Color</th>']
-    for clar in dash_clarities:
-        hdr_row1.append(f'<th class="clar-hdr grp-end" colspan="2">{html.escape(clar)}</th>')
-    hdr_row1.append('<th class="clar-hdr tot-grp-hdr" colspan="2">Total</th>')
+    def _build_tr(r: dict, is_total: bool = False) -> str:
+        age_str = f"{r['avg_age']:,}" if r["avg_age"] is not None else "-"
+        rate_str = f"${r['avg_per_ct']:,.2f}" if r["avg_per_ct"] is not None else "-"
+        lbl_html = (
+            html.escape(r["bucket"])
+            if is_total
+            else f'<span class="ab-grip">⋮⋮</span>{html.escape(r["bucket"])}'
+        )
+        pcs_tip = f"Stock: {r['st_pcs']:,} pcs | {active_days_int}d Sale: {r['sl_pcs']:,} pcs"
+        cost_tip = f"Stock: ${r['st_cost']:,.2f} | {active_days_int}d Sale: ${r['sl_cost']:,.2f}"
+        tr_cls = ' class="ab-total"' if is_total else ""
+        return (
+            f"<tr{tr_cls}>"
+            f'<td class="ab-lbl">{lbl_html}</td>'
+            f'<td class="num">{r["st_pcs"]:,}</td>'
+            f'<td class="num">{r["st_cts"]:,.2f}</td>'
+            f'<td class="num">${r["st_cost"]:,.2f}</td>'
+            f'<td class="num">{r["cost_pct"]:.2f}%</td>'
+            f'<td class="num">{age_str}</td>'
+            f'<td class="num">{rate_str}</td>'
+            f'{_runout_td(r["pcs_days"], pcs_tip)}'
+            f'{_runout_td(r["cost_days"], cost_tip)}'
+            "</tr>"
+        )
 
-    hdr_row2 = []
-    for _ in dash_clarities:
-        hdr_row2.append(f'<th class="sub-hdr">Pcs Wise<br>({unit_short})</th>')
-        hdr_row2.append(f'<th class="sub-hdr grp-end">Cost Wise<br>({unit_short})</th>')
-    hdr_row2.append(f'<th class="sub-hdr tot-sub-hdr">Pcs Wise<br>({unit_short})</th>')
-    hdr_row2.append(f'<th class="sub-hdr tot-sub-hdr">Cost Wise<br>({unit_short})</th>')
-
-    body_trs = []
-    total_tr = ""
-    n_blocks = len(dash_clarities) + 1  # clarities + Total
-
-    for idx_r, (lbl, row) in enumerate(zip(row_labels, pcs_cost_rows)):
-        is_total = (idx_r == len(row_labels) - 1)
-        cells = [
-            '<td class="col-color-cell total-corner">Total</td>'
-            if is_total else f'<td class="col-color-cell">{html.escape(lbl)}</td>'
-        ]
-        for b_i in range(n_blocks):
-            pcs_cell = row[b_i * 2]
-            cost_cell = row[b_i * 2 + 1]
-            is_last_block = (b_i == n_blocks - 1)
-            cells.append(_runout_cell(pcs_cell, is_grp_end=False))
-            cells.append(_runout_cell(cost_cell, is_grp_end=(not is_last_block)))
-
-        tr_html = f'<tr class="{"total-row" if is_total else "data-row"}">{"".join(cells)}</tr>'
-        if is_total:
-            total_tr = tr_html
-        else:
-            body_trs.append(tr_html)
+    hdrs = [
+        "Age Bucket",
+        "Stock Pcs",
+        "Stock Cts",
+        "Stock Cost $",
+        "Cost %",
+        "Avg Age",
+        "Avg $/Ct",
+        f"Pcs Wise ({unit_short})",
+        f"Cost Wise ({unit_short})",
+    ]
+    thead_html = "".join(f"<th>{html.escape(h)}</th>" for h in hdrs)
+    tbody_html = "".join(_build_tr(r, is_total=False) for r in bucket_rows)
+    tfoot_html = _build_tr(grand_row, is_total=True)
 
     return (
-        '<div class="inv-matrix-wrap">'
-        '<table class="inv-matrix-tbl">'
-        f'<thead><tr class="hdr-r1">{"".join(hdr_row1)}</tr><tr class="hdr-r2">{"".join(hdr_row2)}</tr></thead>'
-        f'<tbody>{"".join(body_trs)}</tbody>'
-        f'<tfoot>{total_tr}</tfoot>'
-        '</table></div>'
+        '<div class="age-bucket-wrap">'
+        '<table class="age-bucket-tbl">'
+        f"<thead><tr>{thead_html}</tr></thead>"
+        f"<tbody>{tbody_html}</tbody>"
+        f"<tfoot>{tfoot_html}</tfoot>"
+        "</table></div>"
     )
 
 
@@ -2336,7 +2589,8 @@ with tab_dash:
         # Pre-compute matrix data so Report 1 sits cleanly inside its own Rounded Border Container
         hdl_suffix = f" | {handler_label}" if selected_handlers else ""
         matrix_rows = []
-        pcs_cost_rows = []
+        st_sub_ss = pd.DataFrame()
+        sl_sub_ss = pd.DataFrame()
 
         if not f_stock_df.empty:
             st_sub_ss = f_stock_df[(f_stock_df["Shape"] == default_shape) & (f_stock_df["Size"] == default_size)]
@@ -2354,47 +2608,24 @@ with tab_dash:
 
             sl_grp_dict = {}
             if not sl_sub_ss.empty:
-                g_sl = sl_sub_ss.groupby(["Color", "Clarity"], as_index=False).agg(
-                    pcs=("Pcs", "sum"),
-                    cost=("Cost Amt$", "sum"),
-                )
-                for r in g_sl.itertuples(index=False):
-                    sl_grp_dict[(r.Color, r.Clarity)] = (int(r.pcs), float(r.cost))
-
-            col_st_pcs = [0] * len(DASH_CLARITIES)
-            col_sl_pcs = [0] * len(DASH_CLARITIES)
-            col_st_cost = [0.0] * len(DASH_CLARITIES)
-            col_sl_cost = [0.0] * len(DASH_CLARITIES)
+                g_sl = sl_sub_ss.groupby(["Color", "Clarity"], as_index=False)["Cost Amt$"].sum()
+                sl_grp_dict = dict(zip(zip(g_sl["Color"], g_sl["Clarity"]), g_sl["Cost Amt$"]))
 
             for clr in DASH_COLORS:
                 row_vals = []
-                pc_row = []
                 row_pcs_list, row_age_list, row_cost_list = [], [], []
-                row_sl_pcs_sum, row_sl_cost_sum = 0, 0.0
 
-                for c_i, clar in enumerate(DASH_CLARITIES):
+                for clar in DASH_CLARITIES:
                     pcs, cost, raw_age = st_grp_dict.get((clr, clar), (0, 0.0, 0.0))
-                    sl_pcs, sl_cost = sl_grp_dict.get((clr, clar), (0, 0.0))
+                    sl_cost = float(sl_grp_dict.get((clr, clar), 0.0))
                     age = int(-(-raw_age // 1)) if pcs > 0 else np.nan
-
                     inv_cost_days = calc_runout_days(cost, sl_cost, active_days_int)
-                    inv_pcs_days = calc_runout_days(pcs, sl_pcs, active_days_int)
 
                     row_vals.extend([pcs, age, round(cost, 2), inv_cost_days])
-                    pc_row.append((inv_pcs_days, f"Stock: {pcs:,} pcs | {active_days_int}d Sale: {sl_pcs:,} pcs"))
-                    pc_row.append((inv_cost_days, f"Stock: ${cost:,.2f} | {active_days_int}d Sale: ${sl_cost:,.2f}"))
-
                     row_pcs_list.append(pcs)
                     if not np.isnan(age):
                         row_age_list.append(age)
                     row_cost_list.append(cost)
-                    row_sl_pcs_sum += sl_pcs
-                    row_sl_cost_sum += sl_cost
-
-                    col_st_pcs[c_i] += pcs
-                    col_sl_pcs[c_i] += sl_pcs
-                    col_st_cost[c_i] += cost
-                    col_sl_cost[c_i] += sl_cost
 
                 tot_pcs = sum(row_pcs_list)
                 tot_age = round(sum(row_age_list) / len(row_age_list)) if row_age_list else np.nan
@@ -2402,14 +2633,7 @@ with tab_dash:
                 row_vals.extend([tot_pcs, tot_age, tot_cost])
                 matrix_rows.append(row_vals)
 
-                r_tot_pcs_days = calc_runout_days(tot_pcs, row_sl_pcs_sum, active_days_int)
-                r_tot_cost_days = calc_runout_days(tot_cost, row_sl_cost_sum, active_days_int)
-                pc_row.append((r_tot_pcs_days, f"Stock: {tot_pcs:,} pcs | {active_days_int}d Sale: {row_sl_pcs_sum:,} pcs"))
-                pc_row.append((r_tot_cost_days, f"Stock: ${tot_cost:,.2f} | {active_days_int}d Sale: ${row_sl_cost_sum:,.2f}"))
-                pcs_cost_rows.append(pc_row)
-
             tot_row = []
-            pc_tot_row = []
             for idx in range(len(DASH_CLARITIES)):
                 base = idx * 4
                 c_pcs_sum = sum(r[base] for r in matrix_rows)
@@ -2418,25 +2642,12 @@ with tab_dash:
                 c_cost_sum = round(sum(r[base + 2] for r in matrix_rows), 2)
                 tot_row.extend([c_pcs_sum, c_age_avg, c_cost_sum, ""])
 
-                c_tot_pcs_d = calc_runout_days(col_st_pcs[idx], col_sl_pcs[idx], active_days_int)
-                c_tot_cost_d = calc_runout_days(col_st_cost[idx], col_sl_cost[idx], active_days_int)
-                pc_tot_row.append((c_tot_pcs_d, f"Stock: {col_st_pcs[idx]:,} pcs | {active_days_int}d Sale: {col_sl_pcs[idx]:,} pcs"))
-                pc_tot_row.append((c_tot_cost_d, f"Stock: ${col_st_cost[idx]:,.2f} | {active_days_int}d Sale: ${col_sl_cost[idx]:,.2f}"))
-
             grand_pcs = sum(r[28] for r in matrix_rows)
             grand_ages = [r[29] for r in matrix_rows if isinstance(r[29], (int, float)) and not np.isnan(r[29])]
             grand_age_avg = round(sum(grand_ages) / len(grand_ages)) if grand_ages else np.nan
             grand_cost = round(sum(r[30] for r in matrix_rows), 2)
             tot_row.extend([grand_pcs, grand_age_avg, grand_cost])
             matrix_rows.append(tot_row)
-
-            grand_sl_pcs = sum(col_sl_pcs)
-            grand_sl_cost = sum(col_sl_cost)
-            g_tot_pcs_d = calc_runout_days(grand_pcs, grand_sl_pcs, active_days_int)
-            g_tot_cost_d = calc_runout_days(grand_cost, grand_sl_cost, active_days_int)
-            pc_tot_row.append((g_tot_pcs_d, f"Stock: {grand_pcs:,} pcs | {active_days_int}d Sale: {grand_sl_pcs:,} pcs"))
-            pc_tot_row.append((g_tot_cost_d, f"Stock: ${grand_cost:,.2f} | {active_days_int}d Sale: ${grand_sl_cost:,.2f}"))
-            pcs_cost_rows.append(pc_tot_row)
 
         # REPORT 1: Main Inventory Forecasting Matrix inside Rounded Border Frame
         with st.container(border=True):
@@ -2466,15 +2677,34 @@ with tab_dash:
                 )
 
         if not f_stock_df.empty:
-            # REPORT 2: Pcs Wise vs Cost Wise Stock Run-Out inside Rounded Border Frame
-            rep2_html = (
-                '<div class="inv-report-card">'
-                f'<div class="inv-sub-heading">Pcs Wise vs Cost Wise Stock Run-Out ({html.escape(runout_unit)}) — '
-                f'{html.escape(default_shape)} | {html.escape(default_size)}{html.escape(hdl_suffix)}</div>'
-                f'{render_pcs_cost_runout_matrix_html(pcs_cost_rows, DASH_COLORS, DASH_CLARITIES, unit=runout_unit)}'
-                '</div>'
-            )
-            st.markdown(rep2_html, unsafe_allow_html=True)
+            # REPORT 2: Inventory Age Bucket Analysis (0-30, 31-90, 91-180, 181-365, 365+ Days)
+            with st.container(border=True):
+                ab_l, ab_r = st.columns([4.2, 1.5], vertical_alignment="center")
+                with ab_r:
+                    ab_scope = st.radio(
+                        "Age Bucket Scope",
+                        ["All Stock", "Shape & Size"],
+                        horizontal=True,
+                        label_visibility="collapsed",
+                        key="age_bucket_scope_toggle",
+                    )
+                if ab_scope == "Shape & Size":
+                    ab_st_df = st_sub_ss
+                    ab_sl_df = sl_sub_ss
+                    ab_scope_lbl = f"{default_shape} | {default_size}{hdl_suffix} • Last {active_days_int}d"
+                else:
+                    ab_st_df = f_stock_df
+                    ab_sl_df = win_sales
+                    ab_scope_lbl = f"All Shapes & Sizes{hdl_suffix} • Last {active_days_int}d"
+
+                with ab_l:
+                    st.markdown(render_age_bucket_banner_html(ab_scope_lbl), unsafe_allow_html=True)
+
+                ab_rows, ab_grand = compute_age_bucket_summary(ab_st_df, ab_sl_df, active_days_int)
+                st.markdown(
+                    render_age_bucket_table_html(ab_rows, ab_grand, active_days_int, unit=runout_unit),
+                    unsafe_allow_html=True,
+                )
 
             # REPORTS 3 & 4: Group Summary & Shape-Wise Run-Out inside Rounded Border Frames (Smaller Fonts)
             g_col1, g_col2 = st.columns([0.95, 1.45])
