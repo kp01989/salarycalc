@@ -1535,6 +1535,63 @@ def render_forecasting_matrix_html(matrix_rows: list, dash_colors: list, dash_cl
     )
 
 
+def render_compact_runout_matrix_html(
+    compact_rows: list,
+    dash_colors: list,
+    dash_clarities: list,
+    unit: str = "Days",
+) -> str:
+    """
+    Compact Color x Clarity matrix showing ONLY Inventory Days or Months
+    (1 column per Clarity + Total), driven by Pcs or Cost Amount toggle,
+    with sticky-left bold Color, centered-bold Clarity headers, sticky-bottom bold Total,
+    and 6-tier heatmap colors.
+    """
+    row_labels = dash_colors + ["Total"]
+
+    def _cell_td(cell_tuple, is_tot_col: bool = False) -> str:
+        val, extra_tip = cell_tuple
+        cls = get_inv_tier_class(val, unit)
+        txt, base_tip = format_inv_runout(val, unit)
+        full_tip = f"{base_tip} | {extra_tip}" if (base_tip and extra_tip) else (base_tip or extra_tip)
+        tip_attr = f' title="{html.escape(full_tip)}"' if full_tip else ""
+        tot_cls = " tot-col" if is_tot_col else ""
+        return f'<td class="ctr{tot_cls} {cls}"{tip_attr}>{html.escape(txt)}</td>'
+
+    hdrs = ['<th class="col-color-hdr">Color</th>']
+    for clar in dash_clarities:
+        hdrs.append(f'<th class="clar-hdr">{html.escape(clar)}</th>')
+    hdrs.append('<th class="clar-hdr tot-grp-hdr">Total</th>')
+
+    body_trs = []
+    total_tr = ""
+    n_cols = len(dash_clarities) + 1
+
+    for idx_r, (lbl, row) in enumerate(zip(row_labels, compact_rows)):
+        is_total = (idx_r == len(row_labels) - 1)
+        cells = [
+            '<td class="col-color-cell total-corner">Total</td>'
+            if is_total else f'<td class="col-color-cell">{html.escape(lbl)}</td>'
+        ]
+        for c_i in range(n_cols):
+            cells.append(_cell_td(row[c_i], is_tot_col=(c_i == n_cols - 1)))
+
+        tr_html = f'<tr class="{"total-row" if is_total else "data-row"}">{"".join(cells)}</tr>'
+        if is_total:
+            total_tr = tr_html
+        else:
+            body_trs.append(tr_html)
+
+    return (
+        '<div class="inv-matrix-wrap">'
+        '<table class="inv-matrix-tbl">'
+        f'<thead><tr class="hdr-r1">{"".join(hdrs)}</tr></thead>'
+        f'<tbody>{"".join(body_trs)}</tbody>'
+        f'<tfoot>{total_tr}</tfoot>'
+        '</table></div>'
+    )
+
+
 def calc_runout_days(stock_val: float, sale_val: float, active_days: int):
     if stock_val <= 0:
         return "No Stock"
@@ -2600,24 +2657,49 @@ with tab_dash:
 
             sl_grp_dict = {}
             if not sl_sub_ss.empty:
-                g_sl = sl_sub_ss.groupby(["Color", "Clarity"], as_index=False)["Cost Amt$"].sum()
-                sl_grp_dict = dict(zip(zip(g_sl["Color"], g_sl["Clarity"]), g_sl["Cost Amt$"]))
+                g_sl = sl_sub_ss.groupby(["Color", "Clarity"], as_index=False).agg(
+                    pcs=("Pcs", "sum"),
+                    cost=("Cost Amt$", "sum"),
+                )
+                for r in g_sl.itertuples(index=False):
+                    sl_grp_dict[(r.Color, r.Clarity)] = (int(r.pcs), float(r.cost))
+
+            compact_pcs_rows = []
+            compact_cost_rows = []
+            col_st_pcs = [0] * len(DASH_CLARITIES)
+            col_sl_pcs = [0] * len(DASH_CLARITIES)
+            col_st_cost = [0.0] * len(DASH_CLARITIES)
+            col_sl_cost = [0.0] * len(DASH_CLARITIES)
 
             for clr in DASH_COLORS:
                 row_vals = []
+                row_pcs_cells = []
+                row_cost_cells = []
                 row_pcs_list, row_age_list, row_cost_list = [], [], []
+                row_sl_pcs_sum, row_sl_cost_sum = 0, 0.0
 
-                for clar in DASH_CLARITIES:
+                for c_i, clar in enumerate(DASH_CLARITIES):
                     pcs, cost, raw_age = st_grp_dict.get((clr, clar), (0, 0.0, 0.0))
-                    sl_cost = float(sl_grp_dict.get((clr, clar), 0.0))
+                    sl_pcs, sl_cost = sl_grp_dict.get((clr, clar), (0, 0.0))
                     age = int(-(-raw_age // 1)) if pcs > 0 else np.nan
                     inv_cost_days = calc_runout_days(cost, sl_cost, active_days_int)
+                    inv_pcs_days = calc_runout_days(pcs, sl_pcs, active_days_int)
 
                     row_vals.extend([pcs, age, round(cost, 2), inv_cost_days])
+                    row_pcs_cells.append((inv_pcs_days, f"Stock: {pcs:,} pcs | {active_days_int}d Sale: {sl_pcs:,} pcs"))
+                    row_cost_cells.append((inv_cost_days, f"Stock: ${cost:,.2f} | {active_days_int}d Sale: ${sl_cost:,.2f}"))
+
                     row_pcs_list.append(pcs)
                     if not np.isnan(age):
                         row_age_list.append(age)
                     row_cost_list.append(cost)
+                    row_sl_pcs_sum += sl_pcs
+                    row_sl_cost_sum += sl_cost
+
+                    col_st_pcs[c_i] += pcs
+                    col_sl_pcs[c_i] += sl_pcs
+                    col_st_cost[c_i] += cost
+                    col_sl_cost[c_i] += sl_cost
 
                 tot_pcs = sum(row_pcs_list)
                 tot_age = round(sum(row_age_list) / len(row_age_list)) if row_age_list else np.nan
@@ -2625,7 +2707,16 @@ with tab_dash:
                 row_vals.extend([tot_pcs, tot_age, tot_cost])
                 matrix_rows.append(row_vals)
 
+                r_pcs_d = calc_runout_days(tot_pcs, row_sl_pcs_sum, active_days_int)
+                r_cost_d = calc_runout_days(tot_cost, row_sl_cost_sum, active_days_int)
+                row_pcs_cells.append((r_pcs_d, f"Stock: {tot_pcs:,} pcs | {active_days_int}d Sale: {row_sl_pcs_sum:,} pcs"))
+                row_cost_cells.append((r_cost_d, f"Stock: ${tot_cost:,.2f} | {active_days_int}d Sale: ${row_sl_cost_sum:,.2f}"))
+                compact_pcs_rows.append(row_pcs_cells)
+                compact_cost_rows.append(row_cost_cells)
+
             tot_row = []
+            tot_pcs_cells = []
+            tot_cost_cells = []
             for idx in range(len(DASH_CLARITIES)):
                 base = idx * 4
                 c_pcs_sum = sum(r[base] for r in matrix_rows)
@@ -2634,12 +2725,26 @@ with tab_dash:
                 c_cost_sum = round(sum(r[base + 2] for r in matrix_rows), 2)
                 tot_row.extend([c_pcs_sum, c_age_avg, c_cost_sum, ""])
 
+                c_pcs_d = calc_runout_days(col_st_pcs[idx], col_sl_pcs[idx], active_days_int)
+                c_cost_d = calc_runout_days(col_st_cost[idx], col_sl_cost[idx], active_days_int)
+                tot_pcs_cells.append((c_pcs_d, f"Stock: {col_st_pcs[idx]:,} pcs | {active_days_int}d Sale: {col_sl_pcs[idx]:,} pcs"))
+                tot_cost_cells.append((c_cost_d, f"Stock: ${col_st_cost[idx]:,.2f} | {active_days_int}d Sale: ${col_sl_cost[idx]:,.2f}"))
+
             grand_pcs = sum(r[28] for r in matrix_rows)
             grand_ages = [r[29] for r in matrix_rows if isinstance(r[29], (int, float)) and not np.isnan(r[29])]
             grand_age_avg = round(sum(grand_ages) / len(grand_ages)) if grand_ages else np.nan
             grand_cost = round(sum(r[30] for r in matrix_rows), 2)
             tot_row.extend([grand_pcs, grand_age_avg, grand_cost])
             matrix_rows.append(tot_row)
+
+            grand_sl_pcs = sum(col_sl_pcs)
+            grand_sl_cost = sum(col_sl_cost)
+            g_pcs_d = calc_runout_days(grand_pcs, grand_sl_pcs, active_days_int)
+            g_cost_d = calc_runout_days(grand_cost, grand_sl_cost, active_days_int)
+            tot_pcs_cells.append((g_pcs_d, f"Stock: {grand_pcs:,} pcs | {active_days_int}d Sale: {grand_sl_pcs:,} pcs"))
+            tot_cost_cells.append((g_cost_d, f"Stock: ${grand_cost:,.2f} | {active_days_int}d Sale: ${grand_sl_cost:,.2f}"))
+            compact_pcs_rows.append(tot_pcs_cells)
+            compact_cost_rows.append(tot_cost_cells)
 
         # REPORT 1: Main Inventory Forecasting Matrix inside Rounded Border Frame
         with st.container(border=True):
@@ -2665,6 +2770,31 @@ with tab_dash:
             else:
                 st.markdown(
                     render_forecasting_matrix_html(matrix_rows, DASH_COLORS, DASH_CLARITIES, unit=runout_unit),
+                    unsafe_allow_html=True,
+                )
+
+        # REPORT 1B: Compact Inventory Days / Months Only Matrix (Pcs vs Cost Amount Toggle)
+        if not f_stock_df.empty:
+            with st.container(border=True):
+                cm_l, cm_r = st.columns([3.9, 1.8], vertical_alignment="center")
+                with cm_r:
+                    compact_basis = st.radio(
+                        "Compact Matrix Basis",
+                        ["Cost Amount", "Pcs"],
+                        horizontal=True,
+                        label_visibility="collapsed",
+                        key="compact_matrix_basis_toggle",
+                    )
+                with cm_l:
+                    st.markdown(
+                        f'<div class="inv-sec-heading">Inventory {html.escape(runout_unit)} Summary ({html.escape(compact_basis)} Wise, Last {active_days_int}d Sales) — '
+                        f'{html.escape(default_shape)} | {html.escape(default_size)}{html.escape(hdl_suffix)}</div>',
+                        unsafe_allow_html=True,
+                    )
+                st.markdown(render_months_legend_html(unit=runout_unit), unsafe_allow_html=True)
+                active_compact_rows = compact_pcs_rows if compact_basis == "Pcs" else compact_cost_rows
+                st.markdown(
+                    render_compact_runout_matrix_html(active_compact_rows, DASH_COLORS, DASH_CLARITIES, unit=runout_unit),
                     unsafe_allow_html=True,
                 )
 
