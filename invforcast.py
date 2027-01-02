@@ -23,7 +23,7 @@ st.set_page_config(
     page_title="Inventory Forecasting & Stock Age",
     page_icon="💎",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -1030,6 +1030,27 @@ st.markdown(
         font-weight: 700;
         margin-bottom: 8px;
     }
+    .admin-gate-header {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 10px;
+        padding: 12px 6px 14px 6px;
+    }
+    .admin-gate-title {
+        font-family: "Century Gothic", "Segoe UI", sans-serif !important;
+        font-size: 1.35rem !important;
+        font-weight: 700 !important;
+        color: #ffffff !important;
+        margin: 0 !important;
+    }
+    .admin-gate-sub {
+        font-family: "Century Gothic", "Segoe UI", sans-serif !important;
+        font-size: 0.84rem !important;
+        color: #94a3b8 !important;
+        margin: 0 !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -1516,6 +1537,17 @@ def get_admin_password() -> str:
     except Exception:
         pass
     return "admin123"
+
+
+def is_admin_url_requested() -> bool:
+    """Returns True when URL contains ?admin=1 (or ?admin=true)."""
+    try:
+        val = st.query_params.get("admin", "")
+        if isinstance(val, list):
+            val = val[0] if val else ""
+        return str(val).strip().lower() in ("1", "true", "yes")
+    except Exception:
+        return False
 
 
 def gh_headers(token: str, raw: bool = False) -> dict:
@@ -2908,7 +2940,54 @@ def save_state_to_cloud(action_type: str, filename: str, rows_affected: int, sav
 
 
 # ---------------------------------------------------------
-# SIDEBAR (ADMIN AUTH, CLOUD DB STATUS & EXPORT SETTINGS)
+# ?admin=1 PASSWORD GATE (BLOCKS ADMIN URL UNTIL PASSWORD VERIFIED)
+# ---------------------------------------------------------
+admin_url_requested = is_admin_url_requested()
+
+if not admin_url_requested and st.session_state["is_admin"]:
+    st.session_state["is_admin"] = False
+
+if admin_url_requested and not st.session_state["is_admin"]:
+    st.markdown("<div style='height: 48px;'></div>", unsafe_allow_html=True)
+    _, gate_col, _ = st.columns([1.3, 1.4, 1.3])
+    with gate_col:
+        with st.container(border=True):
+            st.markdown(
+                '<div class="admin-gate-header">'
+                f'<div class="app-brand-logo" style="width:54px;height:54px;">{BRAND_LOGO_SVG}</div>'
+                '<div class="admin-gate-title">Admin Mode Login</div>'
+                '<div class="admin-gate-sub">Enter Admin Password to unlock Excel Export, Upload &amp; Backup controls</div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+            with st.form("admin_url_login_form", clear_on_submit=True):
+                admin_pwd_in = st.text_input(
+                    "Admin Password",
+                    type="password",
+                    placeholder="Enter admin password...",
+                    label_visibility="collapsed",
+                )
+                login_submitted = st.form_submit_button(
+                    "Unlock Admin Mode",
+                    icon=":material/lock_open:",
+                    type="primary",
+                    use_container_width=True,
+                )
+                if login_submitted:
+                    if hmac.compare_digest(admin_pwd_in.strip(), get_admin_password()):
+                        st.session_state["is_admin"] = True
+                        st.rerun()
+                    else:
+                        st.error("Incorrect Admin Password. Please try again.")
+            if st.button("Back to Public Dashboard", icon=":material/arrow_back:", use_container_width=True):
+                st.query_params.clear()
+                st.rerun()
+    st.stop()
+
+is_admin = bool(st.session_state["is_admin"]) and admin_url_requested
+
+# ---------------------------------------------------------
+# SIDEBAR (CLOUD DB STATUS & ADMIN-ONLY CONTROLS)
 # ---------------------------------------------------------
 report_date = date.today()
 dedup_sales = True
@@ -2924,11 +3003,11 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    st.markdown(
-        f'<div class="ui-sb-hdr">{ui_icon_badge("shield_lock", "violet")}<span>Admin Access</span></div>',
-        unsafe_allow_html=True,
-    )
-    if st.session_state["is_admin"]:
+    if is_admin:
+        st.markdown(
+            f'<div class="ui-sb-hdr">{ui_icon_badge("shield_lock", "violet")}<span>Admin Access</span></div>',
+            unsafe_allow_html=True,
+        )
         st.markdown(
             f'<div class="admin-badge-ok db-badge-flex">{UI_ICONS["shield_ok"]}<span>Admin Mode Unlocked</span></div>',
             unsafe_allow_html=True,
@@ -2938,31 +3017,10 @@ with st.sidebar:
             st.session_state["ready_excel_bytes"] = None
             st.session_state["ready_excel_key"] = None
             st.session_state["ready_zip_bytes"] = None
+            st.query_params.clear()
             st.rerun()
-    else:
-        with st.form("admin_login_form", clear_on_submit=True):
-            admin_pwd_in = st.text_input(
-                "Admin Password",
-                type="password",
-                placeholder="Enter password to unlock...",
-                label_visibility="collapsed",
-            )
-            unlock_clicked = st.form_submit_button(
-                "Unlock Admin Mode",
-                icon=":material/lock_open:",
-                type="primary",
-                use_container_width=True,
-            )
-            if unlock_clicked:
-                if hmac.compare_digest(admin_pwd_in.strip(), get_admin_password()):
-                    st.session_state["is_admin"] = True
-                    st.rerun()
-                else:
-                    st.error("Incorrect Admin Password.")
+        st.divider()
 
-    is_admin = bool(st.session_state["is_admin"])
-
-    st.divider()
     st.markdown(
         f'<div class="ui-sb-hdr">{ui_icon_badge("cloud_db", "cyan")}<span>Cloud Database Status</span></div>',
         unsafe_allow_html=True,
@@ -3040,7 +3098,7 @@ with tab_dash:
         if is_admin:
             st.info("Cloud DB is currently empty. Go to the **Upload & Update DB** tab to upload your Sales Invoice and Current Stock files.")
         else:
-            st.info("No inventory data available yet. Unlock **Admin Mode** from the left sidebar to upload files.")
+            st.info("No inventory data available yet. Open **`?admin=1`** and log in with Admin Password to upload files.")
     else:
         valid_mask = sales_df["Date_ord"] > 0 if not sales_df.empty else pd.Series(dtype=bool)
         if not sales_df.empty and valid_mask.any():
