@@ -1869,15 +1869,15 @@ def ui_icon_badge(name: str, tone: str = "cyan", small: bool = False) -> str:
 
 
 def render_app_hero_header_html(db_connected: bool, is_admin: bool = False) -> str:
-    status_pill = (
-        '<div class="app-hero-badge"><span class="app-live-dot"></span>Cloud DB Live</div>'
-        if db_connected else
-        '<div class="app-hero-badge" style="background:rgba(245,158,11,0.12);border-color:rgba(251,191,36,0.4);color:#fbbf24 !important;">Session Mode</div>'
-    )
-    admin_pill = (
-        f'<div class="app-admin-badge">{UI_ICONS["shield_ok"]}<span>Admin Mode</span></div>'
-        if is_admin else ""
-    )
+    right_html = ""
+    if is_admin:
+        status_pill = (
+            '<div class="app-hero-badge"><span class="app-live-dot"></span>Cloud DB Live</div>'
+            if db_connected else
+            '<div class="app-hero-badge" style="background:rgba(245,158,11,0.12);border-color:rgba(251,191,36,0.4);color:#fbbf24 !important;">Session Mode</div>'
+        )
+        admin_pill = f'<div class="app-admin-badge">{UI_ICONS["shield_ok"]}<span>Admin Mode</span></div>'
+        right_html = f'<div class="app-hero-right">{admin_pill}{status_pill}</div>'
     return (
         '<div class="app-hero-banner">'
         '<div class="app-hero-left">'
@@ -1886,7 +1886,7 @@ def render_app_hero_header_html(db_connected: bool, is_admin: bool = False) -> s
         '<div class="app-hero-title">Inventory Forecasting &amp; Stock Age</div>'
         '<div class="app-hero-sub">Diamond Stock Velocity • Aging &amp; Run-Out Intelligence</div>'
         '</div></div>'
-        f'<div class="app-hero-right">{admin_pill}{status_pill}</div>'
+        f'{right_html}'
         '</div>'
     )
 
@@ -2947,7 +2947,19 @@ admin_url_requested = is_admin_url_requested()
 if not admin_url_requested and st.session_state["is_admin"]:
     st.session_state["is_admin"] = False
 
+HIDE_SIDEBAR_CSS = """
+<style>
+section[data-testid="stSidebar"],
+div[data-testid="stSidebarCollapsedControl"],
+button[data-testid="collapsedControl"],
+button[kind="headerNoPadding"] {
+    display: none !important;
+}
+</style>
+"""
+
 if admin_url_requested and not st.session_state["is_admin"]:
+    st.markdown(HIDE_SIDEBAR_CSS, unsafe_allow_html=True)
     st.markdown("<div style='height: 48px;'></div>", unsafe_allow_html=True)
     _, gate_col, _ = st.columns([1.3, 1.4, 1.3])
     with gate_col:
@@ -2987,23 +2999,25 @@ if admin_url_requested and not st.session_state["is_admin"]:
 is_admin = bool(st.session_state["is_admin"]) and admin_url_requested
 
 # ---------------------------------------------------------
-# SIDEBAR (CLOUD DB STATUS & ADMIN-ONLY CONTROLS)
+# SIDEBAR (ADMIN MODE ONLY — COMPLETELY HIDDEN IN PUBLIC MODE)
 # ---------------------------------------------------------
 report_date = date.today()
 dedup_sales = True
 ref_mode_sidebar = "Latest Sales Date"
 custom_ref_date_sidebar = None
 
-with st.sidebar:
-    st.markdown(
-        '<div class="sb-brand-card">'
-        f'<div class="ico-badge ico-cyan" style="width:36px;height:36px;border-radius:10px;">{MINI_LOGO_SVG}</div>'
-        '<div><div class="sb-brand-name">Inventory Pro</div><div class="sb-brand-tag">Diamond Analytics</div></div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
+if not is_admin:
+    st.markdown(HIDE_SIDEBAR_CSS, unsafe_allow_html=True)
+else:
+    with st.sidebar:
+        st.markdown(
+            '<div class="sb-brand-card">'
+            f'<div class="ico-badge ico-cyan" style="width:36px;height:36px;border-radius:10px;">{MINI_LOGO_SVG}</div>'
+            '<div><div class="sb-brand-name">Inventory Pro</div><div class="sb-brand-tag">Diamond Analytics</div></div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
 
-    if is_admin:
         st.markdown(
             f'<div class="ui-sb-hdr">{ui_icon_badge("shield_lock", "violet")}<span>Admin Access</span></div>',
             unsafe_allow_html=True,
@@ -3021,37 +3035,35 @@ with st.sidebar:
             st.rerun()
         st.divider()
 
-    st.markdown(
-        f'<div class="ui-sb-hdr">{ui_icon_badge("cloud_db", "cyan")}<span>Cloud Database Status</span></div>',
-        unsafe_allow_html=True,
-    )
-    if gh_cfg["enabled"]:
         st.markdown(
-            f'<div class="db-badge-ok db-badge-flex">{UI_ICONS["check_ok"]}<span>Connected: {html.escape(gh_cfg["repo"])} ({html.escape(gh_cfg["branch"])})</span></div>',
+            f'<div class="ui-sb-hdr">{ui_icon_badge("cloud_db", "cyan")}<span>Cloud Database Status</span></div>',
             unsafe_allow_html=True,
         )
-        st.caption(f"Last Synced: {st.session_state['last_sync_ist']}")
-        if is_admin and st.button("Reload Latest Data from Cloud DB", icon=":material/sync:", use_container_width=True):
-            with st.spinner("Syncing from GitHub DB..."):
-                cached_download_cloud_db.clear()
-                s_df, st_df, u_logs = load_all_from_cloud_db(gh_cfg)
-                st.session_state["sales_df"] = ensure_mapped_schema(s_df)
-                st.session_state["stock_df"] = ensure_mapped_schema(st_df)
-                st.session_state["upload_logs"] = u_logs
-                st.session_state["ready_excel_bytes"] = None
-                st.session_state["ready_zip_bytes"] = None
-                st.session_state["last_sync_ist"] = datetime.now(IST).strftime("%d-%b-%Y %I:%M %p IST")
-            st.success("Cloud DB reloaded!")
-            st.rerun()
-    else:
-        st.markdown(
-            f'<div class="db-badge-warn db-badge-flex">{UI_ICONS["warn_tri"]}<span>Cloud DB Secrets Not Set (Session Mode)</span></div>',
-            unsafe_allow_html=True,
-        )
-        if is_admin:
+        if gh_cfg["enabled"]:
+            st.markdown(
+                f'<div class="db-badge-ok db-badge-flex">{UI_ICONS["check_ok"]}<span>Connected: {html.escape(gh_cfg["repo"])} ({html.escape(gh_cfg["branch"])})</span></div>',
+                unsafe_allow_html=True,
+            )
+            st.caption(f"Last Synced: {st.session_state['last_sync_ist']}")
+            if st.button("Reload Latest Data from Cloud DB", icon=":material/sync:", use_container_width=True):
+                with st.spinner("Syncing from GitHub DB..."):
+                    cached_download_cloud_db.clear()
+                    s_df, st_df, u_logs = load_all_from_cloud_db(gh_cfg)
+                    st.session_state["sales_df"] = ensure_mapped_schema(s_df)
+                    st.session_state["stock_df"] = ensure_mapped_schema(st_df)
+                    st.session_state["upload_logs"] = u_logs
+                    st.session_state["ready_excel_bytes"] = None
+                    st.session_state["ready_zip_bytes"] = None
+                    st.session_state["last_sync_ist"] = datetime.now(IST).strftime("%d-%b-%Y %I:%M %p IST")
+                st.success("Cloud DB reloaded!")
+                st.rerun()
+        else:
+            st.markdown(
+                f'<div class="db-badge-warn db-badge-flex">{UI_ICONS["warn_tri"]}<span>Cloud DB Secrets Not Set (Session Mode)</span></div>',
+                unsafe_allow_html=True,
+            )
             st.caption("Add `[github]` token & repo in Streamlit Secrets for permanent storage.")
 
-    if is_admin:
         st.divider()
         st.markdown(
             f'<div class="ui-sb-hdr">{ui_icon_badge("sliders", "violet")}<span>Export Options</span></div>',
