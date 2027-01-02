@@ -1683,6 +1683,7 @@ def render_age_bucket_table_html(
             f'<td class="ab-lbl">{lbl_html}</td>'
             f'<td class="num">{r["st_pcs"]:,}</td>'
             f'<td class="num">{r["st_cts"]:,.2f}</td>'
+            f'<td class="num">${r["st_cost"]:,.2f}</td>'
             f'{_runout_td(r["pcs_days"], pcs_tip)}'
             f'{_runout_td(r["cost_days"], cost_tip)}'
             "</tr>"
@@ -1692,6 +1693,7 @@ def render_age_bucket_table_html(
         "Age Bucket",
         "Stock Pcs",
         "Stock Cts",
+        "Stock Cost $",
         f"Pcs Wise ({unit_short})",
         f"Cost Wise ({unit_short})",
     ]
