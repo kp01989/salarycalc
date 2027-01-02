@@ -314,7 +314,7 @@ st.markdown("""
         border: 1px solid rgba(128, 128, 128, 0.28);
         border-radius: 11px;
         overflow: hidden;
-        min-height: 108px;
+        min-height: 114px;
         min-width: 0;
         display: flex;
         flex-direction: column;
@@ -324,7 +324,7 @@ st.markdown("""
         background-color: rgba(128, 128, 128, 0.12);
         border-bottom: 1px solid rgba(128, 128, 128, 0.22);
         padding: 8px 6px;
-        font-size: clamp(8.8pt, 0.78cqw, 10.6pt) !important;
+        font-size: clamp(9.2pt, 0.82cqw, 11pt) !important;
         font-weight: 700;
         color: var(--text-color);
         opacity: 0.94;
@@ -467,7 +467,7 @@ st.markdown("""
         text-align: center;
     }
     .kpi-value {
-        font-size: clamp(9.6pt, 1.02cqw, 14pt) !important;
+        font-size: clamp(10.4pt, 1.12cqw, 14.8pt) !important;
         font-weight: 700;
         color: var(--text-color);
         white-space: nowrap;
@@ -476,13 +476,13 @@ st.markdown("""
     }
     .kpi-delta-pos {
         color: #16a34a;
-        font-size: clamp(7.2pt, 0.58cqw, 8.4pt) !important;
+        font-size: clamp(8.5pt, 0.82cqw, 10.2pt) !important;
         font-weight: 700;
         white-space: nowrap;
     }
     .kpi-delta-neg {
         color: #dc2626;
-        font-size: clamp(7.2pt, 0.58cqw, 8.4pt) !important;
+        font-size: clamp(8.5pt, 0.82cqw, 10.2pt) !important;
         font-weight: 700;
         white-space: nowrap;
     }
@@ -493,16 +493,14 @@ st.markdown("""
         color: #dc2626 !important;
     }
     .kpi-sub {
-        font-size: clamp(7.2pt, 0.58cqw, 8.2pt) !important;
+        font-size: clamp(8.6pt, 0.85cqw, 10.5pt) !important;
         font-weight: 600;
         color: var(--text-color);
-        opacity: 0.66;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        opacity: 0.82;
+        white-space: normal;
         max-width: 100%;
         text-align: center;
-        line-height: 1.2;
+        line-height: 1.25;
     }
     .kpi-sub-pos {
         color: #16a34a !important;
@@ -515,8 +513,11 @@ st.markdown("""
         font-weight: 700 !important;
     }
     @container (max-width: 1120px) {
-        .kpi-value { font-size: clamp(11pt, 1.7cqw, 13.5pt) !important; }
-        .kpi-header { font-size: clamp(9.4pt, 1.25cqw, 10.6pt) !important; }
+        .kpi-value { font-size: clamp(11.4pt, 1.8cqw, 14.2pt) !important; }
+        .kpi-header { font-size: clamp(9.6pt, 1.28cqw, 11pt) !important; }
+        .kpi-sub { font-size: clamp(9.2pt, 1.25cqw, 10.5pt) !important; }
+        .kpi-delta-pos,
+        .kpi-delta-neg { font-size: clamp(9pt, 1.2cqw, 10.2pt) !important; }
     }
     iframe[srcdoc][height="0"] {
         display: none !important;
