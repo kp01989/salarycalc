@@ -495,7 +495,7 @@ st.markdown(
         border: 1px solid #262c36;
         border-radius: 12px;
         padding: 14px 16px;
-        min-height: 122px;
+        min-height: 112px;
         height: 100%;
         box-sizing: border-box;
         display: flex;
@@ -503,18 +503,14 @@ st.markdown(
         justify-content: space-between;
     }
     .inv-kpi-label {
-        display: block;
-        width: 100%;
-        box-sizing: border-box;
-        background-color: #131b29;
-        border: 1px solid #30363d;
-        border-radius: 8px;
-        padding: 5px 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
         font-family: "Century Gothic", "Segoe UI", sans-serif;
-        font-size: 0.84rem;
-        font-weight: 700;
-        color: #e6edf3 !important;
-        margin-bottom: 10px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #c9d1d9 !important;
+        margin-bottom: 6px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -945,12 +941,6 @@ st.markdown(
         background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(99, 102, 241, 0.24));
         border: 1px solid rgba(129, 140, 248, 0.48);
         color: #818cf8;
-    }
-    /* Flex alignment for KPI card label with colorful icon */
-    .inv-kpi-label {
-        display: flex !important;
-        align-items: center !important;
-        gap: 8px !important;
     }
     /* Colorful Material Icons inside Streamlit Tabs */
     button[data-baseweb="tab"]:nth-child(1) span[data-testid="stIconMaterial"] {
