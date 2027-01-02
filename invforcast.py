@@ -1815,11 +1815,16 @@ def render_kpi_cards_html(
     overall_pred_days,
     active_ref_date: date,
 ) -> str:
-    runout_val = f"{overall_pred_days:,} Days" if overall_pred_days is not None else "No Sale"
-    runout_pill = (
-        f"Till {(active_ref_date + pd.Timedelta(days=overall_pred_days)).strftime('%d-%b-%Y')}"
-        if overall_pred_days is not None else "No recent sales"
-    )
+    if tot_stock_pcs <= 0 and tot_stock_cost <= 0:
+        runout_val = "No Stock"
+        runout_pill = "No active stock"
+    elif isinstance(overall_pred_days, (int, float)):
+        d_int = int(overall_pred_days)
+        runout_val = f"{d_int:,} Days"
+        runout_pill = f"Till {(active_ref_date + pd.Timedelta(days=d_int)).strftime('%d-%b-%Y')}"
+    else:
+        runout_val = "No Sale"
+        runout_pill = "No recent sales"
     cards = [
         ("Active Stock Pcs", f"{tot_stock_pcs:,}", f"${tot_stock_cost:,.2f}", "diamond", "cyan"),
         ("Avg. Stock Age (Days)", f"{int(round(avg_age)):,}", "Cost-Weighted Avg", "hourglass", "amber"),
@@ -2949,12 +2954,21 @@ with tab_dash:
             handler_set.update(sales_df["Handler"].dropna().astype(str).str.strip().unique())
         handler_options = sorted([h for h in handler_set if h])
 
-        # Dynamic Control Bar inside Rounded Border Container
+        # Dynamic Control Bar inside Rounded Border Container (Handler FIRST)
         with st.container(border=True):
-            c_shp, c_siz, c_days, c_hdl = st.columns([1.15, 1.15, 1.35, 1.85])
+            c_hdl, c_shp, c_siz, c_days = st.columns([1.85, 1.15, 1.15, 1.35])
+
+            with c_hdl:
+                selected_handlers = st.multiselect(
+                    "Handler",
+                    options=handler_options,
+                    default=[],
+                    placeholder="All Handlers",
+                    key="selected_handlers_filter",
+                )
 
             with c_shp:
-                default_shape = st.selectbox("Shape (H4)", ["Select All"] + SHAPE_LIST, index=1)
+                default_shape = st.selectbox("Shape (H4)", ["Select All"] + SHAPE_LIST, index=0)
 
             with c_siz:
                 default_size = st.selectbox("Size (L4)", ["Select All"] + [s[1] for s in SIZE_TABLE_DATA], index=0)
@@ -2966,15 +2980,6 @@ with tab_dash:
                     max_value=3650,
                     step=1,
                     key="last_days_input",
-                )
-
-            with c_hdl:
-                selected_handlers = st.multiselect(
-                    "Handler",
-                    options=handler_options,
-                    default=[],
-                    placeholder="All Handlers",
-                    key="selected_handlers_filter",
                 )
 
             preset_list = [15, 30, 45, 60, 90, 180, 365]
@@ -2999,7 +3004,7 @@ with tab_dash:
                 unsafe_allow_html=True,
             )
 
-        # Apply Handler Filter (if any Handler selected; empty = All Handlers)
+        # 1) Handler Filter (for Excel export & All-Stock reference)
         if selected_handlers:
             f_stock_df = stock_df[stock_df["Handler"].isin(selected_handlers)] if not stock_df.empty else stock_df
             f_sales_df = sales_df[sales_df["Handler"].isin(selected_handlers)] if not sales_df.empty else sales_df
@@ -3009,27 +3014,48 @@ with tab_dash:
             f_sales_df = sales_df
             handler_label = "All Handlers"
 
-        # Sub-millisecond Integer Ordinal Filtering
-        tot_stock_cost = float(f_stock_df["Cost Amt$"].sum()) if not f_stock_df.empty else 0.0
-        tot_stock_pcs = int(f_stock_df["Pcs"].sum()) if not f_stock_df.empty else 0
-        if not f_stock_df.empty and tot_stock_cost > 0:
-            avg_age = int(round(float((f_stock_df["Age"] * f_stock_df["Cost Amt$"]).sum()) / tot_stock_cost))
-        elif not f_stock_df.empty:
-            avg_age = int(round(float(f_stock_df["Age"].mean())))
+        win_sales = f_sales_df[f_sales_df["Date_ord"] > cutoff_ord] if not f_sales_df.empty else pd.DataFrame(columns=sales_df.columns)
+
+        # 2) Combined Active Filters (Handler + Shape + Size + Last N Days) — drives KPI Cards & All Reports
+        hdl_suffix = f" | {handler_label}" if selected_handlers else ""
+        shape_disp = "All Shapes" if default_shape == "Select All" else default_shape
+        size_disp = "All Sizes" if default_size == "Select All" else default_size
+
+        if not f_stock_df.empty:
+            st_mask = pd.Series(True, index=f_stock_df.index)
+            if default_shape != "Select All":
+                st_mask &= (f_stock_df["Shape"] == default_shape)
+            if default_size != "Select All":
+                st_mask &= (f_stock_df["Size"] == default_size)
+            st_sub_ss = f_stock_df[st_mask]
+        else:
+            st_sub_ss = pd.DataFrame(columns=stock_df.columns)
+
+        if not win_sales.empty:
+            sl_mask = pd.Series(True, index=win_sales.index)
+            if default_shape != "Select All":
+                sl_mask &= (win_sales["Shape"] == default_shape)
+            if default_size != "Select All":
+                sl_mask &= (win_sales["Size"] == default_size)
+            sl_sub_ss = win_sales[sl_mask]
+        else:
+            sl_sub_ss = pd.DataFrame(columns=sales_df.columns)
+
+        # KPI Cards computed on FULL filtered slice (Handler + Shape + Size + Last N Days)
+        tot_stock_cost = float(st_sub_ss["Cost Amt$"].sum()) if not st_sub_ss.empty else 0.0
+        tot_stock_pcs = int(st_sub_ss["Pcs"].sum()) if not st_sub_ss.empty else 0
+        if not st_sub_ss.empty and tot_stock_cost > 0:
+            avg_age = int(round(float((st_sub_ss["Age"] * st_sub_ss["Cost Amt$"]).sum()) / tot_stock_cost))
+        elif not st_sub_ss.empty:
+            avg_age = int(round(float(st_sub_ss["Age"].mean())))
         else:
             avg_age = 0
 
-        if not f_sales_df.empty:
-            win_sales = f_sales_df[f_sales_df["Date_ord"] > cutoff_ord]
-            win_sales_cost = float(win_sales["Cost Amt$"].sum())
-        else:
-            win_sales = pd.DataFrame(columns=sales_df.columns)
-            win_sales_cost = 0.0
-
+        win_sales_cost = float(sl_sub_ss["Cost Amt$"].sum()) if not sl_sub_ss.empty else 0.0
         daily_sales_rate = win_sales_cost / float(active_days_int) if active_days_int > 0 else 0.0
-        overall_pred_days = int(-(-tot_stock_cost // daily_sales_rate)) if daily_sales_rate > 0 else None
+        overall_pred_days = calc_runout_days(tot_stock_cost, win_sales_cost, active_days_int)
 
-        # 4 Equal-Size KPI Cards inside Rounded Border Frame (5th card removed)
+        # 4 Equal-Size KPI Cards inside Rounded Border Frame (All Filters Active)
         st.markdown(
             render_kpi_cards_html(
                 tot_stock_pcs=tot_stock_pcs,
@@ -3077,30 +3103,11 @@ with tab_dash:
                 st.caption("Click **Prepare Excel (.xlsx)** whenever you want to download the updated Excel report.")
 
         # Pre-compute matrix data so Report 1 sits cleanly inside its own Rounded Border Container
-        hdl_suffix = f" | {handler_label}" if selected_handlers else ""
-        shape_disp = "All Shapes" if default_shape == "Select All" else default_shape
-        size_disp = "All Sizes" if default_size == "Select All" else default_size
         matrix_rows = []
-        st_sub_ss = pd.DataFrame()
-        sl_sub_ss = pd.DataFrame()
+        compact_pcs_rows = []
+        compact_cost_rows = []
 
         if not f_stock_df.empty:
-            st_mask = pd.Series(True, index=f_stock_df.index)
-            if default_shape != "Select All":
-                st_mask &= (f_stock_df["Shape"] == default_shape)
-            if default_size != "Select All":
-                st_mask &= (f_stock_df["Size"] == default_size)
-            st_sub_ss = f_stock_df[st_mask]
-
-            if not win_sales.empty:
-                sl_mask = pd.Series(True, index=win_sales.index)
-                if default_shape != "Select All":
-                    sl_mask &= (win_sales["Shape"] == default_shape)
-                if default_size != "Select All":
-                    sl_mask &= (win_sales["Size"] == default_size)
-                sl_sub_ss = win_sales[sl_mask]
-            else:
-                sl_sub_ss = pd.DataFrame()
 
             st_grp_dict = {}
             if not st_sub_ss.empty:
@@ -3268,12 +3275,12 @@ with tab_dash:
                 with ab_r:
                     ab_scope = st.radio(
                         "Age Bucket Scope",
-                        ["All Stock", "Shape & Size"],
+                        ["Filtered", "All Stock"],
                         horizontal=True,
                         label_visibility="collapsed",
                         key="age_bucket_scope_toggle",
                     )
-                if ab_scope == "Shape & Size":
+                if ab_scope == "Filtered":
                     ab_st_df = st_sub_ss
                     ab_sl_df = sl_sub_ss
                     ab_scope_lbl = f"{shape_disp} | {size_disp}{hdl_suffix} • Last {active_days_int}d"
@@ -3344,9 +3351,9 @@ with tab_dash:
                 st.markdown(rep3_html, unsafe_allow_html=True)
 
             with g_col2:
-                st_shp_grp = f_stock_df.groupby("Shape", as_index=False).agg(pcs=("Pcs", "sum"), cost=("Cost Amt$", "sum"))
+                st_shp_grp = st_sub_ss.groupby("Shape", as_index=False).agg(pcs=("Pcs", "sum"), cost=("Cost Amt$", "sum")) if not st_sub_ss.empty else pd.DataFrame(columns=["Shape", "pcs", "cost"])
                 st_shp_map = {r.Shape: (int(r.pcs), float(r.cost)) for r in st_shp_grp.itertuples(index=False)}
-                sl_shp_map = win_sales.groupby("Shape")["Cost Amt$"].sum().to_dict() if not win_sales.empty else {}
+                sl_shp_map = sl_sub_ss.groupby("Shape")["Cost Amt$"].sum().to_dict() if not sl_sub_ss.empty else {}
 
                 sale_col_name = f"{active_days_int}d Sale ($)"
                 shp_rows = []
@@ -3356,7 +3363,7 @@ with tab_dash:
                         continue
                     s_sl_cost = float(sl_shp_map.get(shp, 0.0))
                     s_daily = s_sl_cost / float(active_days_int) if active_days_int > 0 else 0.0
-                    s_days = int(-(-s_cost // s_daily)) if s_daily > 0 else "No Sale"
+                    s_days = calc_runout_days(s_cost, s_sl_cost, active_days_int)
                     shp_rows.append({
                         "Shape": shp,
                         "Stock Pcs": s_pcs,
@@ -3365,14 +3372,23 @@ with tab_dash:
                         "Daily Sale ($/d)": round(s_daily, 2),
                         "Inventory Days": s_days,
                     })
+                shp_title_suffix = f" — {size_disp}" if default_size != "Select All" else ""
                 if shp_rows:
                     rep4_html = (
                         '<div class="inv-report-card">'
-                        f'{render_section_heading_html("shapes", "rose", f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)", css_class="inv-small-report-heading", small_badge=True)}'
+                        f'{render_section_heading_html("shapes", "rose", f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d{shp_title_suffix})", css_class="inv-small-report-heading", small_badge=True)}'
                         f'{render_shape_table_html(shp_rows, sale_col_name, active_days_int, unit=runout_unit)}'
                         '</div>'
                     )
                     st.markdown(rep4_html, unsafe_allow_html=True)
+                else:
+                    st.markdown(
+                        '<div class="inv-report-card">'
+                        f'{render_section_heading_html("shapes", "rose", f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d{shp_title_suffix})", css_class="inv-small-report-heading", small_badge=True)}'
+                        '<div style="color:#8b949e;padding:12px 4px;font-size:0.88rem;">No active stock for selected filters.</div>'
+                        '</div>',
+                        unsafe_allow_html=True,
+                    )
 
 # =========================================================
 # TAB 2: UPLOAD & UPDATE DB (ZERO AUTO-PARSE — INSTANT DROP!)
