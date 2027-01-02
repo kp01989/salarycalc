@@ -249,45 +249,49 @@ st.markdown(
         border-right: 1px solid #1a1f26;
         white-space: nowrap;
     }
-    /* Sticky Top Headers */
+    /* Sticky Top Headers — Unified Single Background & Single Font Color */
     table.inv-matrix-tbl thead tr.hdr-r1 th {
         position: sticky;
         top: 0;
         z-index: 6;
         height: 34px;
-        background-color: #161b22 !important;
-        border-bottom: 1px solid #30363d;
+        background-color: #111b2a !important;
+        color: #f0f6fc !important;
+        border-bottom: 1px solid #263448;
     }
     table.inv-matrix-tbl thead tr.hdr-r2 th {
         position: sticky;
         top: 34px;
         z-index: 6;
-        background-color: #0d1117 !important;
-        border-bottom: 2px solid #30363d;
+        background-color: #111b2a !important;
+        color: #f0f6fc !important;
+        border-bottom: 2px solid #263448;
     }
-    /* Clarity Group Headers: CENTER + BOLD */
+    /* Clarity Group Headers: CENTER + BOLD + Unified Heading Font Color */
     table.inv-matrix-tbl th.clar-hdr {
         text-align: center !important;
         font-weight: 700 !important;
         font-size: 14px !important;
-        color: #ffd700 !important;
+        background-color: #111b2a !important;
+        color: #f0f6fc !important;
         letter-spacing: 0.4px;
     }
     table.inv-matrix-tbl th.tot-grp-hdr {
-        background-color: #132033 !important;
-        color: #79c0ff !important;
+        background-color: #111b2a !important;
+        color: #f0f6fc !important;
     }
     table.inv-matrix-tbl th.sub-hdr,
     table.inv-matrix-tbl th.sub-hdr-single {
         text-align: center !important;
         font-weight: 700 !important;
         font-size: 12px !important;
-        color: #c9d1d9 !important;
+        background-color: #111b2a !important;
+        color: #f0f6fc !important;
         line-height: 1.25;
     }
     table.inv-matrix-tbl th.tot-sub-hdr {
-        background-color: #101926 !important;
-        color: #79c0ff !important;
+        background-color: #111b2a !important;
+        color: #f0f6fc !important;
     }
     /* Color / Shape / Color Group Left Column: STICKY LEFT + BOLD */
     table.inv-matrix-tbl th.col-color-hdr {
@@ -299,10 +303,10 @@ st.markdown(
         text-align: center !important;
         font-weight: 700 !important;
         font-size: 13px !important;
-        background-color: #161b22 !important;
-        color: #ffffff !important;
-        border-right: 2px solid #30363d !important;
-        border-bottom: 2px solid #30363d !important;
+        background-color: #111b2a !important;
+        color: #f0f6fc !important;
+        border-right: 2px solid #263448 !important;
+        border-bottom: 2px solid #263448 !important;
     }
     table.inv-matrix-tbl td.col-color-cell {
         position: sticky;
@@ -357,7 +361,7 @@ st.markdown(
         bottom: 0;
         z-index: 7;
         background-color: #132033 !important;
-        color: #ffd700 !important;
+        color: #f0f6fc !important;
         font-weight: 700 !important;
         border-right: 2px solid #30363d !important;
         border-top: 2px solid #58a6ff !important;
@@ -493,7 +497,7 @@ st.markdown(
     }
     .inv-kpi-card {
         background-color: #0b0f17;
-        border: 1.5px solid #2d3748;
+        border: 1.5px solid #2b3545;
         border-radius: 12px;
         padding: 0;
         overflow: hidden;
@@ -503,42 +507,35 @@ st.markdown(
         display: flex;
         flex-direction: column;
     }
-    .kpi-card-cyan    { border-color: rgba(56, 189, 248, 0.42); }
-    .kpi-card-amber   { border-color: rgba(251, 191, 36, 0.42); }
-    .kpi-card-emerald { border-color: rgba(52, 211, 153, 0.42); }
-    .kpi-card-violet  { border-color: rgba(192, 132, 252, 0.42); }
-
+    .kpi-card-cyan,
+    .kpi-card-amber,
+    .kpi-card-emerald,
+    .kpi-card-violet {
+        border-color: #2b3545;
+    }
     .inv-kpi-label {
         display: flex;
         align-items: center;
         gap: 8px;
         width: 100%;
         box-sizing: border-box;
-        padding: 8px 14px;
-        border-bottom: 1.5px solid #2d3748;
+        padding: 9px 14px;
+        background-color: #111b2a !important;
+        border-bottom: 1.5px solid #263448 !important;
         font-family: "Century Gothic", "Segoe UI", sans-serif;
         font-size: 0.85rem;
         font-weight: 700;
-        color: #ffffff !important;
+        color: #f0f6fc !important;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
-    .kpi-hdr-cyan {
-        background: linear-gradient(90deg, rgba(6, 182, 212, 0.24) 0%, rgba(14, 116, 144, 0.14) 100%);
-        border-bottom-color: rgba(56, 189, 248, 0.40);
-    }
-    .kpi-hdr-amber {
-        background: linear-gradient(90deg, rgba(245, 158, 11, 0.24) 0%, rgba(180, 83, 9, 0.14) 100%);
-        border-bottom-color: rgba(251, 191, 36, 0.40);
-    }
-    .kpi-hdr-emerald {
-        background: linear-gradient(90deg, rgba(16, 185, 129, 0.24) 0%, rgba(4, 120, 87, 0.14) 100%);
-        border-bottom-color: rgba(52, 211, 153, 0.40);
-    }
+    .kpi-hdr-cyan,
+    .kpi-hdr-amber,
+    .kpi-hdr-emerald,
     .kpi-hdr-violet {
-        background: linear-gradient(90deg, rgba(139, 92, 246, 0.24) 0%, rgba(109, 40, 217, 0.14) 100%);
-        border-bottom-color: rgba(192, 132, 252, 0.40);
+        background: #111b2a !important;
+        border-bottom-color: #263448 !important;
     }
     .inv-kpi-body {
         padding: 12px 14px 13px 14px;
@@ -569,13 +566,17 @@ st.markdown(
         color: #9ea7b3 !important;
         white-space: nowrap;
     }
-    /* Rounded Report Card Frame for ALL Reports */
+    /* Rounded Report Card Frame for ALL Reports (Flush Top Header) */
     .inv-report-card {
         background-color: #070b12;
         border: 1.5px solid #30363d;
         border-radius: 14px;
-        padding: 14px 16px;
+        padding: 0;
+        overflow: hidden;
         margin-bottom: 16px;
+    }
+    .inv-report-body {
+        padding: 12px 14px 14px 14px;
     }
     .inv-report-card .inv-matrix-wrap {
         margin-bottom: 0 !important;
@@ -694,16 +695,17 @@ st.markdown(
         flex-shrink: 0;
     }
     .age-bucket-title {
-        font-size: clamp(0.95rem, 1.08vw, 1.12rem);
+        font-size: clamp(0.95rem, 1.12vw, 1.15rem);
         font-weight: 700;
-        color: #ffffff !important;
-        letter-spacing: 0.25px;
+        color: #f0f6fc !important;
+        letter-spacing: 0.2px;
     }
     .age-bucket-scope {
-        font-size: 0.80rem;
+        font-size: 0.86rem;
         font-weight: 600;
-        color: #9ea7b3 !important;
-        margin-left: 4px;
+        color: #f0f6fc !important;
+        opacity: 0.88;
+        margin-left: 2px;
     }
     .age-bucket-wrap {
         width: 100%;
@@ -721,14 +723,14 @@ st.markdown(
         color: #f0f6fc;
     }
     table.age-bucket-tbl thead th {
-        background-color: #000000 !important;
-        color: #ffffff !important;
+        background-color: #111b2a !important;
+        color: #f0f6fc !important;
         font-weight: 700 !important;
         font-size: 12.5px !important;
         text-align: center !important;
         padding: 10px 12px;
-        border-bottom: 1.5px solid #2b3545;
-        border-right: 1px solid #161d29;
+        border-bottom: 1.5px solid #263448;
+        border-right: 1px solid #1e2a3b;
         white-space: nowrap;
     }
     table.age-bucket-tbl thead th:last-child {
@@ -814,18 +816,18 @@ st.markdown(
     table.age-bucket-tbl td.inv-nostock {
         color: #6e7681 !important;
     }
-    /* Modern Colorful Brand Header Banner */
+    /* Unified Executive Brand Header Banner (Single System Heading Color) */
     .app-hero-banner {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 16px;
-        background: linear-gradient(120deg, #060b16 0%, #0d1628 52%, #13112a 100%);
-        border: 1.5px solid #26354d;
-        border-radius: 16px;
+        background-color: #111b2a;
+        border: 1.5px solid #263448;
+        border-radius: 14px;
         padding: 14px 20px;
         margin: 0 0 14px 0;
-        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.55);
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
     }
     .app-hero-left {
         display: flex;
@@ -836,21 +838,18 @@ st.markdown(
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 48px;
-        height: 48px;
-        border-radius: 13px;
-        background: linear-gradient(145deg, rgba(6, 182, 212, 0.22), rgba(139, 92, 246, 0.24));
-        border: 1.5px solid rgba(56, 189, 248, 0.45);
-        box-shadow: 0 0 18px rgba(56, 189, 248, 0.24);
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        background-color: #18263b;
+        border: 1.5px solid #304463;
         flex-shrink: 0;
     }
     .app-hero-title {
         font-family: "Century Gothic", "Segoe UI", sans-serif !important;
-        font-size: clamp(1.25rem, 1.8vw, 1.65rem) !important;
+        font-size: clamp(1.22rem, 1.75vw, 1.60rem) !important;
         font-weight: 700 !important;
-        background: linear-gradient(90deg, #ffffff 0%, #bae6fd 58%, #ddd6fe 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
+        color: #f0f6fc !important;
         line-height: 1.2 !important;
         margin: 0 !important;
     }
@@ -888,8 +887,8 @@ st.markdown(
         display: flex;
         align-items: center;
         gap: 10px;
-        background: linear-gradient(135deg, #0b1324 0%, #13122b 100%);
-        border: 1px solid #26354d;
+        background-color: #111b2a;
+        border: 1px solid #263448;
         border-radius: 12px;
         padding: 10px 12px;
         margin-bottom: 14px;
@@ -904,7 +903,7 @@ st.markdown(
     .sb-brand-tag {
         font-size: 0.70rem;
         font-weight: 700;
-        color: #38bdf8 !important;
+        color: #94a3b8 !important;
         letter-spacing: 0.8px;
         text-transform: uppercase;
     }
@@ -925,7 +924,7 @@ st.markdown(
         font-weight: 700;
         color: #f0f6fc !important;
     }
-    /* Reusable Colorful Icon Badges */
+    /* Unified Monochrome Professional Icon Badges (No Rainbow Clutter) */
     .ico-badge {
         display: inline-flex;
         align-items: center;
@@ -944,45 +943,19 @@ st.markdown(
         border-radius: 6px;
         flex-shrink: 0;
     }
-    .ico-cyan {
-        background: linear-gradient(135deg, rgba(6, 182, 212, 0.24), rgba(59, 130, 246, 0.24));
-        border: 1px solid rgba(56, 189, 248, 0.48);
-        color: #38bdf8;
-    }
-    .ico-emerald {
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(34, 197, 94, 0.22));
-        border: 1px solid rgba(52, 211, 153, 0.48);
-        color: #34d399;
-    }
-    .ico-amber {
-        background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(249, 115, 22, 0.22));
-        border: 1px solid rgba(251, 191, 36, 0.48);
-        color: #fbbf24;
-    }
-    .ico-violet {
-        background: linear-gradient(135deg, rgba(139, 92, 246, 0.24), rgba(236, 72, 153, 0.22));
-        border: 1px solid rgba(192, 132, 252, 0.48);
-        color: #c084fc;
-    }
-    .ico-rose {
-        background: linear-gradient(135deg, rgba(244, 63, 94, 0.24), rgba(249, 115, 22, 0.22));
-        border: 1px solid rgba(251, 113, 133, 0.48);
-        color: #fb7185;
-    }
+    .ico-cyan,
+    .ico-emerald,
+    .ico-amber,
+    .ico-violet,
+    .ico-rose,
     .ico-sky {
-        background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(99, 102, 241, 0.24));
-        border: 1px solid rgba(129, 140, 248, 0.48);
-        color: #818cf8;
+        background-color: #18263b;
+        border: 1px solid #2e4260;
+        color: #f0f6fc;
     }
-    /* Colorful Material Icons inside Streamlit Tabs */
-    button[data-baseweb="tab"]:nth-child(1) span[data-testid="stIconMaterial"] {
-        color: #38bdf8 !important;
-    }
-    button[data-baseweb="tab"]:nth-child(2) span[data-testid="stIconMaterial"] {
-        color: #34d399 !important;
-    }
-    button[data-baseweb="tab"]:nth-child(3) span[data-testid="stIconMaterial"] {
-        color: #fbbf24 !important;
+    /* Unified Material Icons inside Streamlit Tabs */
+    button[data-baseweb="tab"] span[data-testid="stIconMaterial"] {
+        color: #f0f6fc !important;
     }
     .quick-days-lbl {
         display: inline-flex;
@@ -1051,30 +1024,41 @@ st.markdown(
         color: #94a3b8 !important;
         margin: 0 !important;
     }
-    /* Full-Width Unified Report Header Bars (Border + Gradient Background + Extreme Right-Aligned Filter) */
+    /* Flush Edge-to-Edge Card Headers inside Streamlit border=True Containers */
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-marker),
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush) {
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-marker) > div[data-testid="stVerticalBlock"],
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-marker) > div > div[data-testid="stVerticalBlock"],
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush) > div[data-testid="stVerticalBlock"],
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush) > div > div[data-testid="stVerticalBlock"] {
+        gap: 0 !important;
+        padding: 0 0 14px 0 !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-marker) > div[data-testid="stVerticalBlock"] > div:not(:has(.rep-hdr-marker)),
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-marker) > div > div[data-testid="stVerticalBlock"] > div:not(:has(.rep-hdr-marker)),
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush) > div[data-testid="stVerticalBlock"] > div:not(:has(.rep-hdr-flush)),
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.rep-hdr-flush) > div > div[data-testid="stVerticalBlock"] > div:not(:has(.rep-hdr-flush)) {
+        padding: 10px 16px 0 16px !important;
+        box-sizing: border-box !important;
+    }
+    /* Unified Single-Color Full-Width Report Header Bar (Attached Flush to Top/Left/Right Borders) */
     div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) {
         display: flex !important;
         align-items: center !important;
         justify-content: space-between !important;
         gap: 12px !important;
-        padding: 8px 14px !important;
-        margin: 0 0 10px 0 !important;
-        border-radius: 11px !important;
-        border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
-        background: linear-gradient(90deg, rgba(6, 182, 212, 0.22) 0%, rgba(11, 18, 32, 0.96) 54%, rgba(30, 58, 138, 0.28) 100%) !important;
-        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.32) !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-cyan) {
-        background: linear-gradient(90deg, rgba(6, 182, 212, 0.22) 0%, rgba(11, 18, 32, 0.96) 54%, rgba(30, 58, 138, 0.28) 100%) !important;
-        border-color: rgba(56, 189, 248, 0.46) !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-violet) {
-        background: linear-gradient(90deg, rgba(139, 92, 246, 0.24) 0%, rgba(15, 16, 36, 0.96) 54%, rgba(76, 29, 149, 0.28) 100%) !important;
-        border-color: rgba(192, 132, 252, 0.46) !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-emerald) {
-        background: linear-gradient(90deg, rgba(16, 185, 129, 0.22) 0%, rgba(10, 20, 30, 0.96) 54%, rgba(30, 58, 138, 0.28) 100%) !important;
-        border-color: rgba(52, 211, 153, 0.46) !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        padding: 10px 16px !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        border: none !important;
+        border-bottom: 1.5px solid #263448 !important;
+        background: #111b2a !important;
+        box-shadow: none !important;
     }
     /* Left column takes all remaining space; Right column shrinks tightly & sits flush at far right edge */
     div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) > div[data-testid="stColumn"]:first-child {
@@ -1115,31 +1099,36 @@ st.markdown(
     div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) .ui-hdr-row {
         margin: 0 !important;
     }
-    /* Age Bucket inline title inside unified Emerald Header Bar */
+    /* Age Bucket inline title inside Unified Header Bar */
     .age-bucket-inline {
         display: flex;
         align-items: center;
         gap: 10px;
         font-family: "Century Gothic", "Segoe UI", sans-serif;
     }
-    /* Standalone Full-Width Report Header Bars for Bottom Reports (Group & Shape-Wise) */
+    /* Standalone Flush Full-Width Header Bars (Reports 3 & 4 + Admin Cards) */
     .rep-hdr-bar {
         display: flex;
         align-items: center;
         gap: 9px;
-        padding: 8px 13px;
-        margin: 0 0 11px 0;
-        border-radius: 10px;
-        border: 1.5px solid #30363d;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 16px;
+        margin: 0;
+        border: none;
+        border-bottom: 1.5px solid #263448;
+        border-radius: 0;
+        background-color: #111b2a;
         font-family: "Century Gothic", "Segoe UI", sans-serif;
     }
-    .rep-hdr-bar-amber {
-        background: linear-gradient(90deg, rgba(245, 158, 11, 0.22) 0%, rgba(16, 18, 28, 0.96) 58%, rgba(120, 53, 15, 0.22) 100%);
-        border-color: rgba(251, 191, 36, 0.44);
-    }
-    .rep-hdr-bar-rose {
-        background: linear-gradient(90deg, rgba(244, 63, 94, 0.22) 0%, rgba(18, 15, 28, 0.96) 58%, rgba(136, 19, 55, 0.24) 100%);
-        border-color: rgba(251, 113, 133, 0.44);
+    .rep-hdr-bar-amber,
+    .rep-hdr-bar-rose,
+    .rep-hdr-bar-emerald,
+    .rep-hdr-bar-cyan,
+    .rep-hdr-bar-sky,
+    .rep-hdr-bar-violet {
+        background-color: #111b2a !important;
+        border-bottom-color: #263448 !important;
     }
     </style>
     """,
@@ -1991,7 +1980,7 @@ def render_section_heading_html(
     standalone_bar: bool = False,
 ) -> str:
     if standalone_bar:
-        bar_cls = f"rep-hdr-bar rep-hdr-bar-{tone}"
+        bar_cls = f"rep-hdr-bar rep-hdr-bar-{tone} rep-hdr-flush"
         return (
             f'<div class="{bar_cls}">'
             f'{ui_icon_badge(icon_name, tone, small=small_badge)}'
@@ -2318,17 +2307,14 @@ def compute_age_bucket_summary(st_df: pd.DataFrame, sl_df: pd.DataFrame, active_
 
 def render_age_bucket_banner_html(scope_label: str) -> str:
     clock_svg = (
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">'
-        '<defs><linearGradient id="abClk" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">'
-        '<stop offset="0%" stop-color="#34d399"/><stop offset="55%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#fbbf24"/>'
-        '</linearGradient></defs>'
-        '<circle cx="12" cy="12" r="9" stroke="url(#abClk)" stroke-width="2.2"/>'
-        '<polyline points="12 7 12 12 15.5 14" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
-        '</svg>'
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'
+        '<circle cx="12" cy="12" r="9"></circle>'
+        '<polyline points="12 7 12 12 15.5 14"></polyline></svg>'
     )
     return (
-        '<div class="age-bucket-inline rep-hdr-marker rep-hdr-emerald">'
-        f'<span class="ico-badge ico-emerald">{clock_svg}</span>'
+        '<div class="age-bucket-inline rep-hdr-marker">'
+        f'<span class="ico-badge ico-cyan">{clock_svg}</span>'
         '<span class="age-bucket-title">Inventory Age Bucket Analysis</span>'
         f'<span class="age-bucket-scope">({html.escape(scope_label)})</span>'
         '</div>'
@@ -3645,8 +3631,9 @@ with tab_dash:
                 rep3_html = (
                     '<div class="inv-report-card">'
                     f'{render_section_heading_html("layers", "amber", f"Inventory {runout_unit} by Group — {active_size_grp}", css_class="inv-small-report-heading", small_badge=True, standalone_bar=True)}'
+                    '<div class="inv-report-body">'
                     f'{render_group_table_html(grp_rows, GROUP_CLARITIES, unit=runout_unit)}'
-                    '</div>'
+                    '</div></div>'
                 )
                 st.markdown(rep3_html, unsafe_allow_html=True)
 
@@ -3677,15 +3664,16 @@ with tab_dash:
                     rep4_html = (
                         '<div class="inv-report-card">'
                         f'{render_section_heading_html("shapes", "rose", f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d{shp_title_suffix})", css_class="inv-small-report-heading", small_badge=True, standalone_bar=True)}'
+                        '<div class="inv-report-body">'
                         f'{render_shape_table_html(shp_rows, sale_col_name, active_days_int, unit=runout_unit)}'
-                        '</div>'
+                        '</div></div>'
                     )
                     st.markdown(rep4_html, unsafe_allow_html=True)
                 else:
                     st.markdown(
                         '<div class="inv-report-card">'
                         f'{render_section_heading_html("shapes", "rose", f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d{shp_title_suffix})", css_class="inv-small-report-heading", small_badge=True, standalone_bar=True)}'
-                        '<div style="color:#8b949e;padding:12px 4px;font-size:0.88rem;">No active stock for selected filters.</div>'
+                        '<div class="inv-report-body"><div style="color:#8b949e;padding:4px 0;font-size:0.88rem;">No active stock for selected filters.</div></div>'
                         '</div>',
                         unsafe_allow_html=True,
                     )
@@ -3700,7 +3688,7 @@ if is_admin and tab_upload is not None:
         with up_c1:
             with st.container(border=True):
                 st.markdown(
-                    render_section_heading_html("upload_sales", "emerald", "1. Append New Sales Invoice File", css_class="inv-sec-heading"),
+                    render_section_heading_html("upload_sales", "emerald", "1. Append New Sales Invoice File", css_class="inv-sec-heading", standalone_bar=True),
                     unsafe_allow_html=True,
                 )
                 st.caption("Reads ONLY 9 target columns (~5s for 65 MB). Drops instantly; parses when you click Save.")
@@ -3724,7 +3712,7 @@ if is_admin and tab_upload is not None:
         with up_c2:
             with st.container(border=True):
                 st.markdown(
-                    render_section_heading_html("stock_snap", "cyan", "2. Replace Current Stock Snapshot", css_class="inv-sec-heading"),
+                    render_section_heading_html("stock_snap", "cyan", "2. Replace Current Stock Snapshot", css_class="inv-sec-heading", standalone_bar=True),
                     unsafe_allow_html=True,
                 )
                 st.caption("Reads ONLY 9 target columns (~1.5s for 16 MB). Drops instantly; parses when you click Save.")
@@ -3788,7 +3776,7 @@ if is_admin and tab_upload is not None:
 
         with st.container(border=True):
             st.markdown(
-                render_section_heading_html("trash", "rose", "Clear Cloud Database", css_class="inv-sec-heading"),
+                render_section_heading_html("trash", "rose", "Clear Cloud Database", css_class="inv-sec-heading", standalone_bar=True),
                 unsafe_allow_html=True,
             )
             confirm_clear = st.checkbox("Confirm permanent clear of selected Cloud DB records", key="confirm_db_clear")
@@ -3827,7 +3815,7 @@ if is_admin and tab_backup is not None:
         with b_col1:
             with st.container(border=True):
                 st.markdown(
-                    render_section_heading_html("zip_down", "emerald", "Download Full DB Zip Backup", css_class="inv-sec-heading"),
+                    render_section_heading_html("zip_down", "emerald", "Download Full DB Zip Backup", css_class="inv-sec-heading", standalone_bar=True),
                     unsafe_allow_html=True,
                 )
                 st.caption("On-demand backup (`sales.parquet`, `stock.parquet`, `upload_log.json`) — doesn't slow down uploads.")
@@ -3851,7 +3839,7 @@ if is_admin and tab_backup is not None:
         with b_col2:
             with st.container(border=True):
                 st.markdown(
-                    render_section_heading_html("restore", "amber", "Restore DB from Zip Backup", css_class="inv-sec-heading"),
+                    render_section_heading_html("restore", "amber", "Restore DB from Zip Backup", css_class="inv-sec-heading", standalone_bar=True),
                     unsafe_allow_html=True,
                 )
                 st.caption("Restores `sales.parquet` & `stock.parquet` from a backup zip and pushes to Cloud DB.")
@@ -3872,7 +3860,7 @@ if is_admin and tab_backup is not None:
 
         with st.container(border=True):
             st.markdown(
-                render_section_heading_html("log_list", "sky", "Uploaded Files Log", css_class="inv-sec-heading"),
+                render_section_heading_html("log_list", "sky", "Uploaded Files Log", css_class="inv-sec-heading", standalone_bar=True),
                 unsafe_allow_html=True,
             )
             search_q = st.text_input("Search Log (file name or action)", "")
