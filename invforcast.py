@@ -2333,8 +2333,14 @@ def build_forecasting_workbook(
     ws_list.set_column("J:K", 10.0)
 
     ws_list.write("E1", "Shape", wb.add_format({"bold": True, "align": "center"}))
-    for i, shp in enumerate(SHAPE_LIST, start=2):
+    ws_list.write("E2", "Select All")
+    for i, shp in enumerate(SHAPE_LIST, start=3):
         ws_list.write(f"E{i}", shp)
+
+    ws_list.write("M1", "Size Dropdown", wb.add_format({"bold": True, "align": "center"}))
+    ws_list.write("M2", "Select All")
+    for i, s_item in enumerate(SIZE_TABLE_DATA, start=3):
+        ws_list.write(f"M{i}", s_item[1])
 
     for i, (col_code, col_grp) in enumerate(COLOR_MAP_DATA, start=2):
         ws_list.write(f"G{i}", col_code)
@@ -2570,11 +2576,11 @@ def build_forecasting_workbook(
 
     ws_dash.write("G4", "Shape", fmt_ctrl_lbl)
     ws_dash.merge_range("H4:I4", default_shape, fmt_ctrl_val)
-    ws_dash.data_validation("H4:I4", {"validate": "list", "source": f"=List!$E$2:$E${len(SHAPE_LIST) + 1}"})
+    ws_dash.data_validation("H4:I4", {"validate": "list", "source": f"=List!$E$2:$E${len(SHAPE_LIST) + 2}"})
 
     ws_dash.write("K4", "Size", fmt_ctrl_lbl)
     ws_dash.merge_range("L4:M4", default_size, fmt_ctrl_val)
-    ws_dash.data_validation("L4:M4", {"validate": "list", "source": "=List!$B$2:$B$31"})
+    ws_dash.data_validation("L4:M4", {"validate": "list", "source": f"=List!$M$2:$M${len(SIZE_TABLE_DATA) + 2}"})
 
     ws_dash.write("O4", "Last", fmt_ctrl_lbl)
     ws_dash.write_number("P4", int(last_days), fmt_ctrl_val)
@@ -2625,12 +2631,14 @@ def build_forecasting_workbook(
             age_refs.append(f"{c_age}{excel_r}")
             cost_refs.append(f"{c_cost}{excel_r}")
 
-            f_pcs = f"=SUMIFS(Table3[Stock.Pcs],Table3[Shape],$H$4,Table3[Size],$L$4,Table3[Color],$B{excel_r},Table3[Clarity],{c_pcs}$8)"
-            f_age = f'=IFERROR(ROUNDUP(AVERAGEIFS(Table3[Age],Table3[Shape],$H$4,Table3[Size],$L$4,Table3[Color],$B{excel_r},Table3[Clarity],{c_pcs}$8),0),"")'
-            f_cost = f'=IFERROR(SUMIFS(Table3[Stock.Cost Amt$],Table3[Shape],$H$4,Table3[Size],$L$4,Table3[Color],$B{excel_r},Table3[Clarity],{c_pcs}$8),"")'
+            shp_crit = 'IF($H$4="Select All","*",$H$4)'
+            siz_crit = 'IF($L$4="Select All","*",$L$4)'
+            f_pcs = f"=SUMIFS(Table3[Stock.Pcs],Table3[Shape],{shp_crit},Table3[Size],{siz_crit},Table3[Color],$B{excel_r},Table3[Clarity],{c_pcs}$8)"
+            f_age = f'=IFERROR(ROUNDUP(AVERAGEIFS(Table3[Age],Table3[Shape],{shp_crit},Table3[Size],{siz_crit},Table3[Color],$B{excel_r},Table3[Clarity],{c_pcs}$8),0),"")'
+            f_cost = f'=IFERROR(SUMIFS(Table3[Stock.Cost Amt$],Table3[Shape],{shp_crit},Table3[Size],{siz_crit},Table3[Color],$B{excel_r},Table3[Clarity],{c_pcs}$8),"")'
             f_days = (
                 f'=IFERROR(IF(OR({c_cost}{excel_r}=0,{c_cost}{excel_r}=""),"No Stock",'
-                f'ROUNDUP({c_cost}{excel_r}/(SUMIFS(Table1[Sale.Cost Amt$],Table1[Shape],$H$4,Table1[Size],$L$4,'
+                f'ROUNDUP({c_cost}{excel_r}/(SUMIFS(Table1[Sale.Cost Amt$],Table1[Shape],{shp_crit},Table1[Size],{siz_crit},'
                 f'Table1[Color],$B{excel_r},Table1[Clarity],{c_pcs}$8,Table1[Date],">"&$R$4)/$P$4),0)),"No Sale")'
             )
 
@@ -2704,11 +2712,13 @@ def build_forecasting_workbook(
         "border": 1
     })
 
-    ws_dash.merge_range("C25:C26", "=VLOOKUP($L$4,List!$B:$C,2,0)", fmt_grp_size)
+    ws_dash.merge_range("C25:C26", '=IF($L$4="Select All","All Sizes",VLOOKUP($L$4,List!$B:$C,2,0))', fmt_grp_size)
     ws_dash.merge_range("D25:G25", "Inventory Days", fmt_grp_title)
     for idx, g_clar in enumerate(GROUP_CLARITIES):
         ws_dash.write(25, 3 + idx, g_clar, fmt_grp_chdr)
 
+    shp_crit_g = 'IF($H$4="Select All","*",$H$4)'
+    sgrp_crit_g = 'IF($C$25="All Sizes","*",$C$25)'
     for r_i, g_col in enumerate(GROUP_COLORS):
         excel_r = 27 + r_i
         py_r = excel_r - 1
@@ -2716,9 +2726,9 @@ def build_forecasting_workbook(
         for c_i in range(len(GROUP_CLARITIES)):
             col_let = xlsxwriter.utility.xl_col_to_name(3 + c_i)
             f_grp = (
-                f'=IFERROR(ROUNDUP(SUMIFS(Stock!$H:$H,Stock!$D:$D,$H$4,Stock!$L:$L,$C$25,'
+                f'=IFERROR(ROUNDUP(SUMIFS(Stock!$H:$H,Stock!$D:$D,{shp_crit_g},Stock!$L:$L,{sgrp_crit_g},'
                 f'Stock!$M:$M,$C{excel_r},Stock!$N:$N,{col_let}$26)/'
-                f'(SUMIFS(Table1[Sale.Cost Amt$],Table1[Shape],$H$4,Table1[Size Group],$C$25,'
+                f'(SUMIFS(Table1[Sale.Cost Amt$],Table1[Shape],{shp_crit_g},Table1[Size Group],{sgrp_crit_g},'
                 f'Table1[Color Group],$C{excel_r},Table1[Clarity Croup],{col_let}$26,'
                 f'Table1[Date],">"&$R$4)/$P$4),0),"")'
             )
@@ -2944,10 +2954,10 @@ with tab_dash:
             c_shp, c_siz, c_days, c_hdl = st.columns([1.15, 1.15, 1.35, 1.85])
 
             with c_shp:
-                default_shape = st.selectbox("Shape (H4)", SHAPE_LIST, index=0)
+                default_shape = st.selectbox("Shape (H4)", ["Select All"] + SHAPE_LIST, index=1)
 
             with c_siz:
-                default_size = st.selectbox("Size (L4)", [s[1] for s in SIZE_TABLE_DATA], index=16)
+                default_size = st.selectbox("Size (L4)", ["Select All"] + [s[1] for s in SIZE_TABLE_DATA], index=0)
 
             with c_days:
                 st.number_input(
@@ -3068,13 +3078,29 @@ with tab_dash:
 
         # Pre-compute matrix data so Report 1 sits cleanly inside its own Rounded Border Container
         hdl_suffix = f" | {handler_label}" if selected_handlers else ""
+        shape_disp = "All Shapes" if default_shape == "Select All" else default_shape
+        size_disp = "All Sizes" if default_size == "Select All" else default_size
         matrix_rows = []
         st_sub_ss = pd.DataFrame()
         sl_sub_ss = pd.DataFrame()
 
         if not f_stock_df.empty:
-            st_sub_ss = f_stock_df[(f_stock_df["Shape"] == default_shape) & (f_stock_df["Size"] == default_size)]
-            sl_sub_ss = win_sales[(win_sales["Shape"] == default_shape) & (win_sales["Size"] == default_size)] if not win_sales.empty else pd.DataFrame()
+            st_mask = pd.Series(True, index=f_stock_df.index)
+            if default_shape != "Select All":
+                st_mask &= (f_stock_df["Shape"] == default_shape)
+            if default_size != "Select All":
+                st_mask &= (f_stock_df["Size"] == default_size)
+            st_sub_ss = f_stock_df[st_mask]
+
+            if not win_sales.empty:
+                sl_mask = pd.Series(True, index=win_sales.index)
+                if default_shape != "Select All":
+                    sl_mask &= (win_sales["Shape"] == default_shape)
+                if default_size != "Select All":
+                    sl_mask &= (win_sales["Size"] == default_size)
+                sl_sub_ss = win_sales[sl_mask]
+            else:
+                sl_sub_ss = pd.DataFrame()
 
             st_grp_dict = {}
             if not st_sub_ss.empty:
@@ -3184,7 +3210,7 @@ with tab_dash:
                 st.markdown(
                     render_section_heading_html(
                         "matrix", "cyan",
-                        f"Inventory Forecasting (based on last {active_days_int} days Sales) — {default_shape} | {default_size}{hdl_suffix}",
+                        f"Inventory Forecasting (based on last {active_days_int} days Sales) — {shape_disp} | {size_disp}{hdl_suffix}",
                         css_class="inv-sec-heading",
                     ),
                     unsafe_allow_html=True,
@@ -3223,7 +3249,7 @@ with tab_dash:
                     st.markdown(
                         render_section_heading_html(
                             "heatmap", "violet",
-                            f"Inventory {runout_unit} Summary ({compact_basis} Wise, Last {active_days_int}d Sales) — {default_shape} | {default_size}{hdl_suffix}",
+                            f"Inventory {runout_unit} Summary ({compact_basis} Wise, Last {active_days_int}d Sales) — {shape_disp} | {size_disp}{hdl_suffix}",
                             css_class="inv-sec-heading",
                         ),
                         unsafe_allow_html=True,
@@ -3250,7 +3276,7 @@ with tab_dash:
                 if ab_scope == "Shape & Size":
                     ab_st_df = st_sub_ss
                     ab_sl_df = sl_sub_ss
-                    ab_scope_lbl = f"{default_shape} | {default_size}{hdl_suffix} • Last {active_days_int}d"
+                    ab_scope_lbl = f"{shape_disp} | {size_disp}{hdl_suffix} • Last {active_days_int}d"
                 else:
                     ab_st_df = f_stock_df
                     ab_sl_df = win_sales
@@ -3268,10 +3294,28 @@ with tab_dash:
             # REPORTS 3 & 4: Group Summary & Shape-Wise Run-Out inside Rounded Border Frames (Smaller Fonts)
             g_col1, g_col2 = st.columns([0.95, 1.45])
             with g_col1:
-                active_size_grp = dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
+                active_size_grp = (
+                    "All Sizes"
+                    if default_size == "Select All"
+                    else dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
+                )
 
-                st_sg = f_stock_df[(f_stock_df["Shape"] == default_shape) & (f_stock_df["Size Group"] == active_size_grp)]
-                sl_sg = win_sales[(win_sales["Shape"] == default_shape) & (win_sales["Size Group"] == active_size_grp)] if not win_sales.empty else pd.DataFrame()
+                st_sg_mask = pd.Series(True, index=f_stock_df.index)
+                if default_shape != "Select All":
+                    st_sg_mask &= (f_stock_df["Shape"] == default_shape)
+                if default_size != "Select All":
+                    st_sg_mask &= (f_stock_df["Size Group"] == active_size_grp)
+                st_sg = f_stock_df[st_sg_mask]
+
+                if not win_sales.empty:
+                    sl_sg_mask = pd.Series(True, index=win_sales.index)
+                    if default_shape != "Select All":
+                        sl_sg_mask &= (win_sales["Shape"] == default_shape)
+                    if default_size != "Select All":
+                        sl_sg_mask &= (win_sales["Size Group"] == active_size_grp)
+                    sl_sg = win_sales[sl_sg_mask]
+                else:
+                    sl_sg = pd.DataFrame()
 
                 st_sg_map = st_sg.groupby(["Color Group", "Clarity Group"])["Cost Amt$"].sum().to_dict() if not st_sg.empty else {}
                 sl_sg_map = sl_sg.groupby(["Color Group", "Clarity Group"])["Cost Amt$"].sum().to_dict() if not sl_sg.empty else {}
