@@ -376,7 +376,7 @@ st.markdown(
         font-size: 12.5px;
     }
     .inv-legend-title {
-        color: #8b949e !important;
+        color: #c9d1d9 !important;
         font-weight: 700;
         letter-spacing: 0.6px;
         font-size: 11.5px;
@@ -390,9 +390,9 @@ st.markdown(
         font-weight: 600;
     }
     .inv-legend-item small {
-        color: #8b949e !important;
-        font-weight: 400;
-        font-size: 11px;
+        color: #e6edf3 !important;
+        font-weight: 600;
+        font-size: 12px;
     }
     .inv-swatch {
         display: inline-block;
@@ -1283,18 +1283,37 @@ def render_kpi_cards_html(
     )
 
 
-def render_months_legend_html() -> str:
-    return """
-    <div class="inv-legend-bar">
-      <span class="inv-legend-title">MONTHS OF INVENTORY REMAINING AT CURRENT SELL RATE:</span>
-      <span class="inv-legend-item"><span class="inv-swatch sw-1-3"></span>1–3m <small>(≤90d)</small></span>
-      <span class="inv-legend-item"><span class="inv-swatch sw-3-5"></span>3–5m <small>(91–179d)</small></span>
-      <span class="inv-legend-item"><span class="inv-swatch sw-6-8"></span>6–8m <small>(180–269d)</small></span>
-      <span class="inv-legend-item"><span class="inv-swatch sw-9-11"></span>9–11m <small>(270–359d)</small></span>
-      <span class="inv-legend-item"><span class="inv-swatch sw-12p"></span>12m+ <small>(360d+)</small></span>
-      <span class="inv-legend-item"><span class="inv-swatch sw-nosale"></span>No sales</span>
-    </div>
-    """
+def render_months_legend_html(unit: str = "Days") -> str:
+    if unit == "Months":
+        title = "MONTHS OF INVENTORY REMAINING AT CURRENT SELL RATE:"
+        tiers = [
+            ("sw-1-3", "1–3m", "(≤90d)"),
+            ("sw-3-5", "3–5m", "(91–179d)"),
+            ("sw-6-8", "6–8m", "(180–269d)"),
+            ("sw-9-11", "9–11m", "(270–359d)"),
+            ("sw-12p", "12m+", "(360d+)"),
+        ]
+    else:
+        title = "DAYS OF INVENTORY REMAINING AT CURRENT SELL RATE:"
+        tiers = [
+            ("sw-1-3", "≤90d", "(1–3m)"),
+            ("sw-3-5", "91–179d", "(3–5m)"),
+            ("sw-6-8", "180–269d", "(6–8m)"),
+            ("sw-9-11", "270–359d", "(9–11m)"),
+            ("sw-12p", "360d+", "(12m+)"),
+        ]
+
+    items_html = "".join(
+        f'<span class="inv-legend-item"><span class="inv-swatch {sw}"></span>{main_lbl} <small>{sub_lbl}</small></span>'
+        for sw, main_lbl, sub_lbl in tiers
+    )
+    return (
+        '<div class="inv-legend-bar">'
+        f'<span class="inv-legend-title">{title}</span>'
+        f'{items_html}'
+        '<span class="inv-legend-item"><span class="inv-swatch sw-nosale"></span>No sales</span>'
+        '</div>'
+    )
 
 
 def render_forecasting_matrix_html(matrix_rows: list, dash_colors: list, dash_clarities: list, unit: str = "Days") -> str:
@@ -2436,7 +2455,7 @@ with tab_dash:
                     label_visibility="collapsed",
                     key="runout_unit_toggle",
                 )
-            st.markdown(render_months_legend_html(), unsafe_allow_html=True)
+            st.markdown(render_months_legend_html(unit=runout_unit), unsafe_allow_html=True)
 
             if f_stock_df.empty:
                 st.info(f"No active stock found for Handler: **{handler_label}**.")
