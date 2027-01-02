@@ -495,7 +495,7 @@ st.markdown(
         border: 1px solid #262c36;
         border-radius: 12px;
         padding: 14px 16px;
-        min-height: 112px;
+        min-height: 122px;
         height: 100%;
         box-sizing: border-box;
         display: flex;
@@ -503,11 +503,18 @@ st.markdown(
         justify-content: space-between;
     }
     .inv-kpi-label {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        background-color: #131b29;
+        border: 1px solid #30363d;
+        border-radius: 8px;
+        padding: 5px 10px;
         font-family: "Century Gothic", "Segoe UI", sans-serif;
         font-size: 0.84rem;
-        font-weight: 600;
-        color: #9ea7b3 !important;
-        margin-bottom: 6px;
+        font-weight: 700;
+        color: #e6edf3 !important;
+        margin-bottom: 10px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1410,7 +1417,7 @@ def render_kpi_cards_html(
     )
     cards = [
         ("Active Stock Pcs", f"{tot_stock_pcs:,}", f"${tot_stock_cost:,.2f}"),
-        ("Avg. Stock Age (Days)", f"{avg_age:,.1f}", "Cost-Weighted Avg"),
+        ("Avg. Stock Age (Days)", f"{int(round(avg_age)):,}", "Cost-Weighted Avg"),
         (f"Last {active_days_int}d Sale ($)", f"${win_sales_cost:,.2f}", f"${daily_sales_rate:,.2f}/day"),
         ("Predicted Stock Run-Out", runout_val, runout_pill),
     ]
@@ -2573,11 +2580,11 @@ with tab_dash:
         tot_stock_cost = float(f_stock_df["Cost Amt$"].sum()) if not f_stock_df.empty else 0.0
         tot_stock_pcs = int(f_stock_df["Pcs"].sum()) if not f_stock_df.empty else 0
         if not f_stock_df.empty and tot_stock_cost > 0:
-            avg_age = round(float((f_stock_df["Age"] * f_stock_df["Cost Amt$"]).sum()) / tot_stock_cost, 1)
+            avg_age = int(round(float((f_stock_df["Age"] * f_stock_df["Cost Amt$"]).sum()) / tot_stock_cost))
         elif not f_stock_df.empty:
-            avg_age = round(float(f_stock_df["Age"].mean()), 1)
+            avg_age = int(round(float(f_stock_df["Age"].mean())))
         else:
-            avg_age = 0.0
+            avg_age = 0
 
         if not f_sales_df.empty:
             win_sales = f_sales_df[f_sales_df["Date_ord"] > cutoff_ord]
