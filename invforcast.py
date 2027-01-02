@@ -786,6 +786,198 @@ st.markdown(
     table.age-bucket-tbl td.inv-nostock {
         color: #6e7681 !important;
     }
+    /* Modern Colorful Brand Header Banner */
+    .app-hero-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        background: linear-gradient(120deg, #060b16 0%, #0d1628 52%, #13112a 100%);
+        border: 1.5px solid #26354d;
+        border-radius: 16px;
+        padding: 14px 20px;
+        margin: 0 0 14px 0;
+        box-shadow: 0 6px 24px rgba(15, 23, 42, 0.55);
+    }
+    .app-hero-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+    .app-brand-logo {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 13px;
+        background: linear-gradient(145deg, rgba(6, 182, 212, 0.22), rgba(139, 92, 246, 0.24));
+        border: 1.5px solid rgba(56, 189, 248, 0.45);
+        box-shadow: 0 0 18px rgba(56, 189, 248, 0.24);
+        flex-shrink: 0;
+    }
+    .app-hero-title {
+        font-family: "Century Gothic", "Segoe UI", sans-serif !important;
+        font-size: clamp(1.25rem, 1.8vw, 1.65rem) !important;
+        font-weight: 700 !important;
+        background: linear-gradient(90deg, #ffffff 0%, #bae6fd 58%, #ddd6fe 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        line-height: 1.2 !important;
+        margin: 0 !important;
+    }
+    .app-hero-sub {
+        font-family: "Century Gothic", "Segoe UI", sans-serif !important;
+        font-size: 0.80rem !important;
+        font-weight: 600 !important;
+        color: #94a3b8 !important;
+        margin-top: 3px;
+        letter-spacing: 0.4px;
+    }
+    .app-hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 13px;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.12);
+        border: 1px solid rgba(52, 211, 153, 0.35);
+        color: #34d399 !important;
+        font-size: 0.78rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+    .app-live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: #22c55e;
+        box-shadow: 0 0 8px #22c55e;
+        display: inline-block;
+    }
+    /* Sidebar Brand & Section Headers */
+    .sb-brand-card {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: linear-gradient(135deg, #0b1324 0%, #13122b 100%);
+        border: 1px solid #26354d;
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-bottom: 14px;
+    }
+    .sb-brand-name {
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+        font-size: 0.94rem;
+        font-weight: 700;
+        color: #f0f6fc !important;
+        line-height: 1.15;
+    }
+    .sb-brand-tag {
+        font-size: 0.70rem;
+        font-weight: 700;
+        color: #38bdf8 !important;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+    }
+    .ui-hdr-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 2px 0 8px 0;
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+    }
+    .ui-sb-hdr {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 2px 0 10px 0;
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+        font-size: 1.02rem;
+        font-weight: 700;
+        color: #f0f6fc !important;
+    }
+    /* Reusable Colorful Icon Badges */
+    .ico-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        flex-shrink: 0;
+    }
+    .ico-badge-sm {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        flex-shrink: 0;
+    }
+    .ico-cyan {
+        background: linear-gradient(135deg, rgba(6, 182, 212, 0.24), rgba(59, 130, 246, 0.24));
+        border: 1px solid rgba(56, 189, 248, 0.48);
+        color: #38bdf8;
+    }
+    .ico-emerald {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(34, 197, 94, 0.22));
+        border: 1px solid rgba(52, 211, 153, 0.48);
+        color: #34d399;
+    }
+    .ico-amber {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(249, 115, 22, 0.22));
+        border: 1px solid rgba(251, 191, 36, 0.48);
+        color: #fbbf24;
+    }
+    .ico-violet {
+        background: linear-gradient(135deg, rgba(139, 92, 246, 0.24), rgba(236, 72, 153, 0.22));
+        border: 1px solid rgba(192, 132, 252, 0.48);
+        color: #c084fc;
+    }
+    .ico-rose {
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.24), rgba(249, 115, 22, 0.22));
+        border: 1px solid rgba(251, 113, 133, 0.48);
+        color: #fb7185;
+    }
+    .ico-sky {
+        background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(99, 102, 241, 0.24));
+        border: 1px solid rgba(129, 140, 248, 0.48);
+        color: #818cf8;
+    }
+    /* Flex alignment for KPI card label with colorful icon */
+    .inv-kpi-label {
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+    /* Colorful Material Icons inside Streamlit Tabs */
+    button[data-baseweb="tab"]:nth-child(1) span[data-testid="stIconMaterial"] {
+        color: #38bdf8 !important;
+    }
+    button[data-baseweb="tab"]:nth-child(2) span[data-testid="stIconMaterial"] {
+        color: #34d399 !important;
+    }
+    button[data-baseweb="tab"]:nth-child(3) span[data-testid="stIconMaterial"] {
+        color: #fbbf24 !important;
+    }
+    .quick-days-lbl {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: #e6edf3 !important;
+        padding-top: 6px;
+        white-space: nowrap;
+    }
+    .db-badge-flex {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -1400,6 +1592,198 @@ def format_inv_runout(days_val, unit: str = "Days") -> tuple[str, str]:
     return "-", ""
 
 
+# ---------------------------------------------------------
+# MODERN COLORFUL SVG ICON & BRAND LOGO LIBRARY
+# ---------------------------------------------------------
+BRAND_LOGO_SVG = (
+    '<svg width="30" height="30" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    '<defs>'
+    '<linearGradient id="diaTop" x1="4" y1="5" x2="32" y2="15" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#38bdf8"/><stop offset="50%" stop-color="#818cf8"/><stop offset="100%" stop-color="#e879f9"/>'
+    '</linearGradient>'
+    '<linearGradient id="diaLeft" x1="4" y1="14" x2="18" y2="32" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#2563eb"/>'
+    '</linearGradient>'
+    '<linearGradient id="diaMid" x1="12" y1="14" x2="24" y2="32" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#7c3aed"/>'
+    '</linearGradient>'
+    '<linearGradient id="diaRight" x1="24" y1="14" x2="32" y2="32" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#a855f7"/><stop offset="100%" stop-color="#ec4899"/>'
+    '</linearGradient>'
+    '</defs>'
+    '<polygon points="9,6 27,6 33,14 3,14" fill="url(#diaTop)"/>'
+    '<polygon points="3,14 13,14 18,32" fill="url(#diaLeft)"/>'
+    '<polygon points="13,14 23,14 18,32" fill="url(#diaMid)"/>'
+    '<polygon points="23,14 33,14 18,32" fill="url(#diaRight)"/>'
+    '<polygon points="9,6 13,14 23,14 27,6" fill="#ffffff" fill-opacity="0.22"/>'
+    '<path d="M29.5 2L30.4 4.6L33 5.5L30.4 6.4L29.5 9L28.6 6.4L26 5.5L28.6 4.6L29.5 2Z" fill="#facc15"/>'
+    '</svg>'
+)
+
+MINI_LOGO_SVG = (
+    '<svg width="24" height="24" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    '<defs>'
+    '<linearGradient id="sbDia1" x1="3" y1="6" x2="33" y2="32" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#22d3ee"/><stop offset="52%" stop-color="#6366f1"/><stop offset="100%" stop-color="#f472b6"/>'
+    '</linearGradient>'
+    '</defs>'
+    '<polygon points="9,6 27,6 33,14 18,32 3,14" fill="url(#sbDia1)"/>'
+    '<polygon points="9,6 13,14 23,14 27,6" fill="#ffffff" fill-opacity="0.28"/>'
+    '<polygon points="13,14 23,14 18,32" fill="#ffffff" fill-opacity="0.14"/>'
+    '</svg>'
+)
+
+UI_ICONS = {
+    "diamond": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M6 3h12l4 6-10 13L2 9z"/><path d="M2 9h20"/><path d="M12 22 8 9l4-6 4 6-4 13z"/></svg>'
+    ),
+    "hourglass": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M5 2h14"/><path d="M5 22h14"/><path d="M6 2v4.2a4 4 0 0 0 1.4 3L12 13l4.6-3.8A4 4 0 0 0 18 6.2V2"/>'
+        '<path d="M6 22v-4.2a4 4 0 0 1 1.4-3L12 11l4.6 3.8a4 4 0 0 1 1.4 3V22"/></svg>'
+    ),
+    "trending": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>'
+    ),
+    "gauge": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>'
+    ),
+    "matrix": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18"/><path d="M3 15h18"/>'
+        '<path d="M9 3v18"/><path d="M15 3v18"/></svg>'
+    ),
+    "heatmap": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="3" y="3" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.35"/>'
+        '<rect x="14" y="3" width="7" height="7" rx="1.5"/>'
+        '<rect x="3" y="14" width="7" height="7" rx="1.5"/>'
+        '<rect x="14" y="14" width="7" height="7" rx="1.5" fill="currentColor" fill-opacity="0.35"/></svg>'
+    ),
+    "layers": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<polygon points="12 2 2 7 12 12 22 7 12 2"/>'
+        '<polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>'
+    ),
+    "shapes": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M12 2l9 7-9 13L3 9l9-7z"/><path d="M3 9h18"/></svg>'
+    ),
+    "cloud_db": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/>'
+        '<path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>'
+    ),
+    "sliders": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>'
+        '<line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>'
+        '<line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>'
+        '<line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/>'
+        '<line x1="17" y1="16" x2="23" y2="16"/></svg>'
+    ),
+    "bolt": (
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
+    ),
+    "upload_sales": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>'
+        '<polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
+    ),
+    "stock_snap": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>'
+        '<path d="M21 3v5h-5"/></svg>'
+    ),
+    "trash": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
+        '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>'
+    ),
+    "zip_down": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>'
+        '<polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>'
+    ),
+    "restore": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>'
+        '<path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>'
+    ),
+    "log_list": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>'
+        '<polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/>'
+        '<line x1="16" y1="17" x2="8" y2="17"/></svg>'
+    ),
+    "check_ok": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
+    ),
+    "warn_tri": (
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2.2" '
+        'stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>'
+        '<line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+    ),
+}
+
+
+def ui_icon_badge(name: str, tone: str = "cyan", small: bool = False) -> str:
+    cls = "ico-badge-sm" if small else "ico-badge"
+    return f'<span class="{cls} ico-{tone}">{UI_ICONS.get(name, "")}</span>'
+
+
+def render_app_hero_header_html(db_connected: bool) -> str:
+    status_pill = (
+        '<div class="app-hero-badge"><span class="app-live-dot"></span>Cloud DB Live</div>'
+        if db_connected else
+        '<div class="app-hero-badge" style="background:rgba(245,158,11,0.12);border-color:rgba(251,191,36,0.4);color:#fbbf24 !important;">Session Mode</div>'
+    )
+    return (
+        '<div class="app-hero-banner">'
+        '<div class="app-hero-left">'
+        f'<div class="app-brand-logo">{BRAND_LOGO_SVG}</div>'
+        '<div>'
+        '<div class="app-hero-title">Inventory Forecasting &amp; Stock Age</div>'
+        '<div class="app-hero-sub">Diamond Stock Velocity • Aging &amp; Run-Out Intelligence</div>'
+        '</div></div>'
+        f'{status_pill}'
+        '</div>'
+    )
+
+
+def render_section_heading_html(icon_name: str, tone: str, title: str, css_class: str = "inv-sec-heading", small_badge: bool = False) -> str:
+    return (
+        f'<div class="ui-hdr-row">'
+        f'{ui_icon_badge(icon_name, tone, small=small_badge)}'
+        f'<div class="{css_class}" style="margin:0 !important;">{html.escape(title)}</div>'
+        '</div>'
+    )
+
+
 def render_kpi_cards_html(
     tot_stock_pcs: int,
     tot_stock_cost: float,
@@ -1416,16 +1800,16 @@ def render_kpi_cards_html(
         if overall_pred_days is not None else "No recent sales"
     )
     cards = [
-        ("Active Stock Pcs", f"{tot_stock_pcs:,}", f"${tot_stock_cost:,.2f}"),
-        ("Avg. Stock Age (Days)", f"{int(round(avg_age)):,}", "Cost-Weighted Avg"),
-        (f"Last {active_days_int}d Sale ($)", f"${win_sales_cost:,.2f}", f"${daily_sales_rate:,.2f}/day"),
-        ("Predicted Stock Run-Out", runout_val, runout_pill),
+        ("Active Stock Pcs", f"{tot_stock_pcs:,}", f"${tot_stock_cost:,.2f}", "diamond", "cyan"),
+        ("Avg. Stock Age (Days)", f"{int(round(avg_age)):,}", "Cost-Weighted Avg", "hourglass", "amber"),
+        (f"Last {active_days_int}d Sale ($)", f"${win_sales_cost:,.2f}", f"${daily_sales_rate:,.2f}/day", "trending", "emerald"),
+        ("Predicted Stock Run-Out", runout_val, runout_pill, "gauge", "violet"),
     ]
     cards_html = []
-    for lbl, val, pill in cards:
+    for lbl, val, pill, ico_name, ico_tone in cards:
         cards_html.append(
             '<div class="inv-kpi-card">'
-            f'<div class="inv-kpi-label">{html.escape(lbl)}</div>'
+            f'<div class="inv-kpi-label">{ui_icon_badge(ico_name, ico_tone, small=True)}<span>{html.escape(lbl)}</span></div>'
             f'<div class="inv-kpi-value">{html.escape(val)}</div>'
             f'<div class="inv-kpi-pill">{html.escape(pill)}</div>'
             '</div>'
@@ -1704,10 +2088,13 @@ def compute_age_bucket_summary(st_df: pd.DataFrame, sl_df: pd.DataFrame, active_
 
 def render_age_bucket_banner_html(scope_label: str) -> str:
     clock_svg = (
-        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" '
-        'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
-        '<circle cx="12" cy="12" r="9"></circle>'
-        '<polyline points="12 7 12 12 15.5 14"></polyline></svg>'
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">'
+        '<defs><linearGradient id="abClk" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">'
+        '<stop offset="0%" stop-color="#34d399"/><stop offset="55%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#fbbf24"/>'
+        '</linearGradient></defs>'
+        '<circle cx="12" cy="12" r="9" stroke="url(#abClk)" stroke-width="2.2"/>'
+        '<polyline points="12 7 12 12 15.5 14" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+        '</svg>'
     )
     return (
         '<div class="age-bucket-banner">'
@@ -2420,14 +2807,24 @@ def save_state_to_cloud(action_type: str, filename: str, rows_affected: int, sav
 # SIDEBAR (CLOUD DB STATUS & EXPORT SETTINGS)
 # ---------------------------------------------------------
 with st.sidebar:
-    st.header("🗄️ Cloud Database Status")
+    st.markdown(
+        '<div class="sb-brand-card">'
+        f'<div class="ico-badge ico-cyan" style="width:36px;height:36px;border-radius:10px;">{MINI_LOGO_SVG}</div>'
+        '<div><div class="sb-brand-name">Inventory Pro</div><div class="sb-brand-tag">Diamond Analytics</div></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        f'<div class="ui-sb-hdr">{ui_icon_badge("cloud_db", "cyan")}<span>Cloud Database Status</span></div>',
+        unsafe_allow_html=True,
+    )
     if gh_cfg["enabled"]:
         st.markdown(
-            f'<div class="db-badge-ok">✅ Connected: {gh_cfg["repo"]} ({gh_cfg["branch"]})</div>',
+            f'<div class="db-badge-ok db-badge-flex">{UI_ICONS["check_ok"]}<span>Connected: {html.escape(gh_cfg["repo"])} ({html.escape(gh_cfg["branch"])})</span></div>',
             unsafe_allow_html=True,
         )
         st.caption(f"Last Synced: {st.session_state['last_sync_ist']}")
-        if st.button("🔄 Reload Latest Data from Cloud DB", use_container_width=True):
+        if st.button("Reload Latest Data from Cloud DB", icon=":material/sync:", use_container_width=True):
             with st.spinner("Syncing from GitHub DB..."):
                 cached_download_cloud_db.clear()
                 s_df, st_df, u_logs = load_all_from_cloud_db(gh_cfg)
@@ -2441,13 +2838,16 @@ with st.sidebar:
             st.rerun()
     else:
         st.markdown(
-            '<div class="db-badge-warn">⚠️ Cloud DB Secrets Not Set (Session Mode)</div>',
+            f'<div class="db-badge-warn db-badge-flex">{UI_ICONS["warn_tri"]}<span>Cloud DB Secrets Not Set (Session Mode)</span></div>',
             unsafe_allow_html=True,
         )
         st.caption("Add `[github]` token & repo in Streamlit Secrets for permanent storage.")
 
     st.divider()
-    st.header("⚙️ Export Options")
+    st.markdown(
+        f'<div class="ui-sb-hdr">{ui_icon_badge("sliders", "violet")}<span>Export Options</span></div>',
+        unsafe_allow_html=True,
+    )
     report_date = st.date_input("Output Filename Date", value=date.today())
     dedup_sales = st.checkbox("Skip duplicate Sales (Stone No + Date)", value=True)
     ref_mode_sidebar = st.selectbox(
@@ -2465,13 +2865,13 @@ with st.sidebar:
 
 
 # ---------------------------------------------------------
-# MAIN HEADER & 3 TABS
+# MAIN HERO HEADER & 3 TABS
 # ---------------------------------------------------------
-st.title("💎 Inventory Forecasting & Stock Age")
+st.markdown(render_app_hero_header_html(gh_cfg["enabled"]), unsafe_allow_html=True)
 tab_dash, tab_upload, tab_backup = st.tabs([
-    "📊 Forecasting & Export",
-    "📤 Upload & Update DB",
-    "🗄️ DB Log & Zip Backup",
+    ":material/analytics: Forecasting & Export",
+    ":material/cloud_upload: Upload & Update DB",
+    ":material/folder_zip: DB Log & Zip Backup",
 ])
 
 sales_df = st.session_state["sales_df"]
@@ -2547,7 +2947,7 @@ with tab_dash:
             preset_list = [15, 30, 45, 60, 90, 180, 365]
             active_days_int = int(st.session_state["last_days_input"])
             p_cols = st.columns([1.15, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 3.1])
-            p_cols[0].markdown("**Quick Sale Days:**")
+            p_cols[0].markdown(f'<div class="quick-days-lbl">{ui_icon_badge("bolt", "amber", small=True)}<span>Quick Sale Days:</span></div>', unsafe_allow_html=True)
             for idx_p, preset_d in enumerate(preset_list, start=1):
                 is_selected = (active_days_int == preset_d)
                 p_cols[idx_p].button(
@@ -2619,7 +3019,7 @@ with tab_dash:
 
         ex_c1, ex_c2 = st.columns([1.2, 2.8])
         with ex_c1:
-            if st.button("⚡ Prepare Excel (.xlsx)", use_container_width=True):
+            if st.button("Prepare Excel (.xlsx)", icon=":material/table_view:", use_container_width=True):
                 with st.spinner("Building Excel workbook (~1.5s)..."):
                     st.session_state["ready_excel_bytes"] = build_forecasting_workbook(
                         sales_df=f_sales_df,
@@ -2634,13 +3034,14 @@ with tab_dash:
         with ex_c2:
             if st.session_state["ready_excel_bytes"] is not None and st.session_state["ready_excel_key"] == current_excel_key:
                 st.download_button(
-                    label=f"⬇️ Download {out_filename}",
+                    label=f"Download {out_filename}",
+                    icon=":material/download:",
                     data=st.session_state["ready_excel_bytes"],
                     file_name=out_filename,
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 )
             else:
-                st.caption("Click **⚡ Prepare Excel (.xlsx)** whenever you want to download the updated Excel report.")
+                st.caption("Click **Prepare Excel (.xlsx)** whenever you want to download the updated Excel report.")
 
         # Pre-compute matrix data so Report 1 sits cleanly inside its own Rounded Border Container
         hdl_suffix = f" | {handler_label}" if selected_handlers else ""
@@ -2758,8 +3159,11 @@ with tab_dash:
             hdr_l, hdr_r = st.columns([4.5, 1.2], vertical_alignment="center")
             with hdr_l:
                 st.markdown(
-                    f'<div class="inv-sec-heading">Inventory Forecasting (based on last {active_days_int} days Sales) — '
-                    f'{html.escape(default_shape)} | {html.escape(default_size)}{html.escape(hdl_suffix)}</div>',
+                    render_section_heading_html(
+                        "matrix", "cyan",
+                        f"Inventory Forecasting (based on last {active_days_int} days Sales) — {default_shape} | {default_size}{hdl_suffix}",
+                        css_class="inv-sec-heading",
+                    ),
                     unsafe_allow_html=True,
                 )
             with hdr_r:
@@ -2794,8 +3198,11 @@ with tab_dash:
                     )
                 with cm_l:
                     st.markdown(
-                        f'<div class="inv-sec-heading">Inventory {html.escape(runout_unit)} Summary ({html.escape(compact_basis)} Wise, Last {active_days_int}d Sales) — '
-                        f'{html.escape(default_shape)} | {html.escape(default_size)}{html.escape(hdl_suffix)}</div>',
+                        render_section_heading_html(
+                            "heatmap", "violet",
+                            f"Inventory {runout_unit} Summary ({compact_basis} Wise, Last {active_days_int}d Sales) — {default_shape} | {default_size}{hdl_suffix}",
+                            css_class="inv-sec-heading",
+                        ),
                         unsafe_allow_html=True,
                     )
                 st.markdown(render_months_legend_html(unit=runout_unit), unsafe_allow_html=True)
@@ -2863,7 +3270,7 @@ with tab_dash:
 
                 rep3_html = (
                     '<div class="inv-report-card">'
-                    f'<div class="inv-small-report-heading">Inventory {html.escape(runout_unit)} by Group — {html.escape(active_size_grp)}</div>'
+                    f'{render_section_heading_html("layers", "amber", f"Inventory {runout_unit} by Group — {active_size_grp}", css_class="inv-small-report-heading", small_badge=True)}'
                     f'{render_group_table_html(grp_rows, GROUP_CLARITIES, unit=runout_unit)}'
                     '</div>'
                 )
@@ -2894,7 +3301,7 @@ with tab_dash:
                 if shp_rows:
                     rep4_html = (
                         '<div class="inv-report-card">'
-                        f'<div class="inv-small-report-heading">Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)</div>'
+                        f'{render_section_heading_html("shapes", "rose", f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)", css_class="inv-small-report-heading", small_badge=True)}'
                         f'{render_shape_table_html(shp_rows, sale_col_name, active_days_int, unit=runout_unit)}'
                         '</div>'
                     )
@@ -2907,43 +3314,50 @@ with tab_upload:
     up_c1, up_c2 = st.columns(2)
 
     with up_c1:
-        st.subheader("1️⃣ Append New Sales Invoice File")
-        st.caption("Reads ONLY 9 target columns (~5s for 65 MB). Drops instantly; parses when you click Save.")
-        new_sales_up = st.file_uploader("Upload Sales Invoice File", type=["xlsx", "xlsb", "csv"], key="up_sales_db")
-        if new_sales_up is not None:
-            st.caption(f"Ready: `{new_sales_up.name}` ({new_sales_up.size / (1024 * 1024):.1f} MB)")
-            if st.button("💾 Append & Save Sales to Cloud DB", type="primary", use_container_width=True):
-                t0 = time.time()
-                with st.spinner(f"Fast-reading `{new_sales_up.name}` & syncing to Cloud DB..."):
-                    parsed_sales = parse_uploaded_file_fast(new_sales_up, "sales ")
-                    before_cnt = len(st.session_state["sales_df"])
-                    merged = pd.concat([st.session_state["sales_df"], parsed_sales], ignore_index=True)
-                    if dedup_sales:
-                        merged = deduplicate_sales(merged)
-                    st.session_state["sales_df"] = ensure_mapped_schema(merged)
-                    added_net = len(st.session_state["sales_df"]) - before_cnt
-                    if save_state_to_cloud("Append Sales", new_sales_up.name, added_net, save_sales=True, save_stock=False):
-                        st.success(f"Done in {time.time() - t0:.1f}s! Added {added_net:,} rows | Total Sales DB: {len(st.session_state['sales_df']):,}.")
-                        st.rerun()
+        with st.container(border=True):
+            st.markdown(
+                render_section_heading_html("upload_sales", "emerald", "1. Append New Sales Invoice File", css_class="inv-sec-heading"),
+                unsafe_allow_html=True,
+            )
+            st.caption("Reads ONLY 9 target columns (~5s for 65 MB). Drops instantly; parses when you click Save.")
+            new_sales_up = st.file_uploader("Upload Sales Invoice File", type=["xlsx", "xlsb", "csv"], key="up_sales_db")
+            if new_sales_up is not None:
+                st.caption(f"Ready: `{new_sales_up.name}` ({new_sales_up.size / (1024 * 1024):.1f} MB)")
+                if st.button("Append & Save Sales to Cloud DB", icon=":material/save:", type="primary", use_container_width=True):
+                    t0 = time.time()
+                    with st.spinner(f"Fast-reading `{new_sales_up.name}` & syncing to Cloud DB..."):
+                        parsed_sales = parse_uploaded_file_fast(new_sales_up, "sales ")
+                        before_cnt = len(st.session_state["sales_df"])
+                        merged = pd.concat([st.session_state["sales_df"], parsed_sales], ignore_index=True)
+                        if dedup_sales:
+                            merged = deduplicate_sales(merged)
+                        st.session_state["sales_df"] = ensure_mapped_schema(merged)
+                        added_net = len(st.session_state["sales_df"]) - before_cnt
+                        if save_state_to_cloud("Append Sales", new_sales_up.name, added_net, save_sales=True, save_stock=False):
+                            st.success(f"Done in {time.time() - t0:.1f}s! Added {added_net:,} rows | Total Sales DB: {len(st.session_state['sales_df']):,}.")
+                            st.rerun()
 
     with up_c2:
-        st.subheader("2️⃣ Replace Current Stock Snapshot")
-        st.caption("Reads ONLY 9 target columns (~1.5s for 16 MB). Drops instantly; parses when you click Save.")
-        new_stock_up = st.file_uploader("Upload Current Stock File", type=["xlsx", "xlsb", "csv"], key="up_stock_db")
-        if new_stock_up is not None:
-            st.caption(f"Ready: `{new_stock_up.name}` ({new_stock_up.size / (1024 * 1024):.1f} MB)")
-            if st.button("🔄 Replace & Save Stock to Cloud DB", type="primary", use_container_width=True):
-                t0 = time.time()
-                with st.spinner(f"Fast-reading `{new_stock_up.name}` & syncing to Cloud DB..."):
-                    parsed_stock = parse_uploaded_file_fast(new_stock_up, "Stock")
-                    st.session_state["stock_df"] = ensure_mapped_schema(parsed_stock)
-                    if save_state_to_cloud("Replace Stock", new_stock_up.name, len(parsed_stock), save_sales=False, save_stock=True):
-                        st.success(f"Done in {time.time() - t0:.1f}s! Stock replaced with {len(parsed_stock):,} rows.")
-                        st.rerun()
+        with st.container(border=True):
+            st.markdown(
+                render_section_heading_html("stock_snap", "cyan", "2. Replace Current Stock Snapshot", css_class="inv-sec-heading"),
+                unsafe_allow_html=True,
+            )
+            st.caption("Reads ONLY 9 target columns (~1.5s for 16 MB). Drops instantly; parses when you click Save.")
+            new_stock_up = st.file_uploader("Upload Current Stock File", type=["xlsx", "xlsb", "csv"], key="up_stock_db")
+            if new_stock_up is not None:
+                st.caption(f"Ready: `{new_stock_up.name}` ({new_stock_up.size / (1024 * 1024):.1f} MB)")
+                if st.button("Replace & Save Stock to Cloud DB", icon=":material/sync:", type="primary", use_container_width=True):
+                    t0 = time.time()
+                    with st.spinner(f"Fast-reading `{new_stock_up.name}` & syncing to Cloud DB..."):
+                        parsed_stock = parse_uploaded_file_fast(new_stock_up, "Stock")
+                        st.session_state["stock_df"] = ensure_mapped_schema(parsed_stock)
+                        if save_state_to_cloud("Replace Stock", new_stock_up.name, len(parsed_stock), save_sales=False, save_stock=True):
+                            st.success(f"Done in {time.time() - t0:.1f}s! Stock replaced with {len(parsed_stock):,} rows.")
+                            st.rerun()
 
     if new_sales_up is not None and new_stock_up is not None:
-        st.write("")
-        if st.button("⚡ Save BOTH (Sales + Stock) to Cloud DB Together", type="primary", use_container_width=True):
+        if st.button("Save BOTH (Sales + Stock) to Cloud DB Together", icon=":material/bolt:", type="primary", use_container_width=True):
             t0 = time.time()
             with st.spinner("Fast-reading Sales & Stock (9-col streaming) and pushing to Cloud DB..."):
                 parsed_sales = parse_uploaded_file_fast(new_sales_up, "sales ")
@@ -2970,13 +3384,12 @@ with tab_upload:
                     )
                     st.rerun()
 
-    st.divider()
-    with st.expander("📦 Optional: Seed / Overwrite from Master Workbook (.xlsx / .xlsb)", expanded=False):
+    with st.expander("Optional: Seed / Overwrite from Master Workbook (.xlsx / .xlsb)", icon=":material/inventory_2:", expanded=False):
         st.caption("Upload a full `Inventory Forcasting updated on ...xlsx` containing both `sales ` and `Stock` sheets.")
         master_seed_up = st.file_uploader("Upload Master Workbook", type=["xlsx", "xlsb"], key="up_master_seed")
         if master_seed_up is not None:
             st.caption(f"Ready: `{master_seed_up.name}` ({master_seed_up.size / (1024 * 1024):.1f} MB)")
-            if st.button("🚀 Seed Both Sales & Stock into Cloud DB", type="primary"):
+            if st.button("Seed Both Sales & Stock into Cloud DB", icon=":material/rocket_launch:", type="primary"):
                 t0 = time.time()
                 with st.spinner("Fast-reading Master Sales & Stock sheets and saving to Cloud DB..."):
                     seed_sales = parse_uploaded_file_fast(master_seed_up, "sales ")
@@ -2989,34 +3402,35 @@ with tab_upload:
                         st.success(f"Master Workbook saved in {time.time() - t0:.1f}s!")
                         st.rerun()
 
-    st.divider()
-    st.subheader("🗑️ Clear Cloud Database")
-    st.markdown('<div class="danger-box">', unsafe_allow_html=True)
-    confirm_clear = st.checkbox("Confirm permanent clear of selected Cloud DB records", key="confirm_db_clear")
-    clr_c1, clr_c2, clr_c3 = st.columns(3)
-    with clr_c1:
-        if st.button("🗑️ Clear ALL DB (Sales + Stock + Log)", disabled=not confirm_clear, use_container_width=True):
-            with st.spinner("Clearing Sales, Stock & Logs from Cloud DB..."):
-                st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
-                st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
-                if save_state_to_cloud("Clear Full DB", "ALL", 0, save_sales=True, save_stock=True, reset_logs=True):
-                    st.success("Cloud DB completely cleared!")
-                    st.rerun()
-    with clr_c2:
-        if st.button("🧹 Clear Sales DB Only", disabled=not confirm_clear, use_container_width=True):
-            with st.spinner("Clearing Sales DB..."):
-                st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
-                if save_state_to_cloud("Clear Sales DB", "sales.parquet", 0, save_sales=True, save_stock=False):
-                    st.success("Sales DB cleared!")
-                    st.rerun()
-    with clr_c3:
-        if st.button("🧹 Clear Stock DB Only", disabled=not confirm_clear, use_container_width=True):
-            with st.spinner("Clearing Stock DB..."):
-                st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
-                if save_state_to_cloud("Clear Stock DB", "stock.parquet", 0, save_sales=False, save_stock=True):
-                    st.success("Stock DB cleared!")
-                    st.rerun()
-    st.markdown("</div>", unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown(
+            render_section_heading_html("trash", "rose", "Clear Cloud Database", css_class="inv-sec-heading"),
+            unsafe_allow_html=True,
+        )
+        confirm_clear = st.checkbox("Confirm permanent clear of selected Cloud DB records", key="confirm_db_clear")
+        clr_c1, clr_c2, clr_c3 = st.columns(3)
+        with clr_c1:
+            if st.button("Clear ALL DB (Sales + Stock + Log)", icon=":material/delete_forever:", disabled=not confirm_clear, use_container_width=True):
+                with st.spinner("Clearing Sales, Stock & Logs from Cloud DB..."):
+                    st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                    st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                    if save_state_to_cloud("Clear Full DB", "ALL", 0, save_sales=True, save_stock=True, reset_logs=True):
+                        st.success("Cloud DB completely cleared!")
+                        st.rerun()
+        with clr_c2:
+            if st.button("Clear Sales DB Only", icon=":material/cleaning_services:", disabled=not confirm_clear, use_container_width=True):
+                with st.spinner("Clearing Sales DB..."):
+                    st.session_state["sales_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                    if save_state_to_cloud("Clear Sales DB", "sales.parquet", 0, save_sales=True, save_stock=False):
+                        st.success("Sales DB cleared!")
+                        st.rerun()
+        with clr_c3:
+            if st.button("Clear Stock DB Only", icon=":material/cleaning_services:", disabled=not confirm_clear, use_container_width=True):
+                with st.spinner("Clearing Stock DB..."):
+                    st.session_state["stock_df"] = add_mapped_columns_fast(pd.DataFrame(columns=RAW_COLS))
+                    if save_state_to_cloud("Clear Stock DB", "stock.parquet", 0, save_sales=False, save_stock=True):
+                        st.success("Stock DB cleared!")
+                        st.rerun()
 
 # =========================================================
 # TAB 3: UPLOAD LOG & ON-DEMAND ZIP BACKUP / RESTORE
@@ -3025,51 +3439,63 @@ with tab_backup:
     b_col1, b_col2 = st.columns(2)
 
     with b_col1:
-        st.subheader("📦 Download Full DB Zip Backup")
-        st.caption("On-demand backup (`sales.parquet`, `stock.parquet`, `upload_log.json`) — doesn't slow down uploads.")
-        if st.button("⚡ Prepare Cloud DB Backup (.zip)", use_container_width=True):
-            with st.spinner("Compressing backup zip..."):
-                zip_buf = io.BytesIO()
-                with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                    zf.writestr("sales.parquet", df_to_parquet_bytes(st.session_state["sales_df"]))
-                    zf.writestr("stock.parquet", df_to_parquet_bytes(st.session_state["stock_df"]))
-                    zf.writestr("upload_log.json", json.dumps(st.session_state["upload_logs"], indent=2))
-                st.session_state["ready_zip_bytes"] = zip_buf.getvalue()
-        if st.session_state.get("ready_zip_bytes"):
-            st.download_button(
-                label="⬇️ Download Cloud DB Backup (.zip)",
-                data=st.session_state["ready_zip_bytes"],
-                file_name=f"invforecast_db_backup_{datetime.now(IST).strftime('%Y%m%d_%H%M')}.zip",
-                mime="application/zip",
+        with st.container(border=True):
+            st.markdown(
+                render_section_heading_html("zip_down", "emerald", "Download Full DB Zip Backup", css_class="inv-sec-heading"),
+                unsafe_allow_html=True,
             )
+            st.caption("On-demand backup (`sales.parquet`, `stock.parquet`, `upload_log.json`) — doesn't slow down uploads.")
+            if st.button("Prepare Cloud DB Backup (.zip)", icon=":material/archive:", use_container_width=True):
+                with st.spinner("Compressing backup zip..."):
+                    zip_buf = io.BytesIO()
+                    with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                        zf.writestr("sales.parquet", df_to_parquet_bytes(st.session_state["sales_df"]))
+                        zf.writestr("stock.parquet", df_to_parquet_bytes(st.session_state["stock_df"]))
+                        zf.writestr("upload_log.json", json.dumps(st.session_state["upload_logs"], indent=2))
+                    st.session_state["ready_zip_bytes"] = zip_buf.getvalue()
+            if st.session_state.get("ready_zip_bytes"):
+                st.download_button(
+                    label="Download Cloud DB Backup (.zip)",
+                    icon=":material/download:",
+                    data=st.session_state["ready_zip_bytes"],
+                    file_name=f"invforecast_db_backup_{datetime.now(IST).strftime('%Y%m%d_%H%M')}.zip",
+                    mime="application/zip",
+                )
 
     with b_col2:
-        st.subheader("♻️ Restore DB from Zip Backup")
-        st.caption("Restores `sales.parquet` & `stock.parquet` from a backup zip and pushes to Cloud DB.")
-        restore_zip = st.file_uploader("Upload Backup Zip", type=["zip"], key="restore_zip_up")
-        if restore_zip is not None:
-            if st.button("Restore & Push to Cloud DB", type="primary"):
-                with st.spinner("Restoring backup to Cloud DB..."):
-                    with zipfile.ZipFile(io.BytesIO(restore_zip.getvalue()), "r") as zf:
-                        if "sales.parquet" in zf.namelist():
-                            st.session_state["sales_df"] = ensure_mapped_schema(parquet_bytes_to_df(zf.read("sales.parquet")))
-                        if "stock.parquet" in zf.namelist():
-                            st.session_state["stock_df"] = ensure_mapped_schema(parquet_bytes_to_df(zf.read("stock.parquet")))
-                        if "upload_log.json" in zf.namelist():
-                            st.session_state["upload_logs"] = json.loads(zf.read("upload_log.json").decode("utf-8"))
-                    if save_state_to_cloud("Zip Restore", restore_zip.name, len(st.session_state["sales_df"]), save_sales=True, save_stock=True):
-                        st.success("Backup restored and synced to Cloud DB!")
-                        st.rerun()
+        with st.container(border=True):
+            st.markdown(
+                render_section_heading_html("restore", "amber", "Restore DB from Zip Backup", css_class="inv-sec-heading"),
+                unsafe_allow_html=True,
+            )
+            st.caption("Restores `sales.parquet` & `stock.parquet` from a backup zip and pushes to Cloud DB.")
+            restore_zip = st.file_uploader("Upload Backup Zip", type=["zip"], key="restore_zip_up")
+            if restore_zip is not None:
+                if st.button("Restore & Push to Cloud DB", icon=":material/restore:", type="primary"):
+                    with st.spinner("Restoring backup to Cloud DB..."):
+                        with zipfile.ZipFile(io.BytesIO(restore_zip.getvalue()), "r") as zf:
+                            if "sales.parquet" in zf.namelist():
+                                st.session_state["sales_df"] = ensure_mapped_schema(parquet_bytes_to_df(zf.read("sales.parquet")))
+                            if "stock.parquet" in zf.namelist():
+                                st.session_state["stock_df"] = ensure_mapped_schema(parquet_bytes_to_df(zf.read("stock.parquet")))
+                            if "upload_log.json" in zf.namelist():
+                                st.session_state["upload_logs"] = json.loads(zf.read("upload_log.json").decode("utf-8"))
+                        if save_state_to_cloud("Zip Restore", restore_zip.name, len(st.session_state["sales_df"]), save_sales=True, save_stock=True):
+                            st.success("Backup restored and synced to Cloud DB!")
+                            st.rerun()
 
-    st.divider()
-    st.subheader("📜 Uploaded Files Log")
-    search_q = st.text_input("Search Log (file name or action)", "")
-    logs_list = st.session_state["upload_logs"]
-    if logs_list:
-        df_log = pd.DataFrame(logs_list)
-        if search_q.strip():
-            mask = df_log.apply(lambda r: search_q.lower() in str(r.values).lower(), axis=1)
-            df_log = df_log[mask]
-        st.dataframe(df_log, use_container_width=True, hide_index=True)
-    else:
-        st.info("No upload logs recorded yet.")
+    with st.container(border=True):
+        st.markdown(
+            render_section_heading_html("log_list", "sky", "Uploaded Files Log", css_class="inv-sec-heading"),
+            unsafe_allow_html=True,
+        )
+        search_q = st.text_input("Search Log (file name or action)", "")
+        logs_list = st.session_state["upload_logs"]
+        if logs_list:
+            df_log = pd.DataFrame(logs_list)
+            if search_q.strip():
+                mask = df_log.apply(lambda r: search_q.lower() in str(r.values).lower(), axis=1)
+                df_log = df_log[mask]
+            st.dataframe(df_log, use_container_width=True, hide_index=True)
+        else:
+            st.info("No upload logs recorded yet.")
