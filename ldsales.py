@@ -3606,7 +3606,7 @@ def _encode_col(series):
 
 
 @st.cache_resource(ttl=86400, show_spinner="Loading Sales DB...")
-def load_columnar_store(_schema_ver=6):
+def load_columnar_store(_schema_ver=7):
     """
     Stores up to 10 Lakh+ rows in ~70 MB RAM as compact NumPy arrays (int16 codes + float arrays).
     Enables ~50 ms vectorized filtering and np.bincount aggregations with minimal memory usage.
@@ -3709,9 +3709,18 @@ def load_columnar_store(_schema_ver=6):
 
     df["Year"] = normalize_year_series(df)
 
+    pcs = pd.to_numeric(df["Pcs"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
+    cts = pd.to_numeric(df["Cts"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
+    cost = pd.to_numeric(df["Cost Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+    net = pd.to_numeric(df["Invoice Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+    pl = pd.to_numeric(df["P/L Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
+
     age_num = pd.to_numeric(df["Age (In Days)"], errors="coerce")
-    age_sum = age_num.fillna(0.0).to_numpy(dtype=np.float32)
-    age_cnt = age_num.notna().to_numpy(dtype=np.uint8)
+    age_valid = age_num.notna().to_numpy()
+    age_clean = age_num.fillna(0.0).to_numpy(dtype=np.float64)
+    # Cost-weighted Average Age: sum(Age * Cost Amount $) / sum(Cost Amount $)
+    age_sum = np.where(age_valid, age_clean * cost, 0.0).astype(np.float64)
+    age_cnt = np.where(age_valid, cost, 0.0).astype(np.float64)
     df["Age Bucket"] = _normalize_blank_to_dash(pd.cut(age_num, bins=AGE_BINS, labels=AGE_LABELS).astype(str))
 
     codes = {}
@@ -3723,12 +3732,6 @@ def load_columnar_store(_schema_ver=6):
         codes[col] = c_arr
         uniques[col] = u_list
         code_maps[col] = {val: idx for idx, val in enumerate(u_list)}
-
-    pcs = pd.to_numeric(df["Pcs"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
-    cts = pd.to_numeric(df["Cts"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float32)
-    cost = pd.to_numeric(df["Cost Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
-    net = pd.to_numeric(df["Invoice Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
-    pl = pd.to_numeric(df["P/L Amount$"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64)
 
     del df
     gc.collect()
@@ -4196,7 +4199,7 @@ def compute_mom_and_daily_kpis(store, idx_f, idx_attr, tot_net, date_range, sel_
     m_f = _month_invoice_totals(store, idx_f)
     mom_card = {
         "icon": "calendar",
-        "title": "Current Month",
+        "title": "Current Month Sale",
         "value": "$0.00",
         "sub": "No valid dates",
         "tooltip": "No valid invoice dates available for Current Month Sold Amount.",
@@ -4218,7 +4221,7 @@ def compute_mom_and_daily_kpis(store, idx_f, idx_attr, tot_net, date_range, sel_
                 prev_amt = m_attr[prev_cal]
 
         curr_lbl = f"{MONTH_NAMES[curr_ym[1]]}'{str(curr_ym[0])[-2:]}"
-        card_title = f"{curr_lbl} Sale"
+        card_title = "Current Month Sale"
         if prev_ym is not None:
             prev_lbl = f"{MONTH_NAMES[prev_ym[1]]}'{str(prev_ym[0])[-2:]}"
             diff_amt = curr_amt - prev_amt
@@ -4364,7 +4367,7 @@ def build_summary_fast(store, idx, group_col):
         "Cost": cost_arr[active],
         "Sold Amount": net_arr[active],
         "PL": pl_arr[active],
-        "Avg_Age": np.where(age_cnt_arr[active] > 0, np.abs(np.round(age_sum_arr[active] / age_cnt_arr[active])), 0.0),
+        "Avg_Age": np.abs(np.round(np.divide(age_sum_arr[active], age_cnt_arr[active], out=np.zeros(int(active.sum()), dtype=np.float64), where=age_cnt_arr[active] > 0))),
     })
     g["Avg $/Ct"] = np.where(g["Cts"] > 0, g["Sold Amount"] / g["Cts"], 0.0)
     g["P/L %"] = np.where(g["Cost"] > 0, (g["PL"] / g["Cost"]) * 100, 0.0)
@@ -4484,7 +4487,7 @@ def _compute_parent_tree_base(store, idx, parent_col="Customer Name"):
     p_rank = np.full(n_p, -1, dtype=np.int32)
     p_rank[p_ord] = np.arange(len(p_ord), dtype=np.int32)
 
-    p_avg_age = np.where(p_ac[p_ord] > 0, np.abs(np.round(p_as[p_ord] / p_ac[p_ord])), 0.0).astype(np.int32)
+    p_avg_age = np.abs(np.round(np.divide(p_as[p_ord], p_ac[p_ord], out=np.zeros(len(p_ord), dtype=np.float64), where=p_ac[p_ord] > 0))).astype(np.int32)
     tot_ac = float(p_ac.sum())
     tot_age = int(abs(round(float(p_as.sum()) / tot_ac))) if tot_ac > 0 else 0
 
@@ -4608,7 +4611,7 @@ def build_tree_json_fast(store, idx, parent_col="Customer Name", child_col="Year
     cost_s = np.round(cost_v[ch_ord], 2)
     net_s = np.round(net_v[ch_ord], 2)
     pl_s = np.round(pl_v[ch_ord], 2)
-    age_s = np.where(ac_v[ch_ord] > 0, np.abs(np.round(as_v[ch_ord] / ac_v[ch_ord])), 0.0).astype(np.int32)
+    age_s = np.abs(np.round(np.divide(as_v[ch_ord], ac_v[ch_ord], out=np.zeros(len(ch_ord), dtype=np.float64), where=ac_v[ch_ord] > 0))).astype(np.int32)
 
     ch_counts = np.bincount(pr_s, minlength=n_act)
     ch_offsets = np.empty(n_act + 1, dtype=np.int32)
@@ -4725,7 +4728,7 @@ def build_tree_summary_fast(store, idx, parent_col="Customer Name", child_col="Y
     if len(p_idx) == 0:
         return parent_df, {}
 
-    avg_age_v = np.where(age_c_v > 0, np.abs(np.round(age_s_v / age_c_v)), 0.0)
+    avg_age_v = np.abs(np.round(np.divide(age_s_v, age_c_v, out=np.zeros(len(age_c_v), dtype=np.float64), where=age_c_v > 0)))
     avg_ct_v = np.where(cts_v > 0, net_v / cts_v, 0.0)
     pl_pct_v = np.where(cost_v > 0, (pl_v / cost_v) * 100.0, 0.0)
 
@@ -5780,7 +5783,7 @@ else:
     is_admin_url = False
     inject_public_security_shield()
 
-store = load_columnar_store(_schema_ver=6)
+store = load_columnar_store(_schema_ver=7)
 has_data = store is not None and store["n"] > 0
 
 _title_period_html = ""
@@ -6553,7 +6556,7 @@ with tab1:
                 {"icon": "tag", "title": "Cost Amount", "value": f"${tot_cost:,.2f}"},
                 {"icon": "dollar", "title": "Sold Amount", "value": f"${tot_net:,.2f}"},
                 {"icon": pl_icon, "title": "P/L Amount", "value": f"${tot_pl:,.2f}", "delta": f"{pl_pct:+.2f}%", "is_positive": pl_pct >= 0},
-                {"icon": "clock", "title": "Avg Age", "value": f"≈ {avg_age:,} Days"},
+                {"icon": "clock", "title": "Avg Age", "value": f"≈ {avg_age:,} Days", "tooltip": "Cost-Weighted Avg Age = Σ(Age × Cost Amount $) / Σ(Cost Amount $)"},
                 mom_card,
                 daily_card,
             ])
