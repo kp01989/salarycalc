@@ -1051,6 +1051,96 @@ st.markdown(
         color: #94a3b8 !important;
         margin: 0 !important;
     }
+    /* Full-Width Unified Report Header Bars (Border + Gradient Background + Extreme Right-Aligned Filter) */
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 12px !important;
+        padding: 8px 14px !important;
+        margin: 0 0 10px 0 !important;
+        border-radius: 11px !important;
+        border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
+        background: linear-gradient(90deg, rgba(6, 182, 212, 0.22) 0%, rgba(11, 18, 32, 0.96) 54%, rgba(30, 58, 138, 0.28) 100%) !important;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.32) !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-cyan) {
+        background: linear-gradient(90deg, rgba(6, 182, 212, 0.22) 0%, rgba(11, 18, 32, 0.96) 54%, rgba(30, 58, 138, 0.28) 100%) !important;
+        border-color: rgba(56, 189, 248, 0.46) !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-violet) {
+        background: linear-gradient(90deg, rgba(139, 92, 246, 0.24) 0%, rgba(15, 16, 36, 0.96) 54%, rgba(76, 29, 149, 0.28) 100%) !important;
+        border-color: rgba(192, 132, 252, 0.46) !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-emerald) {
+        background: linear-gradient(90deg, rgba(16, 185, 129, 0.22) 0%, rgba(10, 20, 30, 0.96) 54%, rgba(30, 58, 138, 0.28) 100%) !important;
+        border-color: rgba(52, 211, 153, 0.46) !important;
+    }
+    /* Left column takes all remaining space; Right column shrinks tightly & sits flush at far right edge */
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) > div[data-testid="stColumn"]:first-child {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) > div[data-testid="stColumn"]:last-child {
+        flex: 0 0 auto !important;
+        width: auto !important;
+        min-width: fit-content !important;
+        max-width: fit-content !important;
+        margin-left: auto !important;
+        padding: 0 !important;
+        display: flex !important;
+        justify-content: flex-end !important;
+        align-items: center !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) div[data-testid="stVerticalBlock"],
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) div[data-testid="stElementContainer"],
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) div[data-testid="stMarkdown"],
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) div[data-testid="stMarkdownContainer"] {
+        margin: 0 !important;
+        padding: 0 !important;
+        gap: 0 !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) > div[data-testid="stColumn"]:last-child div[data-testid="stVerticalBlock"],
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) > div[data-testid="stColumn"]:last-child div[data-testid="stElementContainer"],
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) > div[data-testid="stColumn"]:last-child div[data-testid="stRadio"] {
+        width: auto !important;
+        display: flex !important;
+        justify-content: flex-end !important;
+        align-items: center !important;
+        margin-left: auto !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.rep-hdr-marker) .ui-hdr-row {
+        margin: 0 !important;
+    }
+    /* Age Bucket inline title inside unified Emerald Header Bar */
+    .age-bucket-inline {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+    }
+    /* Standalone Full-Width Report Header Bars for Bottom Reports (Group & Shape-Wise) */
+    .rep-hdr-bar {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 13px;
+        margin: 0 0 11px 0;
+        border-radius: 10px;
+        border: 1.5px solid #30363d;
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+    }
+    .rep-hdr-bar-amber {
+        background: linear-gradient(90deg, rgba(245, 158, 11, 0.22) 0%, rgba(16, 18, 28, 0.96) 58%, rgba(120, 53, 15, 0.22) 100%);
+        border-color: rgba(251, 191, 36, 0.44);
+    }
+    .rep-hdr-bar-rose {
+        background: linear-gradient(90deg, rgba(244, 63, 94, 0.22) 0%, rgba(18, 15, 28, 0.96) 58%, rgba(136, 19, 55, 0.24) 100%);
+        border-color: rgba(251, 113, 133, 0.44);
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -1891,9 +1981,26 @@ def render_app_hero_header_html(db_connected: bool, is_admin: bool = False) -> s
     )
 
 
-def render_section_heading_html(icon_name: str, tone: str, title: str, css_class: str = "inv-sec-heading", small_badge: bool = False) -> str:
+def render_section_heading_html(
+    icon_name: str,
+    tone: str,
+    title: str,
+    css_class: str = "inv-sec-heading",
+    small_badge: bool = False,
+    header_bar_tone: str = "",
+    standalone_bar: bool = False,
+) -> str:
+    if standalone_bar:
+        bar_cls = f"rep-hdr-bar rep-hdr-bar-{tone}"
+        return (
+            f'<div class="{bar_cls}">'
+            f'{ui_icon_badge(icon_name, tone, small=small_badge)}'
+            f'<div class="{css_class}" style="margin:0 !important;">{html.escape(title)}</div>'
+            '</div>'
+        )
+    extra_cls = f" rep-hdr-marker rep-hdr-{header_bar_tone}" if header_bar_tone else ""
     return (
-        f'<div class="ui-hdr-row">'
+        f'<div class="ui-hdr-row{extra_cls}">'
         f'{ui_icon_badge(icon_name, tone, small=small_badge)}'
         f'<div class="{css_class}" style="margin:0 !important;">{html.escape(title)}</div>'
         '</div>'
@@ -2220,8 +2327,8 @@ def render_age_bucket_banner_html(scope_label: str) -> str:
         '</svg>'
     )
     return (
-        '<div class="age-bucket-banner">'
-        f'<span class="age-bucket-icon">{clock_svg}</span>'
+        '<div class="age-bucket-inline rep-hdr-marker rep-hdr-emerald">'
+        f'<span class="ico-badge ico-emerald">{clock_svg}</span>'
         '<span class="age-bucket-title">Inventory Age Bucket Analysis</span>'
         f'<span class="age-bucket-scope">({html.escape(scope_label)})</span>'
         '</div>'
@@ -3410,6 +3517,7 @@ with tab_dash:
                         "matrix", "cyan",
                         f"Inventory Forecasting (based on last {active_days_int} days Sales) — {shape_disp} | {size_disp}{hdl_suffix}",
                         css_class="inv-sec-heading",
+                        header_bar_tone="cyan",
                     ),
                     unsafe_allow_html=True,
                 )
@@ -3449,6 +3557,7 @@ with tab_dash:
                             "heatmap", "violet",
                             f"Inventory {runout_unit} Summary ({compact_basis} Wise, Last {active_days_int}d Sales) — {shape_disp} | {size_disp}{hdl_suffix}",
                             css_class="inv-sec-heading",
+                            header_bar_tone="violet",
                         ),
                         unsafe_allow_html=True,
                     )
@@ -3535,7 +3644,7 @@ with tab_dash:
 
                 rep3_html = (
                     '<div class="inv-report-card">'
-                    f'{render_section_heading_html("layers", "amber", f"Inventory {runout_unit} by Group — {active_size_grp}", css_class="inv-small-report-heading", small_badge=True)}'
+                    f'{render_section_heading_html("layers", "amber", f"Inventory {runout_unit} by Group — {active_size_grp}", css_class="inv-small-report-heading", small_badge=True, standalone_bar=True)}'
                     f'{render_group_table_html(grp_rows, GROUP_CLARITIES, unit=runout_unit)}'
                     '</div>'
                 )
@@ -3567,7 +3676,7 @@ with tab_dash:
                 if shp_rows:
                     rep4_html = (
                         '<div class="inv-report-card">'
-                        f'{render_section_heading_html("shapes", "rose", f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d{shp_title_suffix})", css_class="inv-small-report-heading", small_badge=True)}'
+                        f'{render_section_heading_html("shapes", "rose", f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d{shp_title_suffix})", css_class="inv-small-report-heading", small_badge=True, standalone_bar=True)}'
                         f'{render_shape_table_html(shp_rows, sale_col_name, active_days_int, unit=runout_unit)}'
                         '</div>'
                     )
@@ -3575,7 +3684,7 @@ with tab_dash:
                 else:
                     st.markdown(
                         '<div class="inv-report-card">'
-                        f'{render_section_heading_html("shapes", "rose", f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d{shp_title_suffix})", css_class="inv-small-report-heading", small_badge=True)}'
+                        f'{render_section_heading_html("shapes", "rose", f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d{shp_title_suffix})", css_class="inv-small-report-heading", small_badge=True, standalone_bar=True)}'
                         '<div style="color:#8b949e;padding:12px 4px;font-size:0.88rem;">No active stock for selected filters.</div>'
                         '</div>',
                         unsafe_allow_html=True,
