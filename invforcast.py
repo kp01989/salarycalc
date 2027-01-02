@@ -491,29 +491,60 @@ st.markdown(
         }
     }
     .inv-kpi-card {
-        background-color: #0d1117;
-        border: 1px solid #262c36;
+        background-color: #0b0f17;
+        border: 1.5px solid #2d3748;
         border-radius: 12px;
-        padding: 14px 16px;
-        min-height: 112px;
+        padding: 0;
+        overflow: hidden;
+        min-height: 124px;
         height: 100%;
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
     }
+    .kpi-card-cyan    { border-color: rgba(56, 189, 248, 0.42); }
+    .kpi-card-amber   { border-color: rgba(251, 191, 36, 0.42); }
+    .kpi-card-emerald { border-color: rgba(52, 211, 153, 0.42); }
+    .kpi-card-violet  { border-color: rgba(192, 132, 252, 0.42); }
+
     .inv-kpi-label {
         display: flex;
         align-items: center;
         gap: 8px;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 14px;
+        border-bottom: 1.5px solid #2d3748;
         font-family: "Century Gothic", "Segoe UI", sans-serif;
         font-size: 0.85rem;
-        font-weight: 600;
-        color: #c9d1d9 !important;
-        margin-bottom: 6px;
+        font-weight: 700;
+        color: #ffffff !important;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+    .kpi-hdr-cyan {
+        background: linear-gradient(90deg, rgba(6, 182, 212, 0.24) 0%, rgba(14, 116, 144, 0.14) 100%);
+        border-bottom-color: rgba(56, 189, 248, 0.40);
+    }
+    .kpi-hdr-amber {
+        background: linear-gradient(90deg, rgba(245, 158, 11, 0.24) 0%, rgba(180, 83, 9, 0.14) 100%);
+        border-bottom-color: rgba(251, 191, 36, 0.40);
+    }
+    .kpi-hdr-emerald {
+        background: linear-gradient(90deg, rgba(16, 185, 129, 0.24) 0%, rgba(4, 120, 87, 0.14) 100%);
+        border-bottom-color: rgba(52, 211, 153, 0.40);
+    }
+    .kpi-hdr-violet {
+        background: linear-gradient(90deg, rgba(139, 92, 246, 0.24) 0%, rgba(109, 40, 217, 0.14) 100%);
+        border-bottom-color: rgba(192, 132, 252, 0.40);
+    }
+    .inv-kpi-body {
+        padding: 12px 14px 13px 14px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
     }
     .inv-kpi-value {
         font-family: "Century Gothic", "Segoe UI", sans-serif;
@@ -534,7 +565,7 @@ st.markdown(
         font-family: "Century Gothic", "Segoe UI", sans-serif;
         font-size: 0.78rem;
         font-weight: 600;
-        color: #8b949e !important;
+        color: #9ea7b3 !important;
         white-space: nowrap;
     }
     /* Rounded Report Card Frame for ALL Reports */
@@ -1798,10 +1829,12 @@ def render_kpi_cards_html(
     cards_html = []
     for lbl, val, pill, ico_name, ico_tone in cards:
         cards_html.append(
-            '<div class="inv-kpi-card">'
-            f'<div class="inv-kpi-label">{ui_icon_badge(ico_name, ico_tone, small=True)}<span>{html.escape(lbl)}</span></div>'
+            f'<div class="inv-kpi-card kpi-card-{ico_tone}">'
+            f'<div class="inv-kpi-label kpi-hdr-{ico_tone}">{ui_icon_badge(ico_name, ico_tone, small=True)}<span>{html.escape(lbl)}</span></div>'
+            '<div class="inv-kpi-body">'
             f'<div class="inv-kpi-value">{html.escape(val)}</div>'
             f'<div class="inv-kpi-pill">{html.escape(pill)}</div>'
+            '</div>'
             '</div>'
         )
     return (
