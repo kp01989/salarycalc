@@ -63,6 +63,19 @@ st.markdown(
         border-color: #30363d !important;
         border-radius: 8px !important;
     }
+    div[data-baseweb="select"] input {
+        background-color: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+    }
+    /* Unified Rounded Border Frame for Streamlit border=True containers (Control Bar & Report 1) */
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #070b12 !important;
+        border: 1.5px solid #30363d !important;
+        border-radius: 14px !important;
+        padding: 14px 16px !important;
+        margin-bottom: 14px !important;
+    }
     ul[data-baseweb="menu"], div[data-baseweb="popover"] > div {
         background-color: #0d1117 !important;
         border: 1px solid #30363d !important;
@@ -354,8 +367,8 @@ st.markdown(
         flex-wrap: wrap;
         align-items: center;
         gap: 14px;
-        background-color: #0a0f18;
-        border: 1px solid #21262d;
+        background-color: #0d1117;
+        border: 1px solid #30363d;
         border-radius: 10px;
         padding: 9px 14px;
         margin: 4px 0 12px 0;
@@ -458,23 +471,115 @@ st.markdown(
         background-color: #132033 !important;
         color: #8b949e !important;
     }
-    /* Compact Section Headings so long Handler names (e.g. DOSSIERS-FANCY SHAPE) fit on 1 line */
+    /* Equal-Size 4 KPI Cards inside Rounded Border Frame */
+    .inv-kpi-panel {
+        background-color: #070b12;
+        border: 1.5px solid #30363d;
+        border-radius: 14px;
+        padding: 14px;
+        margin: 6px 0 14px 0;
+    }
+    .inv-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        align-items: stretch;
+    }
+    @media (max-width: 960px) {
+        .inv-kpi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+    .inv-kpi-card {
+        background-color: #0d1117;
+        border: 1px solid #262c36;
+        border-radius: 12px;
+        padding: 14px 16px;
+        min-height: 112px;
+        height: 100%;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .inv-kpi-label {
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+        font-size: 0.84rem;
+        font-weight: 600;
+        color: #9ea7b3 !important;
+        margin-bottom: 6px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .inv-kpi-value {
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+        font-size: clamp(1.1rem, 1.5vw, 1.55rem);
+        font-weight: 700;
+        color: #f0f6fc !important;
+        line-height: 1.25;
+        white-space: nowrap;
+    }
+    .inv-kpi-pill {
+        display: inline-block;
+        width: fit-content;
+        margin-top: 8px;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background-color: #161b22;
+        border: 1px solid #2b323d;
+        font-family: "Century Gothic", "Segoe UI", sans-serif;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #8b949e !important;
+        white-space: nowrap;
+    }
+    /* Rounded Report Card Frame for ALL Reports */
+    .inv-report-card {
+        background-color: #070b12;
+        border: 1.5px solid #30363d;
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-bottom: 16px;
+    }
+    .inv-report-card .inv-matrix-wrap {
+        margin-bottom: 0 !important;
+    }
+    /* Compact Section Headings so long Handler names & bottom report titles fit cleanly */
     .inv-sec-heading {
         font-family: "Century Gothic", "Segoe UI", sans-serif !important;
-        font-size: clamp(0.95rem, 1.15vw, 1.18rem) !important;
+        font-size: clamp(0.95rem, 1.12vw, 1.15rem) !important;
         font-weight: 700 !important;
         color: #f0f6fc !important;
-        margin: 4px 0 4px 0 !important;
+        margin: 2px 0 4px 0 !important;
         line-height: 1.3 !important;
         letter-spacing: 0.2px;
     }
     .inv-sub-heading {
         font-family: "Century Gothic", "Segoe UI", sans-serif !important;
-        font-size: clamp(0.95rem, 1.12vw, 1.14rem) !important;
+        font-size: clamp(0.90rem, 1.05vw, 1.08rem) !important;
         font-weight: 700 !important;
         color: #f0f6fc !important;
-        margin: 14px 0 8px 0 !important;
+        margin: 0 0 10px 0 !important;
         line-height: 1.3 !important;
+    }
+    .inv-small-report-heading {
+        font-family: "Century Gothic", "Segoe UI", sans-serif !important;
+        font-size: clamp(0.86rem, 0.98vw, 1.02rem) !important;
+        font-weight: 700 !important;
+        color: #f0f6fc !important;
+        margin: 0 0 10px 0 !important;
+        line-height: 1.3 !important;
+    }
+    .inv-sub-wrap table.inv-matrix-tbl {
+        font-size: 12.2px !important;
+    }
+    .inv-sub-wrap table.inv-matrix-tbl th {
+        font-size: 11.8px !important;
+        padding: 6px 8px !important;
+    }
+    .inv-sub-wrap table.inv-matrix-tbl td {
+        padding: 6px 8px !important;
     }
     /* Right-aligned sleek rounded pill toggle for Days / Months */
     div[data-testid="stRadio"] {
@@ -1139,6 +1244,43 @@ def format_inv_runout(days_val, unit: str = "Days") -> tuple[str, str]:
     if days_val == "No Stock":
         return "No Stock", "No active stock"
     return "-", ""
+
+
+def render_kpi_cards_html(
+    tot_stock_pcs: int,
+    tot_stock_cost: float,
+    avg_age: float,
+    active_days_int: int,
+    win_sales_cost: float,
+    daily_sales_rate: float,
+    overall_pred_days,
+    active_ref_date: date,
+) -> str:
+    runout_val = f"{overall_pred_days:,} Days" if overall_pred_days is not None else "No Sale"
+    runout_pill = (
+        f"Till {(active_ref_date + pd.Timedelta(days=overall_pred_days)).strftime('%d-%b-%Y')}"
+        if overall_pred_days is not None else "No recent sales"
+    )
+    cards = [
+        ("Active Stock Pcs", f"{tot_stock_pcs:,}", f"${tot_stock_cost:,.2f}"),
+        ("Avg. Stock Age (Days)", f"{avg_age:,.1f}", "Cost-Weighted Avg"),
+        (f"Last {active_days_int}d Sale ($)", f"${win_sales_cost:,.2f}", f"${daily_sales_rate:,.2f}/day"),
+        ("Predicted Stock Run-Out", runout_val, runout_pill),
+    ]
+    cards_html = []
+    for lbl, val, pill in cards:
+        cards_html.append(
+            '<div class="inv-kpi-card">'
+            f'<div class="inv-kpi-label">{html.escape(lbl)}</div>'
+            f'<div class="inv-kpi-value">{html.escape(val)}</div>'
+            f'<div class="inv-kpi-pill">{html.escape(pill)}</div>'
+            '</div>'
+        )
+    return (
+        '<div class="inv-kpi-panel">'
+        f'<div class="inv-kpi-grid">{"".join(cards_html)}</div>'
+        '</div>'
+    )
 
 
 def render_months_legend_html() -> str:
@@ -2046,56 +2188,55 @@ with tab_dash:
             handler_set.update(sales_df["Handler"].dropna().astype(str).str.strip().unique())
         handler_options = sorted([h for h in handler_set if h])
 
-        # Dynamic Control Bar
-        st.markdown('<div class="control-bar">', unsafe_allow_html=True)
-        c_shp, c_siz, c_days, c_hdl = st.columns([1.15, 1.15, 1.35, 1.85])
+        # Dynamic Control Bar inside Rounded Border Container
+        with st.container(border=True):
+            c_shp, c_siz, c_days, c_hdl = st.columns([1.15, 1.15, 1.35, 1.85])
 
-        with c_shp:
-            default_shape = st.selectbox("Shape (H4)", SHAPE_LIST, index=0)
+            with c_shp:
+                default_shape = st.selectbox("Shape (H4)", SHAPE_LIST, index=0)
 
-        with c_siz:
-            default_size = st.selectbox("Size (L4)", [s[1] for s in SIZE_TABLE_DATA], index=16)
+            with c_siz:
+                default_size = st.selectbox("Size (L4)", [s[1] for s in SIZE_TABLE_DATA], index=16)
 
-        with c_days:
-            st.number_input(
-                "Last N Days Sale (P4)",
-                min_value=1,
-                max_value=3650,
-                step=1,
-                key="last_days_input",
+            with c_days:
+                st.number_input(
+                    "Last N Days Sale (P4)",
+                    min_value=1,
+                    max_value=3650,
+                    step=1,
+                    key="last_days_input",
+                )
+
+            with c_hdl:
+                selected_handlers = st.multiselect(
+                    "Handler",
+                    options=handler_options,
+                    default=[],
+                    placeholder="All Handlers",
+                    key="selected_handlers_filter",
+                )
+
+            preset_list = [15, 30, 45, 60, 90, 180, 365]
+            active_days_int = int(st.session_state["last_days_input"])
+            p_cols = st.columns([1.15, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 3.1])
+            p_cols[0].markdown("**Quick Sale Days:**")
+            for idx_p, preset_d in enumerate(preset_list, start=1):
+                is_selected = (active_days_int == preset_d)
+                p_cols[idx_p].button(
+                    f"✓ {preset_d}d" if is_selected else f"{preset_d}d",
+                    key=f"preset_{preset_d}",
+                    type="primary" if is_selected else "secondary",
+                    on_click=set_preset_days,
+                    args=(preset_d,),
+                    use_container_width=True,
+                )
+            cutoff_dt = active_ref_date - pd.Timedelta(days=active_days_int)
+            cutoff_ord = cutoff_dt.toordinal()
+            badge_txt = f"Selected: {active_days_int} Days" if active_days_int in preset_list else f"Custom: {active_days_int} Days"
+            p_cols[8].markdown(
+                f'<span class="active-days-badge">{badge_txt}</span> &nbsp; **Cutoff (`R4`):** `{cutoff_dt.strftime("%d-%b-%Y")}`',
+                unsafe_allow_html=True,
             )
-
-        with c_hdl:
-            selected_handlers = st.multiselect(
-                "Handler",
-                options=handler_options,
-                default=[],
-                placeholder="All Handlers",
-                key="selected_handlers_filter",
-            )
-
-        preset_list = [15, 30, 45, 60, 90, 180, 365]
-        active_days_int = int(st.session_state["last_days_input"])
-        p_cols = st.columns([1.15, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 3.1])
-        p_cols[0].markdown("**Quick Sale Days:**")
-        for idx_p, preset_d in enumerate(preset_list, start=1):
-            is_selected = (active_days_int == preset_d)
-            p_cols[idx_p].button(
-                f"✓ {preset_d}d" if is_selected else f"{preset_d}d",
-                key=f"preset_{preset_d}",
-                type="primary" if is_selected else "secondary",
-                on_click=set_preset_days,
-                args=(preset_d,),
-                use_container_width=True,
-            )
-        cutoff_dt = active_ref_date - pd.Timedelta(days=active_days_int)
-        cutoff_ord = cutoff_dt.toordinal()
-        badge_txt = f"Selected: {active_days_int} Days" if active_days_int in preset_list else f"Custom: {active_days_int} Days"
-        p_cols[8].markdown(
-            f'<span class="active-days-badge">{badge_txt}</span> &nbsp; **Cutoff (`R4`):** `{cutoff_dt.strftime("%d-%b-%Y")}`',
-            unsafe_allow_html=True,
-        )
-        st.markdown("</div>", unsafe_allow_html=True)
 
         # Apply Handler Filter (if any Handler selected; empty = All Handlers)
         if selected_handlers:
@@ -2127,17 +2268,20 @@ with tab_dash:
         daily_sales_rate = win_sales_cost / float(active_days_int) if active_days_int > 0 else 0.0
         overall_pred_days = int(-(-tot_stock_cost // daily_sales_rate)) if daily_sales_rate > 0 else None
 
-        m1, m2, m3, m4, m5 = st.columns([1.05, 0.85, 1.45, 1.05, 0.90])
-        m1.metric("Active Stock Pcs", f"{tot_stock_pcs:,}", delta=f"${tot_stock_cost:,.2f}", delta_color="off")
-        m2.metric("Avg. Stock Age (Days)", f"{avg_age:,.1f}")
-        m3.metric(f"Last {active_days_int}d Sale ($)", f"${win_sales_cost:,.2f}", delta=f"${daily_sales_rate:,.2f}/day", delta_color="off")
-        m4.metric(
-            "Predicted Stock Run-Out",
-            f"{overall_pred_days:,} Days" if overall_pred_days is not None else "No Sale",
-            delta=f"Till {(active_ref_date + pd.Timedelta(days=overall_pred_days)).strftime('%d-%b-%Y')}" if overall_pred_days else None,
-            delta_color="off",
+        # 4 Equal-Size KPI Cards inside Rounded Border Frame (5th card removed)
+        st.markdown(
+            render_kpi_cards_html(
+                tot_stock_pcs=tot_stock_pcs,
+                tot_stock_cost=tot_stock_cost,
+                avg_age=avg_age,
+                active_days_int=active_days_int,
+                win_sales_cost=win_sales_cost,
+                daily_sales_rate=daily_sales_rate,
+                overall_pred_days=overall_pred_days,
+                active_ref_date=active_ref_date,
+            ),
+            unsafe_allow_html=True,
         )
-        m5.metric("Filtered Sales Rows" if selected_handlers else "Total Sales DB Rows", f"{len(f_sales_df):,}")
 
         out_filename = f"Inventory Forcasting updated on {report_date.strftime('%d-%m-%Y')}.xlsx"
         current_excel_key = (
@@ -2170,28 +2314,12 @@ with tab_dash:
             else:
                 st.caption("Click **⚡ Prepare Excel (.xlsx)** whenever you want to download the updated Excel report.")
 
-        # Fast Single-Pass Groupby Matrix Computation + 6-Tier Legend + Right-Aligned Rounded Days/Months Pill Toggle
-        hdr_l, hdr_r = st.columns([4.5, 1.2], vertical_alignment="center")
-        with hdr_l:
-            hdl_suffix = f" | {handler_label}" if selected_handlers else ""
-            st.markdown(
-                f'<div class="inv-sec-heading">Inventory Forecasting (based on last {active_days_int} days Sales) — '
-                f'{html.escape(default_shape)} | {html.escape(default_size)}{html.escape(hdl_suffix)}</div>',
-                unsafe_allow_html=True,
-            )
-        with hdr_r:
-            runout_unit = st.radio(
-                "Run-Out Display",
-                ["Days", "Months"],
-                horizontal=True,
-                label_visibility="collapsed",
-                key="runout_unit_toggle",
-            )
-        st.markdown(render_months_legend_html(), unsafe_allow_html=True)
+        # Pre-compute matrix data so Report 1 sits cleanly inside its own Rounded Border Container
+        hdl_suffix = f" | {handler_label}" if selected_handlers else ""
+        matrix_rows = []
+        pcs_cost_rows = []
 
-        if f_stock_df.empty:
-            st.info(f"No active stock found for Handler: **{handler_label}**.")
-        else:
+        if not f_stock_df.empty:
             st_sub_ss = f_stock_df[(f_stock_df["Shape"] == default_shape) & (f_stock_df["Size"] == default_size)]
             sl_sub_ss = win_sales[(win_sales["Shape"] == default_shape) & (win_sales["Size"] == default_size)] if not win_sales.empty else pd.DataFrame()
 
@@ -2214,8 +2342,6 @@ with tab_dash:
                 for r in g_sl.itertuples(index=False):
                     sl_grp_dict[(r.Color, r.Clarity)] = (int(r.pcs), float(r.cost))
 
-            matrix_rows = []
-            pcs_cost_rows = []
             col_st_pcs = [0] * len(DASH_CLARITIES)
             col_sl_pcs = [0] * len(DASH_CLARITIES)
             col_st_cost = [0.0] * len(DASH_CLARITIES)
@@ -2293,26 +2419,48 @@ with tab_dash:
             pc_tot_row.append((g_tot_cost_d, f"Stock: ${grand_cost:,.2f} | {active_days_int}d Sale: ${grand_sl_cost:,.2f}"))
             pcs_cost_rows.append(pc_tot_row)
 
-            st.markdown(
-                render_forecasting_matrix_html(matrix_rows, DASH_COLORS, DASH_CLARITIES, unit=runout_unit),
-                unsafe_allow_html=True,
-            )
+        # REPORT 1: Main Inventory Forecasting Matrix inside Rounded Border Frame
+        with st.container(border=True):
+            hdr_l, hdr_r = st.columns([4.5, 1.2], vertical_alignment="center")
+            with hdr_l:
+                st.markdown(
+                    f'<div class="inv-sec-heading">Inventory Forecasting (based on last {active_days_int} days Sales) — '
+                    f'{html.escape(default_shape)} | {html.escape(default_size)}{html.escape(hdl_suffix)}</div>',
+                    unsafe_allow_html=True,
+                )
+            with hdr_r:
+                runout_unit = st.radio(
+                    "Run-Out Display",
+                    ["Days", "Months"],
+                    horizontal=True,
+                    label_visibility="collapsed",
+                    key="runout_unit_toggle",
+                )
+            st.markdown(render_months_legend_html(), unsafe_allow_html=True)
 
-            # Second Matrix: Pcs Wise vs Cost Wise Stock Run-Out (Connected to top Days/Months toggle)
-            st.markdown(
+            if f_stock_df.empty:
+                st.info(f"No active stock found for Handler: **{handler_label}**.")
+            else:
+                st.markdown(
+                    render_forecasting_matrix_html(matrix_rows, DASH_COLORS, DASH_CLARITIES, unit=runout_unit),
+                    unsafe_allow_html=True,
+                )
+
+        if not f_stock_df.empty:
+            # REPORT 2: Pcs Wise vs Cost Wise Stock Run-Out inside Rounded Border Frame
+            rep2_html = (
+                '<div class="inv-report-card">'
                 f'<div class="inv-sub-heading">Pcs Wise vs Cost Wise Stock Run-Out ({html.escape(runout_unit)}) — '
-                f'{html.escape(default_shape)} | {html.escape(default_size)}{html.escape(hdl_suffix)}</div>',
-                unsafe_allow_html=True,
+                f'{html.escape(default_shape)} | {html.escape(default_size)}{html.escape(hdl_suffix)}</div>'
+                f'{render_pcs_cost_runout_matrix_html(pcs_cost_rows, DASH_COLORS, DASH_CLARITIES, unit=runout_unit)}'
+                '</div>'
             )
-            st.markdown(
-                render_pcs_cost_runout_matrix_html(pcs_cost_rows, DASH_COLORS, DASH_CLARITIES, unit=runout_unit),
-                unsafe_allow_html=True,
-            )
+            st.markdown(rep2_html, unsafe_allow_html=True)
 
+            # REPORTS 3 & 4: Group Summary & Shape-Wise Run-Out inside Rounded Border Frames (Smaller Fonts)
             g_col1, g_col2 = st.columns([0.95, 1.45])
             with g_col1:
                 active_size_grp = dict((s[1], s[2]) for s in SIZE_TABLE_DATA).get(default_size, "")
-                st.subheader(f"Inventory {runout_unit} by Group — {active_size_grp}")
 
                 st_sg = f_stock_df[(f_stock_df["Shape"] == default_shape) & (f_stock_df["Size Group"] == active_size_grp)]
                 sl_sg = win_sales[(win_sales["Shape"] == default_shape) & (win_sales["Size Group"] == active_size_grp)] if not win_sales.empty else pd.DataFrame()
@@ -2335,13 +2483,15 @@ with tab_dash:
                             g_row[g_clar] = int(-(-g_cost // (g_sl_cost / float(active_days_int))))
                     grp_rows.append(g_row)
 
-                st.markdown(
-                    render_group_table_html(grp_rows, GROUP_CLARITIES, unit=runout_unit),
-                    unsafe_allow_html=True,
+                rep3_html = (
+                    '<div class="inv-report-card">'
+                    f'<div class="inv-small-report-heading">Inventory {html.escape(runout_unit)} by Group — {html.escape(active_size_grp)}</div>'
+                    f'{render_group_table_html(grp_rows, GROUP_CLARITIES, unit=runout_unit)}'
+                    '</div>'
                 )
+                st.markdown(rep3_html, unsafe_allow_html=True)
 
             with g_col2:
-                st.subheader(f"Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)")
                 st_shp_grp = f_stock_df.groupby("Shape", as_index=False).agg(pcs=("Pcs", "sum"), cost=("Cost Amt$", "sum"))
                 st_shp_map = {r.Shape: (int(r.pcs), float(r.cost)) for r in st_shp_grp.itertuples(index=False)}
                 sl_shp_map = win_sales.groupby("Shape")["Cost Amt$"].sum().to_dict() if not win_sales.empty else {}
@@ -2364,10 +2514,13 @@ with tab_dash:
                         "Inventory Days": s_days,
                     })
                 if shp_rows:
-                    st.markdown(
-                        render_shape_table_html(shp_rows, sale_col_name, active_days_int, unit=runout_unit),
-                        unsafe_allow_html=True,
+                    rep4_html = (
+                        '<div class="inv-report-card">'
+                        f'<div class="inv-small-report-heading">Shape-Wise Stock Run-Out Prediction (Last {active_days_int}d Basis)</div>'
+                        f'{render_shape_table_html(shp_rows, sale_col_name, active_days_int, unit=runout_unit)}'
+                        '</div>'
                     )
+                    st.markdown(rep4_html, unsafe_allow_html=True)
 
 # =========================================================
 # TAB 2: UPLOAD & UPDATE DB (ZERO AUTO-PARSE — INSTANT DROP!)
