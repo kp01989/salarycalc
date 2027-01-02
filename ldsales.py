@@ -4208,17 +4208,20 @@ def compute_mom_and_daily_kpis(store, idx_f, idx_attr, tot_net, date_range, sel_
         sorted_ym = sorted(m_f.keys())
         curr_ym = sorted_ym[-1]
         curr_amt = m_f[curr_ym]
+        prev_cal = (curr_ym[0] - 1, 12) if curr_ym[1] == 1 else (curr_ym[0], curr_ym[1] - 1)
         prev_ym = None
         prev_amt = None
-        if len(sorted_ym) >= 2:
-            prev_ym = sorted_ym[-2]
-            prev_amt = m_f[prev_ym]
-        else:
-            prev_cal = (curr_ym[0] - 1, 12) if curr_ym[1] == 1 else (curr_ym[0], curr_ym[1] - 1)
+        if prev_cal in m_f:
+            prev_ym = prev_cal
+            prev_amt = m_f[prev_cal]
+        elif len(sorted_ym) == 1:
             m_attr = _month_invoice_totals(store, idx_attr)
             if prev_cal in m_attr:
                 prev_ym = prev_cal
                 prev_amt = m_attr[prev_cal]
+        elif len(sorted_ym) >= 2:
+            prev_ym = sorted_ym[-2]
+            prev_amt = m_f[prev_ym]
 
         curr_lbl = f"{MONTH_NAMES[curr_ym[1]]}'{str(curr_ym[0])[-2:]}"
         card_title = "Current Month Sale"
@@ -4233,7 +4236,7 @@ def compute_mom_and_daily_kpis(store, idx_f, idx_attr, tot_net, date_range, sel_
                     "icon": "mom_up" if is_pos else "mom_down",
                     "title": card_title,
                     "value": f"${curr_amt:,.2f}",
-                    "sub": f"{mom_pct:+.2f}% vs {prev_lbl}",
+                    "sub": f"{curr_lbl} · {mom_pct:+.2f}% vs {prev_lbl}",
                     "sub_cls": "kpi-sub-pos" if is_pos else "kpi-sub-neg",
                     "tooltip": (
                         f"{curr_lbl}: ${curr_amt:,.2f}  |  {prev_lbl}: ${prev_amt:,.2f}  |  "
@@ -4245,7 +4248,7 @@ def compute_mom_and_daily_kpis(store, idx_f, idx_attr, tot_net, date_range, sel_
                     "icon": "calendar",
                     "title": card_title,
                     "value": f"${curr_amt:,.2f}",
-                    "sub": f"N/A vs {prev_lbl} ($0)",
+                    "sub": f"{curr_lbl} · N/A vs {prev_lbl}",
                     "tooltip": f"{curr_lbl}: ${curr_amt:,.2f}  |  {prev_lbl}: $0.00",
                 }
         else:
@@ -4253,7 +4256,7 @@ def compute_mom_and_daily_kpis(store, idx_f, idx_attr, tot_net, date_range, sel_
                 "icon": "calendar",
                 "title": card_title,
                 "value": f"${curr_amt:,.2f}",
-                "sub": "No prev month",
+                "sub": f"{curr_lbl} · No prev month",
                 "tooltip": f"{curr_lbl}: ${curr_amt:,.2f}  |  Previous month data unavailable.",
             }
 
@@ -6432,6 +6435,28 @@ if has_data:
     # 2. Sidebar Filters
     render_section_heading("Filters", icon="sliders", sidebar=True)
     if opts["min_d"] is not None and opts["max_d"] is not None:
+        _cur_bounds = (opts["min_d"], opts["max_d"])
+        _prev_bounds = st.session_state.get("_db_date_bounds")
+        if _prev_bounds != _cur_bounds:
+            _existing_dr = st.session_state.get("sb_date_range")
+            if (
+                _existing_dr is None
+                or _prev_bounds is None
+                or (
+                    isinstance(_existing_dr, (list, tuple))
+                    and len(_existing_dr) == 2
+                    and (
+                        (_existing_dr[0] == _prev_bounds[0] and _existing_dr[1] == _prev_bounds[1])
+                        or _existing_dr[1] == _prev_bounds[1]
+                    )
+                )
+            ):
+                st.session_state["sb_date_range"] = [opts["min_d"], opts["max_d"]]
+            elif isinstance(_existing_dr, (list, tuple)) and len(_existing_dr) == 2:
+                _c0 = max(opts["min_d"], min(_existing_dr[0], opts["max_d"]))
+                _c1 = max(_c0, min(_existing_dr[1], opts["max_d"]))
+                st.session_state["sb_date_range"] = [_c0, _c1]
+            st.session_state["_db_date_bounds"] = _cur_bounds
         date_range = st.sidebar.date_input("Invoice Date Range", [opts["min_d"], opts["max_d"]], key="sb_date_range")
 
     sel_handler = st.sidebar.multiselect("Handler", opts["Handler"], key="sb_handler")
@@ -6638,6 +6663,8 @@ if is_admin_url and tab3 is not None:
             if st.button("Refresh Live Cache", icon=":material/refresh:", use_container_width=True, key="btn_refresh_cache"):
                 st.cache_resource.clear()
                 st.cache_data.clear()
+                st.session_state.pop("sb_date_range", None)
+                st.session_state.pop("_db_date_bounds", None)
                 st.rerun()
 
         st.markdown("---")
@@ -6732,6 +6759,8 @@ if is_admin_url and tab3 is not None:
 
                     st.cache_resource.clear()
                     st.cache_data.clear()
+                    st.session_state.pop("sb_date_range", None)
+                    st.session_state.pop("_db_date_bounds", None)
                     st.success(f"Saved! Total DB rows: {len(combined):,}")
                     st.rerun()
 
